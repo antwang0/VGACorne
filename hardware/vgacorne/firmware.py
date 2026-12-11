@@ -22,7 +22,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .circuits import LINK_PINS, SENSOR, mating_pin
+from .circuits import KEY_ORDER, LINK_PINS, SENSOR, mating_pin
 from .geometry import MAIN_SIDE, SATELLITE_SIDE
 
 HARDWARE = Path(__file__).resolve().parent.parent
@@ -58,7 +58,7 @@ POWER = {"GND", "+3V3", "+3.3VA", "+5V", "VBUS", "/+5V_LINK"}
 
 @dataclass
 class Netlist:
-    parts: dict[str, dict]  # ref -> {"value", "lib", "part"}
+    parts: dict[str, dict]  # ref -> {"value", "lib", "part", "mpn", "dnp"}
     pin_net: dict[tuple[str, str], str]
     net_pins: dict[str, list[tuple[str, str, str]]] = field(default_factory=dict)  # net -> [(ref, pin, func)]
 
@@ -72,7 +72,10 @@ class Netlist:
         parts = {}
         for c in root.iter("comp"):
             ls = c.find("libsource")
-            parts[c.get("ref")] = {"value": c.findtext("value"), "lib": ls.get("lib"), "part": ls.get("part")}
+            fields = {f.get("name"): f.text or "" for f in c.iter("field")}
+            parts[c.get("ref")] = {"value": c.findtext("value"), "lib": ls.get("lib"), "part": ls.get("part"),
+                                   "mpn": fields.get("MPN", ""),
+                                   "dnp": any(p.get("name") == "dnp" for p in c.iter("property"))}
         pin_net, net_pins = {}, defaultdict(list)
         for n in root.iter("net"):
             for node in n.iter("node"):
@@ -244,6 +247,8 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
         row = []
         for mpin, ch in sorted(MUX_CHANNEL_PINS.items(), key=lambda t: t[1]):
             cnet = nl.pin_net[(mux, mpin)].lstrip("/")
+            if cnet.startswith("HE_"):
+                _check_sensor(board, nl, nl.pin_net[(mux, mpin)], cnet[3:])
             row.append(index[(side_of[board], cnet[3:])] if cnet.startswith("HE_") else 0)
             if cnet == "ENC":
                 if encoder:
@@ -270,8 +275,30 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     i2c = {net.lstrip("/"): g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") in ("I2C_SCL", "I2C_SDA")}
     i2c_pins = (i2c["I2C_SCL"], i2c["I2C_SDA"]) if len(i2c) == 2 else None
     led = [g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") == "LED"]
-    return Wiring(select_pins, inputs, matrix, sides, det.pop() if det else None, i2c_pins, encoder,
-                  led[0] if led else None)
+    # Every board revision has these. If tracing stops finding one, the generated
+    # firmware would quietly lose the feature, so stop instead.
+    missing = [name for name, found in (("cable detect", det), ("trackpad I2C", i2c_pins),
+                                        ("status LED", led), ("rotary encoder", encoder)) if not found]
+    if missing:
+        raise ValueError(f"tracing found no {', '.join(missing)}: check the schematics")
+    return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0])
+
+
+def _check_sensor(board: str, nl: Netlist, net: str, key: str) -> None:
+    """A mux channel's net name must match the sensor actually wired to it.
+
+    The firmware takes the key from the channel's net name (HE_<key>). Sensor
+    refs are numbered by circuits.KEY_ORDER, and pcb.py puts HE<n> under switch
+    <n>, so following the net through its series resistor to a sensor's output
+    pin says which key it really is, whatever the labels say.
+    """
+    hits = {ref for _, ref in nl.trace(net, lambda r, p: r.startswith("HE") and r[2:].isdigit() and p == "2")}
+    if len(hits) != 1:
+        raise ValueError(f"{board}: net {net} reaches sensors {sorted(hits) or 'none'}, expected one")
+    ref = hits.pop()
+    actual = KEY_ORDER[int(ref[2:]) - 1]
+    if actual != key:
+        raise ValueError(f"{board}: net {net} says key {key}, but it carries {ref}, the sensor of {actual}")
 
 
 # ---------------------------------------------------------------------------

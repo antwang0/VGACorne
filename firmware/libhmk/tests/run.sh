@@ -1,19 +1,17 @@
 #!/bin/sh
 # Host test of libhmk's matrix.c with detachable.patch (no hardware or ARM toolchain needed).
 #   LIBHMK=/path/to/libhmk ./run.sh
-# The patch is applied to a scratch copy unless the checkout already has it.
+# The repo's patch is always applied to the checkout's pristine HEAD files (not
+# its working tree, which may carry the patch already, or edits to it).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 patch="$here/../detachable.patch"
 : "${LIBHMK:?set LIBHMK to a libhmk checkout}"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-mkdir -p "$out/src"
-cp -r "$LIBHMK/include" "$out/"
-cp "$LIBHMK/src/matrix.c" "$out/src/"
-if git -C "$LIBHMK" apply --check "$patch" 2>/dev/null; then
-    (cd "$out" && git apply --include='include/*' --include='src/matrix.c' "$patch")
-fi
+git -C "$LIBHMK" archive HEAD include src/matrix.c | tar -x -C "$out"
+(cd "$out" && git apply --include='include/*' --include='src/matrix.c' "$patch") || {
+    echo "detachable.patch does not apply to $LIBHMK HEAD"; exit 1; }
 build() {
     cc -std=gnu11 -Wall -Wextra -Wno-unused-function -O1 "$@" -I"$here" -I"$out/include" \
         "$here/test_detachable.c" "$out/src/matrix.c" -o "$out/test_detachable"

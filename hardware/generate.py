@@ -6,7 +6,13 @@
 Schematics and PCBs are *scaffolding*: once you start editing them in KiCad
 they are the source of truth, so they are only (re)written with --force. A
 routed PCB is never rebuilt: ``pcbs`` only copies each part's value, fields
-and DNP flag onto it from circuits.py (a sensor swap, say), layout untouched.
+and DNP flag onto it from circuits.py, layout untouched, and refuses while the
+schematic itself is out of date. So a part change such as a sensor swap is
+
+    generate.py --force schematics && generate.py pcbs firmware bom fab check
+
+``fab`` runs DRC with schematic parity on each board first and writes nothing
+if a board fails it.
 Firmware config and mechanical outputs are always regenerated -- the libhmk
 mux matrix is read back from the schematics, so it follows any channel swaps
 you make in KiCad.
@@ -83,6 +89,22 @@ def _sync_one(board: str) -> None:
     os._exit(0)
 
 
+def _schematic_stale(board: str) -> list[str]:
+    """Parts whose value, MPN or DNP in the schematic differ from circuits.py."""
+    from vgacorne.firmware import Netlist
+
+    sch, _, _ = paths(board)
+    nl = Netlist.load(sch)
+    out = []
+    for part in circuits.BOARDS[board]().parts:
+        got = nl.parts.get(part.ref)
+        if got is None:
+            out.append(f"{part.ref} missing")
+        elif (got["value"], got["mpn"] or None, got["dnp"]) != (part.value, part.fields.get("MPN"), bool(part.dnp)):
+            out.append(f"{part.ref} {got['value']}")
+    return out
+
+
 def do_pcbs(force: bool) -> None:
     import subprocess
     from vgacorne import pcb
@@ -91,7 +113,13 @@ def do_pcbs(force: bool) -> None:
         c = fn()
         _, path, name = paths(board)
         if _routed(path):
-            # Routed: never rebuilt. Values, fields and DNP still follow circuits.py.
+            # Routed: never rebuilt. Values, fields and DNP still follow circuits.py,
+            # through the schematic: the BOM and the fab files are made from it.
+            stale = _schematic_stale(board)
+            if stale:
+                sys.exit(f"  {board}: the schematic is out of date with circuits.py "
+                         f"({', '.join(stale[:4])}{' ...' if len(stale) > 4 else ''}): "
+                         "run generate.py --force schematics first")
             subprocess.run([sys.executable, __file__, "--sync-one", board], check=True)
             continue
         if not _guard(path, force):
@@ -153,8 +181,13 @@ def do_bom(_force: bool) -> None:
 
 
 def do_fab(_force: bool) -> None:
-    from vgacorne import fab
+    from vgacorne import checks, fab
 
+    # The BOM comes from the schematic and the placements from the board: never
+    # ship a pair that disagree, or a board that fails DRC.
+    failed = [board for board in circuits.BOARDS if not checks.drc(board, paths(board)[1])]
+    if failed:
+        sys.exit(f"  fab: DRC or schematic parity fails on {', '.join(failed)}; nothing written")
     for board in circuits.BOARDS:
         sch, pcb_path, name = paths(board)
         out = HERE / "fab" / name

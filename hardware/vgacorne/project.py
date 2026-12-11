@@ -96,5 +96,22 @@ def write_project(project_dir: Path, name: str) -> None:
         "schematic": {"meta": {"version": 1}},
         "text_variables": {},
     }
-    (project_dir / f"{name}.kicad_pro").write_text(json.dumps(pro, indent=2) + "\n")
+    path = project_dir / f"{name}.kicad_pro"
+    # Merge into what's there, so settings made in KiCad's Board Setup (DRC
+    # exclusions, severities, ...) survive; the keys written here win.
+    if path.exists():
+        try:
+            pro = _merge(json.loads(path.read_text()), pro)
+        except json.JSONDecodeError:
+            pass
+    path.write_text(json.dumps(pro, indent=2) + "\n")
     write_lib_tables(project_dir)
+
+
+def _merge(base: dict, ours: dict) -> dict:
+    for k, v in ours.items():
+        if isinstance(v, dict) and isinstance(base.get(k), dict):
+            _merge(base[k], v)
+        else:
+            base[k] = v
+    return base

@@ -22,12 +22,12 @@ symbol/footprint libraries (override the paths with `KICAD10_SYMBOL_DIR` /
 |---|---|---|
 | `lib` | `lib/vgacorne.kicad_sym`, `lib/vgacorne.pretty/` | yes (generated library) |
 | `schematics` | `kicad/*/…kicad_sch`, project files | **only with `--force`** |
-| `pcbs` | `kicad/*/…kicad_pcb` | **only with `--force`**, and never a routed board: on those it only copies values, fields and DNP flags from `circuits.py` |
+| `pcbs` | `kicad/*/…kicad_pcb` | **only with `--force`**, and never a routed board: on those it only copies values, fields and DNP flags from `circuits.py`, and refuses while the schematic is out of date with it |
 | `firmware` | libhmk `keyboard.json` per module; QMK `keyboard.json`, `he_wiring.h`, `rules.mk` | yes: traced from the schematics |
 | `mechanical` | `mechanical/*.dxf` (+ `.svg` previews), FR4 plate boards | yes |
 | `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), plus `mechanical/case-*.svg` previews, after a fit check | yes |
 | `bom` | `bom/*.csv` from the schematics | yes |
-| `fab` | `fab/<board>/`: JLC Gerber/drill zip, BOM and CPL (git-ignored) | yes |
+| `fab` | `fab/<board>/`: JLC Gerber/drill zip, BOM and CPL (git-ignored), after DRC with schematic parity passes on every board | yes |
 | `check` | nothing | — |
 
 **Workflow:** the schematics and PCBs start as generated scaffolding. Once you
@@ -38,14 +38,21 @@ because they're read back from the schematics.
 
 `check` runs:
 - ERC on each schematic
-- DRC with schematic parity on each PCB (unrouted nets and silkscreen
-  warnings are tolerated)
+- DRC with schematic parity on each PCB, on freshly filled zones (silkscreen
+  warnings are tolerated, and unrouted nets until a board has tracks)
 - a comparison of each netlist against `circuits.py` (informational once you've
   edited)
-- a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin
+- that the schematics' sensors and cable-unplugged pulls (R11-R13 or R14-R16)
+  match `circuits.SENSOR`, which sets the firmware's `invert_adc`
+- a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
 - the 3D case's fit check, and that its STEP files are current (needs build123d)
+
+A check that can't run here is listed as skipped in the final line, not
+counted as a pass. `generate.py firmware` also stops if a mux channel's net
+name (`HE_<key>`) disagrees with the sensor wired to it, or if tracing loses
+the cable detect, trackpad bus, status LED or encoder.
 
 Set `LIBHMK=/path/to/libhmk` to also validate against libhmk's schema and run
 the libhmk hot-plug host test (`firmware/libhmk/tests`).

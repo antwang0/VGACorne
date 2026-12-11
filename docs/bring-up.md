@@ -2,8 +2,9 @@
 
 ## Before ordering
 
-- [ ] Run `hardware/generate.py check`: it must show 0 DRC errors, and
-      `unconnected_items` must reach 0 on every board.
+- [ ] Run `hardware/generate.py check` with `LIBHMK` set: it must end in
+      `PASS` with nothing skipped. On a routed board an unconnected item
+      counts as a DRC error.
 - [ ] If you swapped mux channels while routing, run `generate.py firmware`.
 - [ ] Run `hardware/generate.py fab` and upload `hardware/fab/<board>/` to
       JLC: the Gerber zip, then the BOM and CPL for assembly. Check the parts'

@@ -49,33 +49,30 @@ estimates, so check each before acting on it.
 
 ### Tooling (first: these guard everything else)
 
-- [ ] ✓ A sensor swap through `generate.py pcbs` alone leaves the schematic
-      stale, so `fab` still orders the old sensor and pull resistors. Have
-      `sync_fields` update the schematic too, or make `fab` refuse on a
-      schematic-parity mismatch; fix the `generate.py` docstring.
-- [ ] ✓ `checks.py` `TOLERATED_DRC` includes `unconnected_items`: a board with
-      a deleted track passes. Drop it now that every board is routed.
-- [ ] `firmware.build_matrix` maps mux channels to keys by net name; nothing
-      checks the name against the sensor behind it. Trace each channel through
-      its 1k to the HE part, or make `checks.intent()` fatal and compare names.
-- [ ] `invert_adc` comes from `circuits.SENSOR`, not the schematic: assert the
-      HE parts' MPN and the fitted pull set (R11-R13 / R14-R16) agree with it.
-- [ ] Skipped checks (no `cc`, no `LIBHMK`, no build123d) still print PASS:
-      fail, or print "PASS (n skipped)".
-- [ ] `project.write_project` replaces `.kicad_pro` wholesale: merge instead,
-      so KiCad Board Setup edits survive.
-- [ ] DRC runs on stored zone fills while `gerbers` refills: add
-      `--refill-zones` to `checks.drc`.
-- [ ] BOOT and RESET (both C318884) come out as two BOM rows, two JLC feeder
-      fees: merge rows by LCSC number in `fab.write()`.
+Done 2026-12-11, each guard tested on a scratch copy (a deleted track, swapped
+key labels, a sensor swap without regenerating the schematics, no `LIBHMK`):
+
+- [x] `pcbs` refuses while a schematic is out of date with `circuits.py`, and
+      `fab` runs DRC with schematic parity on every board first and writes
+      nothing if one fails. The `generate.py` docstring gives the swap sequence.
+- [x] `unconnected_items` fails the check on a routed board; DRC runs on
+      refilled zones, as the Gerbers are made.
+- [x] `generate.py firmware` follows each mux channel to its sensor and stops
+      if the net name disagrees, or if tracing loses DET, I2C, the LED or the
+      encoder.
+- [x] `check` asserts the schematics' sensor MPN and fitted pulls match
+      `circuits.SENSOR` (`invert_adc`).
+- [x] Skipped checks are listed in the final line (`PASS (n skipped: ...)`).
+- [x] `project.write_project` merges into the existing `.kicad_pro`.
+- [x] BOM lines merged by LCSC number (BOOT and RESET: one feeder fee).
+- [x] J4 pad check both ways; `CORRECTION_BY_FOOTPRINT` matches VQFN/WQFN and
+      `SOT-23-x_...` names; `libhmk/tests/run.sh` always applies the repo's
+      patch to the checkout's pristine HEAD files; fab.py's fee comment fixed.
 - [ ] Add an explicit `CORRECTION` entry for the MT9102ET (C5447698) after
       checking JLC's preview; check one bottom-side TSSOP's rotation there too
       (the 270° turns are where a sign error would show).
-- [ ] Smaller: `sync_fields` leaves removed fields behind; `build_matrix`
-      drops the detachable/trackpad/LED/encoder blocks silently if tracing
-      fails (raise instead); `CORRECTION_BY_FOOTPRINT` misses VQFN/DFN names;
-      the J4 pad check is one-directional; `libhmk/tests/run.sh` tests the
-      cache checkout instead of the repo's patch when it is already applied.
+- [ ] `sync_fields` can't remove a field dropped from `circuits.py` (pcbnew 10
+      has no call for it): remove such a field by hand in KiCad.
 
 ### Before ordering: boards
 
@@ -238,8 +235,7 @@ estimates, so check each before acting on it.
       cable and SWD probe; check the Keystone 7229 quantity (1 = 2 sets?); FR4
       plate fab path and thickness (1.5 vs JLC's 1.6).
 - [ ] Bring-up: case grounding checks (grounding.md work item), a satellite
-      power-up test with pass figures, beep the pigtail through first;
-      unconnected items appear only under "(tolerated)" today.
+      power-up test with pass figures, beep the pigtail through first.
 - [ ] Minor: firmware sizes (README vs firmware/README), libhmk commit dates,
       encoder stock contradictions, historical DRV5055 stock in sensors.md,
       expansion-pad order, "reachable with the tray off" wording, unused and

@@ -35,8 +35,10 @@ def _by_value(footprint: str, parts: dict[str, str]) -> dict[str, str]:
 
 # LCSC part numbers by MPN or, for passives, by "<value> <footprint>". A
 # symbol's own LCSC field wins over this table. Checked against JLC's parts
-# library on 2026-10-01. JLC Basic parts carry no setup fee: all the passives
-# but the 75 ohm are Basic; of the rest, only those marked.
+# library on 2026-10-01. All the passives but the 75 ohm are Basic parts; of
+# the rest, only those marked. Fees (JLC, October 2026): Economic assembly
+# charges per Extended part; Standard assembly (two-sided boards, castellated
+# modules) charges a feeder fee for every BOM line, Basic or not.
 LCSC: dict[str, str] = {
     # MLCC, all >= 16 V (some sit on 5 V): 0402 X7R (100/15 pF: C0G), 0603/0805 X5R
     **_by_value(C0402, {"100n": "C1525", "4.7n": "C1538", "1n": "C1523", "100p": "C1546", "15p": "C1548"}),
@@ -95,8 +97,8 @@ CORRECTION: dict[str, tuple[int, tuple[float, float]]] = {
 # SOD-123, the crystals, the tact switches) needs nothing. A SOT-23-5/6 drawn -BL
 # needs 270, so list new ones by LCSC number after checking JLC's preview.
 CORRECTION_BY_FOOTPRINT = [
-    (r"SOT-23(-[356])?$", 180),
-    (r"(LQFP|TQFP|QFN|TSSOP|SSOP|MSOP|SOIC)-", 270),
+    (r"SOT-23(-[356])?(_|$)", 180),
+    (r"(LQFP|TQFP|V?QFN|W?QFN|TSSOP|SSOP|MSOP|SOIC)-", 270),
 ]
 
 
@@ -171,6 +173,7 @@ def write(sch: Path, pcb: Path, out: Path) -> list[str]:
     gerbers(pcb, out / f"{name}-gerbers.zip")
     pos = _positions(pcb)
     bom, cpl, unplaced = [], [], []
+    lines: dict[str, list] = {}  # LCSC number -> its BOM line: one feeder per part, however many values
     for row in _bom_rows(sch):
         refs = row["refs"].split(",")
         part = lcsc(row)
@@ -180,7 +183,11 @@ def write(sch: Path, pcb: Path, out: Path) -> list[str]:
         missing = [r for r in refs if r not in pos]
         if missing:
             raise ValueError(f"{name}: {', '.join(missing)} not in the position file")
-        bom.append([row["value"], ",".join(refs), row["footprint"].split(":")[-1], part])
+        if part in lines:
+            lines[part][1] += "," + ",".join(refs)
+        else:
+            lines[part] = [row["value"], ",".join(refs), row["footprint"].split(":")[-1], part]
+            bom.append(lines[part])
         cpl += [[r, *_placement(pos[r], part, row["footprint"])] for r in refs]
     for path, header, rows in ((out / f"{name}-bom.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], bom),
                                (out / f"{name}-cpl.csv", ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"], cpl)):

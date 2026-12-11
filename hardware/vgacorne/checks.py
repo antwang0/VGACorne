@@ -1,7 +1,9 @@
 """Design checks: ERC, DRC + schematic parity, netlist intent, firmware config.
 
-Run with ``generate.py check``. Unrouted connections and silkscreen
-cosmetics are reported but do not fail the check (routing is manual).
+Run with ``generate.py check``. Silkscreen cosmetics are reported but don't
+fail it; unrouted connections fail it once a board has tracks. Checks that
+can't run here (no C compiler, no LIBHMK, no build123d) are listed in the
+final line rather than counted as passes.
 """
 
 from __future__ import annotations
@@ -20,7 +22,15 @@ from .firmware import Netlist
 
 HARDWARE = Path(__file__).resolve().parent.parent
 KICAD = HARDWARE / "kicad"
-TOLERATED_DRC = {"unconnected_items", "silk_over_copper", "silk_overlap", "silk_edge_clearance"}
+TOLERATED_DRC = {"silk_over_copper", "silk_overlap", "silk_edge_clearance"}
+TOLERATED_UNROUTED = {"unconnected_items"}  # only while a board has no tracks yet
+SKIPPED: list[str] = []
+
+
+def _skip(what: str, why: str) -> bool:
+    SKIPPED.append(what)
+    print(f"  {what}: SKIPPED ({why})")
+    return True
 
 
 def _violations(report: Path) -> Counter:
@@ -40,13 +50,22 @@ def erc(board: str, sch: Path) -> bool:
     return not v
 
 
-def drc(board: str, pcb: Path) -> bool:
+def _routed(pcb: Path) -> bool:
+    return re.search(r"^\t\((segment|arc|via)\b", pcb.read_text(), re.M) is not None
+
+
+def drc(board: str, pcb: Path, categories: set[str] | None = None) -> bool:
+    """DRC with schematic parity, on freshly filled zones (as the Gerbers will be).
+    ``categories``: only these violation kinds count (e.g. parity alone)."""
     with tempfile.TemporaryDirectory() as tmp:
         rpt = Path(tmp) / "drc.rpt"
-        _kicad("pcb", "drc", "--severity-all", "--schematic-parity", "-o", str(rpt), str(pcb))
+        _kicad("pcb", "drc", "--severity-all", "--schematic-parity", "--refill-zones", "-o", str(rpt), str(pcb))
         v = _violations(rpt)
-    bad = {k: n for k, n in v.items() if k not in TOLERATED_DRC}
-    ok_part = {k: n for k, n in v.items() if k in TOLERATED_DRC}
+    if categories is not None:
+        v = Counter({k: n for k, n in v.items() if k in categories})
+    tolerated = TOLERATED_DRC | (set() if _routed(pcb) else TOLERATED_UNROUTED)
+    bad = {k: n for k, n in v.items() if k not in tolerated}
+    ok_part = {k: n for k, n in v.items() if k in tolerated}
     print(f"  {board:9} DRC: {sum(bad.values())} errors {bad or ''} (tolerated: {ok_part})")
     return not bad
 
@@ -84,6 +103,29 @@ def intent(board: str, sch: Path) -> bool:
     return same
 
 
+PULLS = {True: ("R11", "R12", "R13"), False: ("R14", "R15", "R16")}  # fitted for invert_adc True / False
+
+
+def sensor_choice() -> bool:
+    """The schematics' sensors and cable-unplugged pulls must match circuits.SENSOR,
+    which the firmware's invert_adc comes from."""
+    problems = []
+    for board in ("main", "satellite"):
+        c = circuits.BOARDS[board]()
+        nl = Netlist.load(KICAD / board / f"{c.name}.kicad_sch")
+        mpns = {p["mpn"] or p["value"] for r, p in nl.parts.items() if r.startswith("HE") and r[2:].isdigit()}
+        if mpns != {circuits.SENSOR.mpn}:
+            problems.append(f"{board} sensors are {sorted(mpns)}, circuits.SENSOR is {circuits.SENSOR.mpn}")
+        if board == "main":
+            fitted = {r for r in PULLS[True] + PULLS[False] if not nl.parts[r]["dnp"]}
+            if fitted != set(PULLS[circuits.SENSOR.invert_adc]):
+                problems.append(f"main fits {sorted(fitted)}, invert_adc={circuits.SENSOR.invert_adc} "
+                                f"wants {list(PULLS[circuits.SENSOR.invert_adc])}")
+    print(f"  sensors: {'all ' + circuits.SENSOR.mpn + ', pulls match invert_adc' if not problems else 'MISMATCH ' + '; '.join(problems)}"
+          + ("" if not problems else " (run generate.py --force schematics)"))
+    return not problems
+
+
 def firmware_config() -> bool:
     from . import qmk
 
@@ -100,7 +142,9 @@ def firmware_config() -> bool:
         ok &= same
         print(f"  {path.parent.name}/keyboard.json {'up to date' if same else 'STALE - run generate.py firmware'}")
         libhmk = os.environ.get("LIBHMK")
-        if libhmk:
+        if not libhmk:
+            _skip(f"{path.parent.name}/keyboard.json libhmk schema", "set LIBHMK to a libhmk checkout")
+        else:
             sys.path.insert(0, str(Path(libhmk) / "scripts" / "schema"))
             from keyboard import Keyboard  # type: ignore
 
@@ -120,8 +164,7 @@ def _host_test(name: str, script: Path, env: dict | None = None) -> bool:
     import shutil
 
     if not shutil.which("cc"):
-        print(f"  {name} host test skipped (no C compiler)")
-        return True
+        return _skip(f"{name} host test", "no C compiler")
     r = subprocess.run(["sh", str(script)], capture_output=True, text=True, env=env)
     lines = r.stdout.strip().splitlines()
     print(f"  {name} host test: {lines[-1] if lines else r.stderr.strip()[-200:]}")
@@ -138,7 +181,7 @@ def qmk_host_test() -> bool:
 def libhmk_host_test() -> bool:
     """Run libhmk's matrix with detachable.patch against a simulated cable (needs LIBHMK and a C compiler)."""
     if not os.environ.get("LIBHMK"):
-        return True
+        return _skip("libhmk host test", "set LIBHMK to a libhmk checkout")
     return _host_test("libhmk", HARDWARE.parent / "firmware" / "libhmk" / "tests" / "run.sh", dict(os.environ))
 
 
@@ -159,7 +202,7 @@ def module_connector(module: str) -> bool:
 
     carrier = pads(KICAD / "main" / "vgacorne-main.kicad_pcb", "J4")
     mod = pads(KICAD / module / f"vgacorne-{module.replace('_', '-')}.kicad_pcb", "J1")
-    bad = []
+    bad = [f"main J4 pad {n} has no module pad" for n in sorted(set(carrier) - set(mod))]
     for n, (x, y, net) in mod.items():
         cx, cy, cnet = carrier.get(n, (1e9, 1e9, None))
         if abs(x - cx) > 0.05 or abs(y - cy) > 0.05 or cnet != net:
@@ -173,8 +216,7 @@ def case_fit() -> bool:
     try:
         from . import case3d
     except ImportError:
-        print("  3D case: skipped (needs build123d)")
-        return True
+        return _skip("3D case", "needs build123d")
     problems = case3d.check()
     for p in problems:
         print(f"  3D case: {p}")
@@ -193,11 +235,13 @@ def run_all() -> bool:
         ok &= drc(board, pcb)
         ok &= net_classes(board, pcb)
         intent(board, sch)
+    ok &= sensor_choice()
     for module in firmware.MODULES:
         ok &= module_connector(module)
     ok &= firmware_config()
     ok &= qmk_host_test()
     ok &= libhmk_host_test()
     ok &= case_fit()
-    print("  PASS" if ok else "  FAIL")
+    skipped = f" ({len(SKIPPED)} skipped: {', '.join(SKIPPED)})" if SKIPPED else ""
+    print(("  PASS" if ok else "  FAIL") + skipped)
     return ok
