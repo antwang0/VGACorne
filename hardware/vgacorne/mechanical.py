@@ -14,12 +14,13 @@ screwlocks, so cable forces never reach the floating sandwich.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import ezdxf
 from shapely import affinity
-from shapely.geometry import MultiPolygon, Point, Polygon, box
+from shapely.geometry import MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
@@ -209,8 +210,8 @@ def case_foam(side: str, board_pcb: Path | None) -> tuple[Polygon, list[Polygon]
 
 # Bottom-side parts taller than STACK.bottom_parts get a relief in the case
 # foam, and so do the rotary encoder's through-hole legs. The spring fingers
-# G1/G2 reach the floor by design (docs/grounding.md).
-TALL_PARTS = {"J1", "J2", "J3", "SW22", "SW23", "ENC1", "G1", "G2"}
+# G1-G3 reach the floor by design (docs/grounding.md).
+TALL_PARTS = {"J1", "J2", "J3", "SW22", "SW23", "ENC1", "G1", "G2", "G3"}
 
 
 def bottom_side(pcb_path: Path) -> list[tuple[Polygon, float]]:
@@ -355,13 +356,13 @@ FLANGE_SEAT = (32.0, 13.0)  # DE-15 flange face, kept bare on the inside of the 
 
 
 def ground_pads(pcb_path: Path) -> list[Polygon]:
-    """Floor spots the spring fingers G1/G2 press on: left unanodised."""
+    """Floor spots the spring fingers (G1, G2, and the satellite's G3) press on: left unanodised."""
     import pcbnew
 
     if not pcb_path.exists():
         return []
     return [Point(pcbnew.ToMM(fp.GetPosition().x), pcbnew.ToMM(fp.GetPosition().y)).buffer(BARE_PAD_D / 2, 32)
-            for fp in pcbnew.LoadBoard(str(pcb_path)).GetFootprints() if fp.GetReference() in ("G1", "G2")]
+            for fp in pcbnew.LoadBoard(str(pcb_path)).GetFootprints() if re.fullmatch(r"G\d+", fp.GetReference())]
 
 
 def mount_zone(side: str) -> Polygon:
@@ -369,16 +370,29 @@ def mount_zone(side: str) -> Polygon:
     return unary_union([Point(x, y).buffer(MOUNT_ZONE_W / 2, 64) for x, y in geo.mounts(side)]).convex_hull
 
 
+FOOT_TIP = 3.0  # a key centre this far outside the feet's support polygon can't tip the case
+
+
 def feet(side: str, outer: Polygon, avoid: list[Polygon]) -> list[Polygon]:
-    """A stick-on foot near each corner of the outline, clear of the mount zone and ``avoid``."""
+    """Stick-on feet clear of the mount zone and ``avoid``: one near each corner of
+    the outline, then more until every key's centre is within the feet's support
+    polygon, so no key press tips the case. The right half needs two under its
+    thumb cluster: the corners alone put its feet behind it, the mount zone
+    between them."""
     room = outer.buffer(-FOOT_INSET).difference(unary_union([mount_zone(side).buffer(3.0)]
                                                             + [a.buffer(FOOT_D / 2 + 1.0) for a in avoid]))
     x0, y0, x1, y1 = outer.bounds
-    out = []
-    for corner in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
-        p = nearest_points(room, Point(corner))[0]
-        out.append(p.buffer(FOOT_D / 2, 32))
-    return out
+    pts = [nearest_points(room, Point(corner))[0] for corner in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))]
+    keys = [Point(k.x, k.y) for k in geo.keys_for(side)]
+    for _ in range(4):
+        hull = MultiPoint(pts).convex_hull
+        out = [k for k in keys if not hull.contains(k) and hull.exterior.distance(k) > FOOT_TIP]
+        if not out:
+            break
+        pts.append(nearest_points(room, max(out, key=hull.exterior.distance))[0])
+    else:
+        raise ValueError(f"{side}: no room for feet under every key")
+    return [p.buffer(FOOT_D / 2, 32) for p in pts]
 
 
 def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
@@ -444,6 +458,12 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     # PCB (docs/grounding.md): the seam faces (the wall ring: tray top and frame
     # underside) and the DE-15 flange seat on the inside of the back wall, drawn
     # as the wall behind it.
+    # Two pockets, as far apart as they come, take a conductive gasket under the
+    # plate tab instead of the plain one: the plate's own bond to the case
+    # (docs/grounding.md). Their floors in the tray stay bare.
+    far = max(((a, b) for i, a in enumerate(gasket_pockets) for b in gasket_pockets[i + 1:]),
+              key=lambda ab: ab[0].centroid.distance(ab[1].centroid))
+    layers["BARE_POCKETS"] = list(far)
     layers["BARE"] = [outer.difference(inner_wall),
                       box(cx - FLANGE_SEAT[0] / 2, face, cx + FLANGE_SEAT[0] / 2, miny).intersection(outer)]
     if floor_access:

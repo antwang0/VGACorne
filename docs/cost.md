@@ -46,13 +46,13 @@ the order remarks, or scrape the few bare spots after anodising
 |---|---|---|
 | Main board, 5 assembled | 175 | quote |
 | Satellite board, 5 assembled | ~150 | estimate from the main quote: 23 sensors, fewer extended parts |
-| MCU module, 5 assembled (4-layer, castellated) | ~60 | estimate; the AT32F405RCT7 (~4 each) is the low-stock part |
+| MCU modules, a 3 × 3 panel assembled, maybe two (4-layer, castellated) | ~150-250 | estimate: Standard assembly (setup ~50, stencil, feeders), 9 or 18 modules' parts (the AT32F405RCT7 is ~4 each and low-stock), 5 panels of 4-layer ENIG. Check JLC's minimum assembly quantity for panels |
 | VGA daughterboards, 5 bare | ~5 | estimate |
-| **Electronics** | **~390** | buys five sets of boards |
+| **Electronics** | **~480-580** | buys five main and satellite boards and nine or more modules |
 | Case: 2 trays | ~125 | quote × 2 |
 | Case: 2 frames | ~180-250 | estimate: bezel, pockets and the trackpad well, 1.5-2× a tray |
 | **Case** | **~300-380** | |
-| Hand-fit parts: 2 × DE-15, jackscrews, pigtails, encoder, knob, 4 spring fingers | 35-55 | distributor prices |
+| Hand-fit parts: 2 × DE-15, jackscrews, pigtails, encoder, knob, 5 spring fingers | 35-55 | distributor prices |
 | 44 HE switches | 25-40 | |
 | Keycaps (Corne set with 1.5u thumbs) | 30-80 | |
 | Trackpad TPS65, overlay, FFC (optional) | 45-60 | Keycapsss; EOL at Azoteq |
@@ -60,7 +60,7 @@ the order remarks, or scrape the few bare spots after anodising
 | Standoffs, screws, feet, VGA cable | 35-50 | includes 2 bags of NBK SNSS-M2-3-SD small-head plate screws (about ¥1,780 a bag) |
 | PORON gaskets and foams | 15-25 | or CustomKBD 3 mm PORON cut from the DXFs, ~6 a side |
 | **Everything else** | **~170-260** | |
-| **Total, one unit** | **~860-1,030** | with four spare board sets |
+| **Total, one unit** | **~950-1,220** | with four spare board sets |
 
 A printed case (`mechanical/case-printed/`, ASA or PA12 with 20 heat-set
 inserts) replaces the case line with 40-60 of filament and inserts, or
@@ -70,10 +70,10 @@ inserts) replaces the case line with 40-60 of filament and inserts, or
 
 | | Per unit at 1 | Per unit at 5 | Why |
 |---|---|---|---|
-| Electronics | 390 (4 spare sets) | ~80 | the five board sets are already in the quote |
+| Electronics | 480-580 (4 spare sets) | ~100-120 | the five board sets are already in the quote |
 | Case | 300-380 | ~200-280 | engineering fees and setup dilute; ask JLCCNC for the 5-set price |
 | Everything else | 170-260 | 150-230 | small discounts on switches and caps |
-| **Total** | **860-1,030** | **~430-590** | |
+| **Total** | **950-1,220** | **~450-630** | |
 
 The five assembled board sets are the natural reason to build more than one:
 after the first unit, the PCBs for the next four are paid for.
@@ -85,10 +85,12 @@ after the first unit, the PCBs for the next four are paid for.
 - Module: the AT32F405RCT7 must show as in stock and placed (195 at JLC on
   2026-11-15). ENIG, "Castellated holes: yes", the 3313 1.0 mm stack-up
   ([bring-up](bring-up.md#what-to-order)).
-- Satellite: the encoder (LCSC C143785) had no stock in 2025; if JLC can't
-  source it, drop it from the BOM and hand-solder it.
+- Satellite: the encoder (LCSC C143785) had no stock in 2025. The footprint
+  also takes the switch version (PEC12R-4220F-S0024, C18164805): if JLC has
+  that, change ENC1's MPN in `circuits.py`; if neither, drop it from the BOM
+  and hand-solder it (Digi-Key, Mouser).
 - Case: finish bead blast + anodise, threads ticked (per half: 8 × M2.5 in the
-  frame, 2 × 1/4"-20 in the tray, flat-bottomed, thread mill or bottoming tap
-  as the drawing says), `.dxf` drawings attached, `BARE` masking in the remarks.
+  frame, 2 × 1/4"-20 in the tray, flat-bottomed and thread-milled, as the drawing
+  says), `.dxf` drawings attached, `BARE` masking in the remarks.
 - Check the part rotations in JLC's placement preview
   ([hardware/README.md](../hardware/README.md#ordering-from-jlc)).

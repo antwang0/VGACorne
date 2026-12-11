@@ -115,7 +115,12 @@ sensors, so LDO drift cancels out ratiometrically.
 **Remote ADC path.** A TLV9064 follower (10 MHz, rail-to-rail) buffers each
 satellite mux output and drives the coax through a 75 Ω back-termination. On
 the main half the signal passes the ESD array and a 100 Ω series resistor
-before PA3–PA5. Without the buffer, ~100 pF of cable would charge-share with
+before PA3–PA5, where 1 nF (C21–C23) absorbs the kick of the ADC's sampling
+capacitor at the pin, so a reading doesn't hang on how the cable and the
+buffer recover from it. The three analog
+lines' clamp (U7, on both halves) has its VP on +3.3VA rather than +5V_LINK,
+so a zap can't push them more than a diode drop past the ADC's and the muxes'
+supply. Without the buffer, ~100 pF of cable would charge-share with
 each sensor's 4.7 nF on every channel switch, an error of about 2 % of the
 step between neighbouring keys. The satellite's own LDO and the cable's IR
 drop cause a static gain/offset error of a few percent. libhmk's per-key
@@ -129,25 +134,34 @@ line passes its ESD clamp and then 1 kΩ (R5–R7) before it fans out to the
 three muxes: the SRV05-4 still lets 12–17 V through during a hit, and the
 resistor keeps that from reaching all three muxes' inputs at once. On the
 main board, 100 kΩ pull-downs (R21–R23) hold the selects low while the MCU is
-in reset or DFU, when PC1–PC3 float.
+in reset or DFU, when PC1–PC3 float; on the satellite, R8–R10 hold them low
+after R5–R7 when the cable is out.
 
 **Cable unplugged.** R11–R13 pull the remote ADC inputs toward the
 "key released" end of the range. Released means high when `invert_adc` is true;
 otherwise fit R14–R16 as pull-downs instead. Both the resistor choice and the
 firmware flag come from `SENSOR` in `hardware/vgacorne/circuits.py`. The
-satellite ties `LINK_DET` low through 1 kΩ, and the main half pulls it up, so
-PC4 reads low when a satellite is attached. Both firmwares watch it: while
+satellite pulls `LINK_DET` low through 1 kΩ (R17) and a 2N7002 (Q1), and the
+main half pulls it up, so PC4 reads low when a powered satellite is attached.
+Q1 conducts only while U3, a MAX809S supervisor, sees the satellite's +3.3VA
+above 2.93 V, and from 140 ms after it gets there. A plug lets go of its pins
+in any order, so +5 V on pin 9 can go before DET on pin 15: the left rail
+then sags, and every left key reads pressed while DET still says attached.
+With U3, DET lets go once the rail is 11 % down, which moves a resting sensor
+by far less than an actuation, and the one-in-four filter on each reading
+spreads that over several scans. On the main half, C20 (100 nF behind R18's
+1 kΩ) filters DET against a zap or a bouncing plug. Both firmwares watch it: while
 it's high they hold the left half's keys released, and when it goes low they
 relearn those keys' rest values over 500 ms. libhmk needs
 `firmware/libhmk/detachable.patch` for this
 ([firmware](../firmware/README.md#libhmk)).
 
-**Cable in, satellite without power.** `LINK_DET` only needs the cable's
-ground, so it still reads "attached" if the satellite's +5 V is missing (U8 in
-current limit, a broken wire). The pull resistors then set the three analog
-lines on their own, and every left key would read pressed. Both firmwares
-catch it from the readings: with nothing switching over there, all eight
-channels of each line read the same. They treat that as unplugged.
+**Cable in, satellite without power.** Since U3 and Q1, `LINK_DET` reads
+"unplugged" when the satellite's +5 V is missing (U8 in current limit, a
+broken wire). The firmwares still check the readings too, as a second line:
+with nothing switching over there, all eight channels of each line read the
+same, and they treat that as unplugged (the pull resistors set the three
+analog lines then, and every left key would read pressed).
 
 **Timing.** libhmk waits `ADC_SAMPLE_DELAY` after each select change. Its
 default of 20 µs makes a full 8-step scan about 0.2 ms, 5 kHz of fresh
@@ -184,6 +198,8 @@ Two figures where the DRV5055's process matters (LBC9 / older LBC8 parts):
 - **VBUS:** 2 × 4.7 µF (C1/C2, ~9.5 µF nominal, under USB's 10 µF). Against
   the cable's inductance, with F1's resistance, that damps the hot-plug ring to
   about 5.5 V, under the 6 V absolute maximum of the TLV757 and TPS2051C.
+  D2, an SMF-size TVS footprint on VBUS, is left unfitted: fit an SMF5.0CA
+  there if the scope at bring-up shows more than that.
 - **Regulators:** both 3.3 V rails use a TLV75733 (1 A, SOT-23-5). With the old
   LBC8 sensors the main half's analog one drops 1.7 V at ~0.2 A, about 0.36 W:
   that is ~125 °C at the junction at 40 °C ambient with minimal copper (JEDEC,
@@ -209,7 +225,8 @@ To switch, change `MODEL`, then run `generate.py --force schematics pcbs` and
 Both pads share the same bus: I2C1 on PB6/PB7 (module pins 7/5) at 400 kHz,
 4.7 kΩ pull-ups (R19/R20) and the digital +3V3 with 1 µF (C16). 100 Ω in
 series at the connector (R24/R25) limits what a discharge through the overlay
-can push into the MCU's I2C pins. The FFC must go in the right way up: flipped,
+can push into the MCU's I2C pins, after U9 (SRV05-4) at J5 has clamped the
+bus and the TPS65's reset line to +3V3 and ground. The FFC must go in the right way up: flipped,
 some pads get GND and +3V3 swapped, so check with a meter before first use. Both are
 **QMK only**, since libhmk has no pointing-device support. Without a pad
 fitted, QMK's init fails once at boot and it stops polling.

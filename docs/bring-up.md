@@ -7,7 +7,10 @@
       counts as a DRC error.
 - [ ] If you swapped mux channels while routing, run `generate.py firmware`.
 - [ ] Run `hardware/generate.py fab` and upload `hardware/fab/<board>/` to
-      JLC: the Gerber zip, then the BOM and CPL for assembly. Check the parts'
+      JLC: the Gerber zip, then the BOM and CPL for assembly. The modules come
+      as a 3 × 3 panel (`-panel-gerbers.zip`, `-panel-bom.csv`,
+      `-panel-cpl.csv`): order them as "panel by customer", Standard
+      assembly. Check the parts'
       rotations in JLC's placement preview (hardware/README.md, *Ordering from
       JLC*).
 - [ ] The VGA socket is the Amphenol FCI 10090929-S154XLF (the daughterboard
@@ -31,17 +34,17 @@ What it comes to: [cost.md](cost.md).
 | Item | Qty | Notes |
 |---|---|---|
 | Main PCB (right half), 2-layer 1.6 mm | 1 | two-sided assembly (the trackpad FFC connector J5 is on top); J4 is bare landing pads for the module, soldered on by hand |
-| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | AT32F405 (libhmk, 8 kHz) or STM32F446 (QMK / libhmk); everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack would make it ~65 Ω. Ask for assembly rails on the 25 mm edges, joined by tab routing (mouse bites), not V-cut: copper and the crystal sit 0.3–0.4 mm from those edges; the 19.4 mm edges carry the castellations |
-| Satellite PCB (left half), 2-layer 1.6 mm | 1 | two-sided assembly; the rotary encoder ENC1 on top is THT (LCSC C143785, check stock: JLC may have to pre-order it, or hand-solder it) |
+| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | AT32F405 (libhmk, 8 kHz) or STM32F446 (QMK / libhmk); everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack would make it ~65 Ω. Ordered as the generated 3 × 3 panel (`vgacorne/panel.py`): 5 mm rails with fiducials and tooling holes, each module on four 2 mm mouse-bite tabs on its 25 mm edges, at spots kept clear of parts and copper; no V-cuts, since the 19.4 mm edges carry the castellations. If JLC's review wants sturdier tabs, change `TAB` and the bites there |
+| Satellite PCB (left half), 2-layer 1.6 mm | 1 | two-sided assembly; the rotary encoder ENC1 on top is THT (LCSC C143785, check stock; the switch version C18164805 fits too; or hand-solder it) |
 | VGA daughterboard | 2 | hand-solder: DE-15 (Amphenol FCI 10090929-S154XLF), 10-wire pigtail, 0402 cap |
 | 4-40 female jackscrews, 0.187" hex, 0.25" stud (Keystone 7229) | 4 | two per DE-15, through the case wall into its clinch nuts |
 | Plate (aluminium DXF or FR4 KiCad board) | 1 + 1 mirrored | aluminium: leave it bare or bead-blasted; the grounded standoffs tie it to GND ([grounding.md](grounding.md)) |
-| Würth WE-SECF 331236362553 spring fingers (G1, G2) | 4 | aluminium case only; Farnell/RS/Mouser, no LCSC number, hand-soldered on the PCB underside |
+| Würth WE-SECF 331236362553 spring fingers (G1, G2; G3 on the left half) | 5 | aluminium case only; Farnell/RS/Mouser, no LCSC number, hand-soldered on the PCB underside |
 | Case: tray + frame per half | 1 + 1 | print `mechanical/case-printed/`, or order `mechanical/case-machined/` in aluminium with its `.dxf` drawings ([mechanical.md](mechanical.md#3d-case)) |
 | M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 16 | tray to frame, eight per half |
 | M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 16 | printed case only |
 | 1/4"-20 × 6.4 heat-set inserts (CNC Kitchen or ruthex "short") | 4 | printed case only: the tripod/Arca mounts |
-| Stick-on rubber feet, ~10 mm across | 8 | at the `FEET` marks in the case plan |
+| Stick-on rubber feet, ~10 mm across | 9 | at the `FEET` marks in the case plan (5 right, 4 left) |
 | Tenting or desk mount (optional) | | a mini tripod with a ball head, or an arm with an Arca clamp ([mounting.md](mounting.md)) |
 | HE switches (Gateron KS-20 magnetic, GEON Raw HE, ...) | 44 | 42 + the two mouse-button keys |
 | Bourns PEC12R-4220F-N0024 encoder | 1 | knob beside B (left half) |
@@ -108,10 +111,20 @@ assembled they are reachable with the tray off.
 | `S0` `S1` `S2` | mux select lines at the MCU | 3.3 V square waves, `S0` fastest; all low in reset or DFU |
 | `LA` `LB` `LC` | this half's three mux outputs at the ADC | a staircase of eight levels per scan, each typically 1.1–1.4 V at rest and lower when pressed (higher, if the polarity turns out reversed) |
 | `RA` `RB` `RC` | the satellite's three lines at the ADC, after the 100 Ω | the same; flat at 3.3 V with the cable out |
-| `DET` | cable detect at the MCU | 0.3 V with the cable in, 3.3 V with it out |
+| `DET` | cable detect at the MCU | 0.3 V with the cable in, 3.3 V with it out, and 3.3 V for 140 ms after the left half powers up (its supervisor U3) |
 
 To judge the settling delay, trigger a scope on `S0` and watch `LA`–`LC`:
 each step must be flat before the next edge.
+
+The satellite has nine more on its underside, by the link connector:
+
+| Pad | Net | Expect |
+|---|---|---|
+| `5VL` | +5V_LINK as it arrives over the cable | about 0.1 V under the main half's `5VL` (the cable's drop) |
+| `3VA` | the satellite's analog 3.3 V (its U2) | 3.3 V |
+| `GND` | ground | scope ground clip |
+| `S0` `S1` `S2` | the selects after R5–R7, at the muxes | the same square waves as on the main half; low with the cable out (R8–R10) |
+| `OA` `OB` `OC` | the coax drivers' outputs, before the 75 Ω | the same staircases as `RA`–`RC` on the main half: into the ADC's high impedance the 75 Ω, the cable and the 100 Ω drop almost nothing once settled |
 
 **Expansion pads.** Four larger pads in a row by the trackpad connector,
 2.54 mm apart: `SCL`, `SDA`, `3V3`, `GND`. They are the trackpad's I2C bus

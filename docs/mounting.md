@@ -7,6 +7,9 @@ Every option here attaches to the two 1/4"-20 sockets under each half (see
   28–40 mm), which stops the half twisting.
 - **Spacing:** the sockets are 38.6 mm apart on the left half and 38.2 mm on the
   right.
+- **Screw length:** at most 5.5 mm into an aluminium half's socket (0.5 mm of
+  skin is left above it) and 6.4 mm into a printed half's insert. ISO 1222
+  tripod screws stand 4.5 mm proud; check a plate's screws before using them.
 
 The halves' cases weigh about 275 g (left) and 405 g (right) in aluminium,
 less printed. Everything must leave the back face clear for the VGA cable and USB-C.

@@ -19,8 +19,8 @@ RULES = {
     "min_via_annular_width": 0.13,
     "min_via_diameter": 0.5,
     "min_silk_clearance": 0.0,
-    "min_text_height": 0.8,
-    "min_text_thickness": 0.08,
+    "min_text_height": 1.0,  # JLC: 1.0 mm high, 0.15 mm strokes
+    "min_text_thickness": 0.15,
     "solder_mask_to_copper_clearance": 0.0,
 }
 

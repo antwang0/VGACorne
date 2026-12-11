@@ -184,7 +184,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `TRACKPAD` | counterbore for the trackpad's overlay, 1.0 mm deep (right half; TPS65: 55.4 × 71.4 mm) |
 | `TRACKPAD_WELL` | well under it for the pad module and FFC, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
-| `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers G1/G2 |
+| `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
+| `BARE_POCKETS` | the two gasket pockets, farthest apart, whose tray floor stays bare for a conductive gasket under the plate tab ([grounding.md](grounding.md#3-plate)) |
 
 Each half is a **bottom tray** and a **top frame**, split at the plate's
 underside (see [3D case](#3d-case) below). Grounding the aluminium parts, the plate and the
@@ -313,9 +314,12 @@ principle.
   detents, no bushing and no push switch. Its 12.4 × 13.4 mm body stands on
   the PCB through an ordinary 14 mm switch cutout in the plate, like a key.
   Its body top is flush with the plate top.
-  - KiCad's footprint for the bushing version (`-3x17F`) has the same pads.
-    The `-4`'s mounting legs are narrower than the footprint's slots, so the
-    signal pins locate it.
+  - The board has KiCad's footprint for the bushing version with a push
+    switch (`-3x17F-Sxxxx`): the same pads plus two switch holes 14.5 mm
+    from A. So the `-N` part and the `-S` ones (LCSC C18164805 for the
+    S0024, per the 2026-11 review) both fit, whichever is in stock; the switch pins stay
+    unconnected. The `-4`'s mounting legs are narrower than the footprint's
+    slots, so the signal pins locate it.
   - Its pins and legs come through about 3 mm: trim them to about 2 mm after
     soldering.
 - **Knob:** 16 mm across and 11.5 mm tall, on the 6 mm D-flat shaft, pushed on
@@ -432,23 +436,29 @@ of the 2D plan.
 |---|---|---|
 | Frame screw holes | M2.5 × 0.45: 2.05 mm drill, 5.3 mm deep, thread mill or bottoming tap, ≥ 4.5 mm full thread (the screw reaches 3.9 mm, 4.25 at its length tolerance); 1.2 mm left under the top face, 0.6 under a drill point | 4.2 mm × 5 mm (CAD size) for an M2.5 × 4.0 insert: CNC Kitchen M2.5 "standard" (4.0 mm hole, the same as the M3 insert's) |
 | Tray screw holes | 2.9 mm through, counterbore 5.0 × 4.5 mm | 3.1 mm through, counterbore 5.2 × 6.5 mm (CAD sizes) |
-| 1/4"-20 mounts | #7 (5.1 mm) hole, 6.0 mm deep with a **flat bottom** (a drill point would break through the 0.5 mm left under the boss top), thread mill or bottoming tap, ≥ 4.5 mm full thread | 8.2 mm × 7.4 mm (CAD size) for a 1/4"-20 × 6.4 "short" insert (CNC Kitchen or ruthex) |
+| 1/4"-20 mounts | #7 (5.1 mm) hole, 6.0 mm deep with a **flat bottom** (a drill point would break through the 0.5 mm left under the boss top), **thread mill only**, ≥ 4.5 mm full thread; a screw may reach 5.5 mm in at most | 8.2 mm × 7.4 mm (CAD size) for a 1/4"-20 × 6.4 "short" insert (CNC Kitchen or ruthex) |
 | Floor | 3.5 mm | 5.5 mm: 2 mm more underneath, so the 6.4 mm insert fits under the PCB |
 
 Both meet ISO 1222 for the tripod socket: at least 5.5 mm deep with 4 mm of
 full thread; tripod screws stand 4.5 mm proud, so the tapped socket asks for
 4.5 mm. A plug tap can't give that in a blind hole: its 3–5 chamfered threads
-take 4–6 mm at 1.27 mm pitch. The same goes for the frame's M2.5 holes. The
-drawings say "thread mill or bottoming tap" and give full-thread depths as
-minimums. The printed floor is thicker all
+take 4–6 mm at 1.27 mm pitch, and even a bottoming tap's 1.5–3 threads plus
+its tip leave too little of the 6.0 mm, so the sockets are thread-milled. The
+frame's M2.5 holes (0.45 mm pitch, 5.3 mm deep for 4.5) can take a bottoming
+tap. The drawings say so and give full-thread depths as minimums. A tripod or
+Arca screw longer than 5.5 mm would push on the 0.5 mm skin under the boss: the
+drawing gives that limit too. The printed floor is thicker all
 over rather than in a pad round the mounts, because the rest of a padded floor
 would overhang the print bed.
 
 **Printing** (`inserts`):
 - **Orientation:** print the tray floor-down and the frame upside down (top on
-  the bed). Neither needs supports. The trackpad's counterbore ledge
-  overhangs 2.9 mm; the well under it is open right through, so nothing
-  bridges it.
+  the bed). The tray needs no supports. The frame needs them in one place:
+  the trackpad counterbore's ledge, a 2.9 mm cantilever 1.0 mm above the bed
+  (the well under it is open right through). Use supports touching the build
+  plate only, and check the ledge is flat after removing them, since the
+  overlay sits on it. The ledge is 1.5 mm thick where it spans the cavity
+  (`case3d.LEDGE_EXTRA`; the roof alone left 0.5 mm under the counterbore).
 - **Calibrate the holes first:** print a coupon with 4.0–4.3 mm and 8.0–8.4 mm
   holes. Printed holes come out about 0.2 mm under their CAD size.
 - **Installing the inserts:** use an iron at about 225 °C for PLA and 265 °C for
@@ -482,8 +492,11 @@ Not modelled; tell the machinist or add them later:
   overlay's gap stays a hairline.
 - The wordmark on the roof.
 - Rubber feet. `FEET` in the case plan marks a spot near each corner, outside the
-  mount zone and clear of the screw counterbores. Use stick-on feet about
-  10 mm across.
+  mount zone and clear of the screw counterbores, and more until every key's
+  centre lies within the feet (`mechanical.feet`): the right half gets a fifth
+  under its thumb cluster, which the corners and the mount zone left
+  unsupported (pressing T2 tipped it forward). Use stick-on feet about 10 mm
+  across.
 - A typing-angle wedge, brass weights.
 - Under the trackpad the tray is solid (the wall between the PCB and the
   outline, about 125 g). A pocket from below would lighten it.

@@ -21,7 +21,7 @@ The state with the changes below in the boards (rev 0.1 as ordered):
 |---|---|---|---|
 | USB-C shell (J1, right half) | GND | four soldered shell pads | fine; the case opening clears it by 0.55 mm, so it never touches the case |
 | DE-15 shell (both halves) | daughterboard GND | soldered board locks | fine |
-| Case | DE-15 shell, and the PCB through G1/G2 | the flange clamped against the bare inside of the back wall by the two 4-40 jackscrews; two spring fingers per half on bare floor pads | fine with the `BARE` areas masked. The jackscrew path alone is thin and inductive (below); the fingers are the main path |
+| Case | DE-15 shell, and the PCB through the spring fingers | the flange clamped against the bare inside of the back wall by the two 4-40 jackscrews; spring fingers on bare floor pads (G1/G2, and G3 by the encoder on the left half) | fine with the `BARE` areas masked. The jackscrew path alone is thin and inductive (below); the fingers are the main path |
 | Frame to tray | each other | the bare seam face, clamped by the eight case screws | fine with the seam masked |
 | Plate | GND | plated standoff holes (2.2 mm PTH, 3.4 mm GND pads) and the metal standoffs and M2 screws | fine if the plate is bare under the screw heads |
 | Encoder frame and shaft (the knob) | GND | ENC1's two mounting-leg pads (`SH`) | fine |
@@ -49,7 +49,9 @@ layers and the hole drawings show what the anodiser masks (or the shop skims
   continuous shield seam;
 - the **DE-15 flange seat** inside the back wall: 32 × 13 mm around the D
   cutout, both halves;
-- the **two floor pads** per half for the spring fingers (section 2), Ø8;
+- the **floor pads** for the spring fingers (section 2), Ø8: two on the right
+  half, three on the left;
+- the floors of the two `BARE_POCKETS` per half, in the tray (section 3);
 - the tapped holes, as already drawn.
 
 A brush-on chromate (Alodine pen, SurTec 650) on the bare spots stops the
@@ -59,7 +61,7 @@ Type II Class 3, "chem film"): conductive everywhere with no masking, but a
 clear-to-gold finish that marks easily. Anodising with masks is the
 recommendation.
 
-### 2. PCB-to-case bond: two spring fingers per half
+### 2. PCB-to-case bond: spring fingers
 
 An SMD EMI spring finger on the PCB underside, pressing on a bare pad in the
 floor: **Würth WE-SECF 331236362553** (G1, G2 on each half; `vgacorne:
@@ -69,7 +71,7 @@ free height, recommended working height 3.4–5.0 mm. The floor top is at
 3.56 mm under a hard press** (0.44 mm of gasket travel), inside its range with
 ±0.2 mm of tolerance to spare either way, so the floor pads stay flat. Würth
 gives no force figure; two fingers against the gaskets' ~13 N preload per half
-is a small fraction. No LCSC number: order four from Farnell, RS or Mouser and
+is a small fraction. No LCSC number: order five from Farnell, RS or Mouser and
 fit them by hand (or leave them off for a printed case). Other candidates
 checked: the 1.5–2.5 mm WE-SECF sizes and Harwin's EZ-BoardWare range don't
 reach 4 mm; 331011452048 (4.8 mm) works only at 4.0–4.5 mm.
@@ -80,8 +82,12 @@ reach 4 mm; 331011452048 (4.8 mm) works only at 4.0–4.5 mm.
   may run over it. Right half: G1 behind columns 3/4 near the back edge, about
   13 mm from the USB-C (so a discharge leaves through the USB cable instead of
   crossing the board), G2 at the front outer corner. Left half: G1 behind
-  column 5 at the back edge, G2 at the front edge under column 2. All four
-  spots were checked against the case plan: plain floor, clear of the bosses,
+  column 5 at the back edge, G2 at the front edge under column 2, and G3 just
+  below the encoder, about 7 mm from its lower mounting leg: a discharge to a
+  metal knob runs down the shaft and legs into the PCB there, and G3 hands it
+  straight to the case. (Closer is inside the floor pocket under the
+  encoder's pins, 1 mm deeper, where the finger would sit at the top of its
+  working range.) All five spots were checked against the case plan: plain floor, clear of the bosses,
   pockets and access holes. The case foam gets a relief like the other tall
   bottom-side parts (`TALL_PARTS`); the fit check models them 3.3 mm deep,
   since they touch the floor by design.
@@ -115,6 +121,24 @@ this.
 
 This applies to the printed case too: with no shielding, the plate is the
 conductor nearest the fingers.
+
+**Plate to case (aluminium).** The standoffs tie the plate to the PCB and the
+spring fingers tie the PCB to the case, but the plate tabs sit 0.25 mm from
+the frame in their pockets: a direct bond keeps a discharge to the case from
+arcing across that gap. In two pockets per half (`BARE_POCKETS` in the case
+plan, the pair farthest apart) the strip under the tab is **conductive
+fabric-over-foam** (EMI gasket stock, cut to 10 × 4.5 mm, about the PORON's
+3.2 mm and no stiffer) instead of PORON, on a bare pocket floor in the tray.
+The tab above it must be bare too: leave the plate unanodised, or mask both
+of those tabs' undersides. Two soft strips out of 16 barely change the feel.
+
+**Printed case.** There is no case to bond to; the plate's standoff bond
+above is what matters. The one metal part outside a printed half besides the
+USB-C shell is the DE-15's, which reaches PCB ground only through the
+pigtail's GND wires (about 30 nH). Solder a short tinned-copper braid (or
+a 0.5 mm² wire, as short as it will go) from one of the DE-15's board locks on
+the daughterboard to the **G1 land** on the PCB, which a printed build leaves
+without its finger: the discharge then reaches PCB ground directly.
 
 ### 4. Encoder
 

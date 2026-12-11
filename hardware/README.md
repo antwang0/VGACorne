@@ -132,10 +132,18 @@ it unrouted.
   and non-plated holes separate;
 - `-bom.csv` and `-cpl.csv`: the parts JLC places, with positions.
 
+The castellated MCU modules (`fab.PANELS`) go as a 3 × 3 panel instead:
+`-panel-gerbers.zip`, `-panel-bom.csv` and `-panel-cpl.csv` (each part once per
+copy, `R1_1` to `R1_9`), and the panel's `.kicad_pcb` to look at. JLC
+assembles castellated boards only on its Standard line, which wants at least
+70 × 70 mm with rails, fiducials and tooling holes; a module is 19.4 × 25 mm.
+`vgacorne/panel.py` builds it: 5 mm rails, 2 mm routed gaps, each copy on 2 mm
+mouse-bite tabs at the spots its board marks with "panel tab" rule areas.
+
 A part is placed if it has an LCSC number: its symbol's `LCSC` field, or the
 `LCSC` table in `vgacorne/fab.py` (by MPN, or by value and footprint for
 passives). The step lists the parts without one; they are the parts fitted by
-hand: the MCU module on J4, the spring fingers G1/G2, and the daughterboard's
+hand: the MCU module on J4, the spring fingers (G1/G2, and the satellite's G3), and the daughterboard's
 socket and pigtail (its 0402 cap is in its BOM, if you have JLC fit it). J5
 and ENC1 sit on top, so the main and satellite boards are two-sided assembly.
 
@@ -187,6 +195,7 @@ constants at the top of the script.
 | `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff and pigtail-pad footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |
+| `vgacorne/panel.py` | the modules' assembly panel |
 | `route.py` | Freerouting autorouting: plane fan-out, signals, ground, stitching vias |
 
 Common changes:

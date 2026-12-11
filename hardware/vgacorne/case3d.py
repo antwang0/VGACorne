@@ -85,7 +85,9 @@ class Build:
 # through), leaving 0.5 mm under the PCB side. Tripod screws stand up to 4.5 mm
 # proud (ISO 1222), so the thread must be full for 4.5 mm: a plug tap's 3-5
 # chamfered threads (4-6 mm at 1.27 mm pitch) can't do that in a 6 mm hole, a
-# thread mill or bottoming tap can. A 6.4 mm insert needs 7.4 mm, so the printed
+# thread mill can (a bottoming tap's 1.5-3 chamfered threads plus its tip leave
+# too little to spare). A screw longer than 5.5 mm in would push on the 0.5 mm
+# skin: the drawing says so. A 6.4 mm insert needs 7.4 mm, so the printed
 # floor is 2 mm thicker underneath: a pad round just the mounts would leave the
 # rest of the floor overhanging the print bed.
 # Frame holes: the screw reaches 3.9 mm above the seam (4.25 at its +0.35 length
@@ -96,7 +98,7 @@ TAPPED = Build("tapped", "aluminium (CNC 6061, or printed AlSi10Mg)", 2.9, (5.0,
                "M2.5 x 0.45-6H: 2.05 drill 5.3 deep, thread mill or bottoming tap, full thread >= 4.5 min",
                0.0, (5.1, 6.0),
                '1/4"-20 UNC-2B: #7 (5.1) hole 6.0 deep FLAT bottom (no drill point: 0.5 left), '
-               'thread mill or bottoming tap, full thread >= 4.5 min', "case-machined", 1.5, True)
+               'THREAD MILL ONLY, full thread >= 4.5 min; screws may reach 5.5 in at most', "case-machined", 1.5, True)
 INSERTS = Build("inserts", "FDM print (PLA, ABS/ASA, nylon)", 3.1, (5.2, 6.5), (4.2, 5.0),
                 "M2.5 x 4.0 heat-set insert (CNC Kitchen M2.5 standard: 4.0 mm hole), flush", 2.0, (8.2, 7.4),
                 '1/4"-20 x 6.4 heat-set insert (CNC Kitchen or ruthex "short"), flush with the underside', "case-printed", 1.0, False)
@@ -120,6 +122,7 @@ SCREW = "M2.5 x 12 ISO 7380"
 SCREW_EDGE = 1.0                # material between the counterbore and the cavity (and the outside)
 SCREW_KEEP = 2.0                # from gasket pockets, ports and the trackpad
 
+LEDGE_EXTRA = 1.0               # under the trackpad's ledge: a 1.5 mm lip, not 0.5
 DB_HEIGHT = 13.0                # pcb.LINK_H: the daughterboard stands on edge, the DE-15 at its centre
 ENCODER_BODY = (12.4, 13.4)
 ENCODER_COLLAR_D = 7.0
@@ -389,6 +392,11 @@ class Half:
         # 0.05 mm step where that edge runs into a wall.
         hole = self.inner.difference(self.roof)
         part = part + prism(self.roof.buffer(0.05, join_style="mitre").difference(hole), TOP - ST.roof, TOP)
+        # Under the trackpad counterbore's rim the roof keeps only 0.5 mm below
+        # the 1.0 mm counterbore where it spans the cavity: thicken it there.
+        for pad in self.layers.get("TRACKPAD", []):
+            lip = pad.intersection(self.inner.buffer(0.05, join_style="mitre"))
+            part = part + prism(lip, TOP - ST.roof - LEDGE_EXTRA, TOP - ST.roof + 0.05)
         cutters = [prism(self.pockets, SEAM - 1, ST.plate_top + GASKET_SET), *self._ports(slots=False)]
         for pad in self.layers.get("TRACKPAD", []):
             cutters.append(prism(pad, TOP - PAD.board_t, TOP + 1))
@@ -506,7 +514,7 @@ def preview(tray: Part, frame: Part, side: str, path: Path) -> Path | None:
 DRAWING_NOTES = [
     "Units mm. Plan view from above; holes marked * are drilled from below.",
     "Material: aluminium 6061-T6 (CNC) or AlSi10Mg (SLM). General tolerance +/-0.1.",
-    "Threads as tabulated: thread mill or bottoming tap (not a plug tap); full-thread depths are minimums.",
+    "Threads as tabulated (never a plug tap); full-thread depths are minimums, hole depths from the face drilled.",
     "Mask all tapped holes when anodising.",
     f"Back face behind the ports: {mech.PORT_WALL:g} +0/-0.1 thick (the plugs only mate fully through it).",
     f"Gasket pockets: depth +/-0.05 (tray {GASKET_SET:.2f} below the seam; frame to {ST.plate_top + GASKET_SET - SEAM:.2f} above it).",
@@ -518,7 +526,8 @@ DRAWING_NOTES = [
     "Bead blast, then anodise.",
     "BARE layer: no anodising (mask, or skim 0.05 after). Chem film per MIL-DTL-5541 Type II Class 3.",
     "Bare areas: the seam face (tray top / frame underside), the DE-15 flange seat inside the back wall",
-    "and the D pads on the floor top. Under 0.1 ohm between any two bare areas of a part.",
+    "the D pads on the floor top and, in the tray, the floors of the two gasket pockets drawn BARE.",
+    "Under 0.1 ohm between any two bare areas of a part.",
 ]
 
 
@@ -574,7 +583,8 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
     holes = []
     bare = [half.layers["BARE"][0]]                      # the seam face, on both parts
     if part == "frame":
-        holes += [("A", xy, b.fastener) for xy in half.screws]
+        # Blind from the seam face, i.e. from below in the plan.
+        holes += [("A", xy, f"{b.fastener}*, from the seam face") for xy in half.screws]
     else:
         holes += [("B", xy, f"Clearance {b.clear:g} thru, counterbore {b.head[0]:g} x {b.head[1]:g} deep, "
                             f"flat bottom* (for {SCREW})") for xy in half.screws]
@@ -582,6 +592,7 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
         holes += [("D", (p.centroid.x, p.centroid.y), f"Bare pad dia {mech.BARE_PAD_D:g} on the floor top, no anodising")
                   for p in half.layers.get("BARE_FLOOR", [])]
         bare += half.layers["BARE"][1:]                  # the DE-15 flange seat (tray: the lower part of the back wall)
+        bare += half.layers.get("BARE_POCKETS", [])      # floors of the two pockets with a conductive gasket
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.MM
     msp = doc.modelspace()

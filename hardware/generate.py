@@ -191,8 +191,10 @@ def do_fab(_force: bool) -> None:
     for board in circuits.BOARDS:
         sch, pcb_path, name = paths(board)
         out = HERE / "fab" / name
-        unplaced = fab.write(sch, pcb_path, out)
-        print(f"  wrote {out.relative_to(HERE)}/" + (f" (no LCSC number: {', '.join(unplaced)})" if unplaced else ""))
+        panel = fab.PANELS.get(board)
+        unplaced = fab.write(sch, pcb_path, out, panel)
+        print(f"  wrote {out.relative_to(HERE)}/" + (" (panel of {}x{})".format(*panel) if panel else "")
+              + (f" (no LCSC number: {', '.join(unplaced)})" if unplaced else ""))
 
 
 def do_check(_force: bool) -> None:

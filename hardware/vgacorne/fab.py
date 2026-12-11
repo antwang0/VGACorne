@@ -11,14 +11,26 @@
 
 Only parts with an LCSC number go into the BOM and CPL. write() returns the rest
 (no number yet, or fitted by hand) so you can see what JLC won't place.
+
+The castellated modules (PANELS) go to JLC as a panel of copies instead
+(panel.py: Standard assembly needs >= 70 x 70 mm with rails, fiducials and
+tooling holes), so their ``fab/<name>/`` gets
+  <name>-panel-gerbers.zip, -bom.csv, -cpl.csv  as above, for the whole panel:
+                      each part once per copy as <ref>_<n> (n = 1.. left to
+                      right, top to bottom), placed from the single board's
+                      positions plus the copy's offset
+  <name>-panel.kicad_pcb (+ .kicad_pro, .kicad_dru, .json)  the panel, to look at
+and no single-board files.
 """
 
 from __future__ import annotations
 
 import csv
+import json
 import math
 import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -56,6 +68,8 @@ LCSC: dict[str, str] = {
     "TPS2051CDBVR": "C129581",
     "USBLC6-2SC6": "C7519",
     "SRV05-4": "C13612",  # Semtech SRV05-4.TCT
+    "MAX809STRG": "C9965",  # onsemi, 2.93 V; satellite U3
+    "2N7002": "C8545",  # Basic; CJ 2N7002
     "B5819W": "C8598",  # Basic; JSCJ B5819W SL
     "SMD0805-075": "C883110",  # BHFUSE BSMD0805-075-6V: 0.75 A hold, 1.5 A trip
     "HRO TYPE-C-31-M-12": "C165948",
@@ -125,6 +139,20 @@ def _placement(pos: dict[str, str], part: str, footprint: str) -> list[str]:
     return [f"{x:.4f}", f"{y:.4f}", pos["Side"].capitalize(), f"{rotation:g}"]
 
 
+# Boards JLC assembles as a panel: (columns, rows) of copies.
+PANELS: dict[str, tuple[int, int]] = {"module_at32": (3, 3), "module_f446": (3, 3)}
+
+
+def panelize(pcb: Path, dest: Path, cols: int, rows: int) -> dict:
+    """Build the panel (in a child process: pcbnew wants one board per process); return its layout."""
+    r = subprocess.run([sys.executable, "-m", "vgacorne.panel", str(pcb), str(dest), str(cols), str(rows)],
+                       cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True)
+    if r.returncode or not dest.exists():
+        why = r.stderr.strip().splitlines()
+        raise RuntimeError(f"panel of {pcb.name} failed: {why[-1] if why else f'exit {r.returncode}'}")
+    return json.loads(dest.with_suffix(".json").read_text())
+
+
 def _cli(*args: str) -> None:
     subprocess.run(["kicad-cli", *args], check=True, capture_output=True)
 
@@ -166,12 +194,31 @@ def _positions(pcb: Path) -> dict[str, dict[str, str]]:
             return {r["Ref"]: r for r in csv.DictReader(f)}
 
 
-def write(sch: Path, pcb: Path, out: Path) -> list[str]:
-    """Write the board's fab files into ``out``; return the refs JLC won't place."""
+def write(sch: Path, pcb: Path, out: Path, panel: tuple[int, int] | None = None) -> list[str]:
+    """Write the board's fab files into ``out`` (for a panel of ``panel`` =
+    (columns, rows) copies if given); return the refs JLC won't place."""
     out.mkdir(parents=True, exist_ok=True)
     name = pcb.stem
-    gerbers(pcb, out / f"{name}-gerbers.zip")
+    offsets: list[list[float]] = [[0.0, 0.0]]
+    if panel:
+        stem = f"{name}-panel"
+        offsets = panelize(pcb, out / f"{stem}.kicad_pcb", *panel)["offsets"]
+        gerbers(out / f"{stem}.kicad_pcb", out / f"{stem}-gerbers.zip")
+        for f in ("gerbers.zip", "bom.csv", "cpl.csv"):  # a single board's, from before: not for upload
+            (out / f"{name}-{f}").unlink(missing_ok=True)
+    else:
+        stem = name
+        gerbers(pcb, out / f"{stem}-gerbers.zip")
     pos = _positions(pcb)
+
+    def copies(ref: str) -> list[tuple[str, dict[str, str]]]:
+        """(designator, position) of each copy of ``ref``; the pos file has Y up."""
+        if not panel:
+            return [(ref, pos[ref])]
+        return [(f"{ref}_{n}", {**pos[ref], "PosX": f"{float(pos[ref]['PosX']) + dx:.4f}",
+                                "PosY": f"{float(pos[ref]['PosY']) - dy:.4f}"})
+                for n, (dx, dy) in enumerate(offsets, 1)]
+
     bom, cpl, unplaced = [], [], []
     lines: dict[str, list] = {}  # LCSC number -> its BOM line: one feeder per part, however many values
     for row in _bom_rows(sch):
@@ -183,14 +230,16 @@ def write(sch: Path, pcb: Path, out: Path) -> list[str]:
         missing = [r for r in refs if r not in pos]
         if missing:
             raise ValueError(f"{name}: {', '.join(missing)} not in the position file")
+        placed = [c for r in refs for c in copies(r)]
+        designators = ",".join(d for d, _ in placed)
         if part in lines:
-            lines[part][1] += "," + ",".join(refs)
+            lines[part][1] += "," + designators
         else:
-            lines[part] = [row["value"], ",".join(refs), row["footprint"].split(":")[-1], part]
+            lines[part] = [row["value"], designators, row["footprint"].split(":")[-1], part]
             bom.append(lines[part])
-        cpl += [[r, *_placement(pos[r], part, row["footprint"])] for r in refs]
-    for path, header, rows in ((out / f"{name}-bom.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], bom),
-                               (out / f"{name}-cpl.csv", ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"], cpl)):
+        cpl += [[d, *_placement(p, part, row["footprint"])] for d, p in placed]
+    for path, header, rows in ((out / f"{stem}-bom.csv", ["Comment", "Designator", "Footprint", "LCSC Part #"], bom),
+                               (out / f"{stem}-cpl.csv", ["Designator", "Mid X", "Mid Y", "Layer", "Rotation"], cpl)):
         with path.open("w", newline="") as f:
             csv.writer(f).writerows([header, *rows])
     return unplaced

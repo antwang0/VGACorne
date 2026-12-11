@@ -28,12 +28,13 @@ and holding a left half that is plugged in but has no power.
       it's short, switch to the MT9102ET (C5447698): one line in
       `circuits.py`, already built and checked
       ([sensors.md](docs/sensors.md#changing-the-sensor)).
-- [ ] Fix the **Before ordering** items of the [2026-11-23 audit](#audit-2026-11-23)
-      below, then rerun `generate.py check`.
+- [x] Fix the **Before ordering** items of the [2026-11-23 audit](#audit-2026-11-23)
+      below, then rerun `generate.py check` (2026-12-11; what was accepted or
+      skipped is listed there).
 - [ ] Run `hardware/generate.py fab` and order (see
       [bring-up](docs/bring-up.md#before-ordering)). Check the sensors, LQFPs,
       USB-C, FFC, encoder and the modules' LED in JLC's placement preview.
-      Costs: [docs/cost.md](docs/cost.md) (about 860-1,030 for one aluminium
+      Costs: [docs/cost.md](docs/cost.md) (about 950-1,220 for one aluminium
       unit, five board sets included).
 - [ ] Before or at bring-up, check one sensor's polarity with your switch
       (`invert_adc`, [sensors.md](docs/sensors.md#notes)).
@@ -76,80 +77,95 @@ key labels, a sensor swap without regenerating the schematics, no `LIBHMK`):
 
 ### Before ordering: boards
 
-- [ ] **Module panel.** JLC's Economic assembly doesn't take castellated
-      boards; Standard needs 70 × 70 mm, rails and fiducials. Draw a 3 × 3
-      panel (KiKit), tabs on the 25 mm edges only, at spots kept clear of parts
-      (Y1, C7, C10, C11, D1 are 0.3-0.8 mm from those edges) with every
-      layer's pour pulled back ≥ 0.5-1 mm there. Update bring-up.md and the
-      module line in cost.md (~60 is low).
-- [ ] **Fiducials:** none on any board. Add three per assembled side (main B,
-      main F if J5 stays JLC-placed, satellite B, module F or panel rails).
-- [ ] ✓ **Standoffs over tracks:** the 3.5 mm hex (Ø4.04 across corners) is
-      wider than its Ø3.4 pad, and +3.3VA, MUX_S1 and HE tracks pass ~2.0 mm
-      from six centres. Keep other copper ≥ 2.4 mm from each standoff (rule
-      areas) and reroute.
-- [ ] ✓ **J4 pad 9 is +5V beside +3V3 (pad 11)** and no module uses it: make
-      it GND or no-connect in `MODULE_PINS`.
-- [ ] **Left half loses its supply before cable detect:** pin 9 letting go
-      first collapses the left rail in < 1 ms and every left key reads
-      pressed. Gate DET with a supervisor (TLV809-class on +3.3VA) and a
-      2N7002 in place of R17, or reject all-left-keys-at-once in firmware.
-- [ ] **DET filtering:** footprint for 100 nF from DET to GND behind R18
-      (plus the firmware debounce below).
-- [ ] 1 nF C0G from each ADC_R_x to GND on the module side of R8-R10.
-- [ ] 100k pull-downs on the satellite's MUX_S0-S2 (after R5-R7).
-- [ ] SRV05-4 at the trackpad connector J5 (TP_SCL, TP_SDA, TP_NRST; VP on +3V3).
-- [ ] U7's VP to +3.3VA instead of +5V_LINK on both halves.
-- [ ] TVS (SMF5.0A class) or damping footprint on +5V for the VBUS hot-plug
-      ring; scope it at bring-up either way.
-- [ ] Optional: 100-220 pF C0G on LINK_S0-S2 at U6 (emissions).
-- [ ] Bootloader pins: 10k pull-ups on PC11 (both modules) and PB10/PB3/PA8/PB4
-      (AT32).
-- [ ] Decoupling: 100 nF at mux pin 16 on main U12 and satellite U12/U13
-      (6-8 mm now); U4/U6/U7 VBUS caps; satellite U5 (C4 4 mm) and U2's caps.
-- [ ] **F446 module:** move Y1 against pins 5/6 (traces 7.2/6.6 mm, running
-      side by side) and route NRST's In2 track off the crystal.
-- [ ] Both modules: VDDA cap ground straight to VSSA (pin 12); on the AT32,
-      separate C5's ground from C8's. NRST caps near pin 7.
-- [ ] AT32 module USB pair: pull the F.Cu pour back ≥ 0.5 mm or stitch the
-      0.41 mm strip; move the USART1_RX track and R3 off D+.
-- [ ] Silkscreen below JLC's 1.0 mm / 0.15 mm, including the "USB-C edge" and
-      pin-1 marks ("USB-C edge" is 0.09 mm from the edge); raise the project's
-      minimum text height to 1.0.
-- [ ] Main board USB pair: ~100 Ω (USB HS allows 103.5); 5.5 mm near U4/F1
-      split across layers over VBUS. Re-route on one layer with a wider gap,
-      or accept for the first build if HS enumerates.
-- [ ] Reroute HE_C0R2 away from the right G2 finger (1.03 mm; grounding.md
-      says ~3.5 mm). Spread analog/select parallel runs (HE_C2R1/MUX_S0
-      10.8 mm, LINK_A/SWDIO 6.3 mm, LINK_C/MUX_S1 6.0 mm).
-- [ ] A third spring finger within ~5 mm of the satellite's ENC1 SH legs, or
-      move the left G2 there.
-- [ ] Satellite test pads: +5V_LINK, +3.3VA, GND, the three buffer outputs,
-      MUX_S0-S2.
-- [ ] Encoder: C143785 out of stock at LCSC (snapshot). Switch to KiCad's
-      `RotaryEncoder_Bourns_Vertical_PEC12R-3x17F-Sxxxx` so the S variant
-      (C18164805) also fits, or hand-fit ENC1 from Digi-Key/Mouser.
-- [ ] DE-15 (C598516): ~10 at LCSC, exactly the need; buy from Digi-Key.
-- [ ] Optional: U8 RC-delayed EN (USB inrush/unconfigured current); a
-      common-mode choke footprint with 0 Ω jumpers on the USB pair.
+Done 2026-12-11, by script on each routed board (stage scripts kept in
+`~/.cache/vgacorne/b2/`); `generate.py check` passes with nothing skipped.
+
+- [x] **Module panel:** `vgacorne/panel.py`, 3 × 3 (86.2 × 93.0 mm), 5 mm
+      rails with three fiducials and four 1.152 mm tooling holes, 2 mm routed
+      gaps; each module on four 2 mm tabs (three 0.5 mm mouse bites each) on its
+      25 mm edges, at "panel tab" rule areas clear of parts with copper 0.9 mm
+      back. `fab` writes the panel's Gerbers, BOM and CPL (`R1_1` ... `R1_9`).
+      (KiKit wasn't installed; this needs nothing new.)
+- [ ] Panel: confirm with JLC's review that 2 mm tabs (about 0.75 mm of
+      material left between the bites) are acceptable; `TAB`/`BITE_*` in
+      `panel.py` if not. Check JLC's minimum assembled quantity for a panel
+      (two panels would be 18 AT32F405s, a low-stock part). A 2 × 2 panel with
+      ~10 mm rails also reaches 70 × 70 mm and would halve the parts bought.
+- [x] **Fiducials:** three per assembled side, board-only (not in BOM/CPL):
+      main B and F, satellite B, link B (JLC places its C1), module panel rails.
+- [x] **Standoffs:** 2.4 mm no-track/no-via rule areas round every standoff on
+      main and satellite, and the tracks and vias inside them moved.
+- [x] **J4 pad 9 is GND** (`MODULE_PINS`), on main and both modules.
+- [x] **Cable detect follows the left rail:** satellite U3 (MAX809S, 2.93 V,
+      140 ms) drives Q1 (2N7002), which pulls `LINK_DET` low through R17 only
+      while +3.3VA is good (architecture.md). Placed clear of G1.
+- [x] **DET filter:** C20, 100 nF at the module side of R18 (the firmware
+      debounce is still open below).
+- [x] 1 nF on each ADC_R_x at the module side of R8-R10 (C21-C23). X7R, the
+      existing 1n line (C1523), not C0G: as a reservoir for the sampling
+      capacitor its voltage coefficient doesn't matter.
+- [x] 100k pull-downs on the satellite's selects after R5-R7 (R8-R10).
+- [x] U9 (SRV05-4) at J5: TP_SCL, TP_SDA, TP_NRST, VP on +3V3.
+- [x] U7's VP on +3.3VA on both halves.
+- [x] D2: SMF TVS footprint on VBUS, not fitted (`SMF5.0CA`); scope the
+      hot-plug at bring-up and fit it if VBUS rings past ~5.5 V.
+- [ ] Optional, skipped: 100-220 pF on LINK_S0-S2 at U6 (emissions); U8
+      RC-delayed EN; a common-mode choke footprint on the USB pair.
+- [x] Bootloader pins: 10k pull-ups on PC11 (F446 R5; AT32 R5) and PB10, PB3,
+      PA8, PB4 (AT32 R6-R9), on the existing 10k line.
+- [x] Decoupling: C32 at main U12 pin 16; satellite C32/C33 ~1.6 mm from
+      U12/U13 pin 16; new 100 nF at U4 pin 5 (C24) and at U6/U7 VP (main
+      C25/C26, satellite C6/C7; satellite C7 is ~4.6 mm of track from U7).
+- [ ] Satellite U5's C4 (~4 mm of track) and U2's caps (~3 mm): not moved,
+      the area is full. Fine for a 10 MHz op-amp and an LDO at these lengths.
+- [x] Both modules: VDDA cap ground straight to VSSA; AT32 C5's ground apart
+      from C8's; F446 C11 at pin 7.
+- [ ] AT32 C9 (NRST) not moved: pin 7 is boxed in by Y1/C8 and the LQFP; its
+      track runs on In2 between the planes.
+- [ ] **F446 Y1 not moved:** the 3225 crystal needs 2.85 mm beside pins 5/6
+      and there are 2.8. A 2016 8 MHz crystal (CL ~12 pF) would fit, a part
+      change. As it is: 7.2/6.6 mm HSE traces at 8 MHz over the In1 ground
+      plane, and NRST's In2 track passes under Y1 shielded by In1. Accepted
+      for rev 0.1; check the HSE starts
+      cleanly at bring-up, since the F446's USB needs it.
+- [x] AT32 USB pair: F.Cu pour kept ≥ 0.5 mm back (rule area); USART1_RX on
+      In2, R3 ~1.3 mm from D+.
+- [x] Silkscreen: project minimum raised to 1.0 mm / 0.15 mm and every text
+      on every board meets it, clear of the edges ("USB-C" on the modules).
+      On the F446, Y1's library silk line touches U1's pin-1 triangle
+      (tolerated; the mark is still legible).
+- [ ] Main board USB pair: ~100 Ω, 5.5 mm near U4/F1 split across layers.
+      Accepted for the first build: check that HS enumerates at bring-up.
+- [x] HE_C0R2 vs the right G2: G2 moved to (267.6, 96.4), ≥ 4 mm from signal
+      copper (case pads follow). Spreading the parallel analog/select runs was
+      skipped: each needs a large reroute through dense areas.
+- [x] G3, a third spring finger on the satellite, just below the encoder's
+      floor pocket, ~7 mm from its lower leg (closer is inside the pocket).
+- [x] Satellite test pads: `5VL`, `3VA`, `GND`, `OA`-`OC`, `S0`-`S2`
+      (bring-up.md).
+- [x] ENC1 on the `PEC12R-3x17F-Sxxxx` footprint: the switch version
+      (C18164805) fits too (cost.md, mechanical.md).
+- [x] DE-15: bring-up.md says Digi-Key (LCSC ~10).
 
 ### Before ordering: case
 
-- [ ] ✓ Frame drawing: tapped holes A1-A8 lack the `*` (drilled from below);
-      add it and "from the seam face". Make the 1/4"-20 thread "thread mill
-      only" (a bottoming tap can't give 4.5 mm of full thread).
-- [ ] Right half tips forward: its feet sit behind the thumb cluster
-      (`mechanical.feet()` uses bounding-box corners). Add feet under T0/T2
-      (free spots near (165-170, 110) and (215-220, 110)) and pass the screws
-      to `feet()` as obstacles.
-- [ ] Trackpad overlay ledge: thicken the roof under the counterbore ring
-      (a 0.5 mm lip over x 152-170); the printed frame needs a support there
-      (2.9 mm overhang): fix mechanical.md's "neither needs supports".
-- [ ] Aluminium: bond the plate to the case (conductive foam in 2 of the 16
-      gasket pockets, on a bare tab). Printed: a plate-to-GND bond near
-      J1/G1, and a braid from a DE-15 board lock to the free G1 land.
-- [ ] Maximum screw protrusion for the tripod/Arca mounts on the drawing
-      (0.5 mm skin above the tapped hole).
+Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
+
+- [x] Frame drawing: the tapped holes A1-A8 are marked `*`, "from the seam
+      face"; the 1/4"-20 sockets say "thread mill only".
+- [x] Right half tipped forward: `mechanical.feet()` now adds feet until every
+      key's centre is within them (to 3 mm). The right half gets a fifth, under
+      T2; T0/T1 come within 1.2 mm of the line to it. The feet stay 12 mm in
+      from the outside, clear of the screw counterbores.
+- [x] Trackpad ledge: 1.5 mm thick where it spans the cavity
+      (`case3d.LEDGE_EXTRA`); mechanical.md says the printed frame needs
+      supports there.
+- [x] Plate to case: conductive fabric-over-foam in two gasket pockets per
+      half (`BARE_POCKETS`: bare floors, on the drawing), bare tabs above;
+      printed: a braid from a DE-15 board lock to the unfitted G1 land
+      (grounding.md). The plate's own GND bond is the standoffs, as before.
+- [x] Screw length on the drawing and in mounting.md: 5.5 mm into an aluminium
+      socket, 6.4 mm into a printed one.
 
 ### Firmware
 

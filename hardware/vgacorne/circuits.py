@@ -197,26 +197,32 @@ def standoffs(side: str, block="mech") -> list[Part]:
 FINGER_MPN = "331236362553"  # Wurth WE-SECF, 3.6 x 2.5 x 5.3 mm, working height 3.4-5.0 mm
 
 
-def fingers(block="mech") -> list[Part]:
-    """Two spring fingers on the PCB underside press on bare pads in the case
+def fingers(n: int = 2, block="mech") -> list[Part]:
+    """Spring fingers on the PCB underside press on bare pads in the case
     floor, 4.0 mm below, and bond an aluminium case to GND (docs/grounding.md).
-    Fit them for an aluminium case; leave them off for a printed one."""
+    Fit them for an aluminium case; leave them off for a printed one. The
+    satellite has a third beside the encoder, whose legs take the knob's ESD."""
     return [Part(f"G{i}", "Mechanical:MountingHole_Pad", f"WE-SECF {FINGER_MPN}",
                  "vgacorne:EMI_Finger_WE-SECF_3.6x2.5mm", {"1": "GND"}, block,
                  fields={"MPN": FINGER_MPN}, in_bom=True,
                  description="SMT EMI spring finger to the case floor: grounds an aluminium case")
-            for i in (1, 2)]
+            for i in range(1, n + 1)]
 
 
-def link_esd(block="link") -> list[Part]:
-    """ESD clamps on every cable line, right next to J3 (the daughterboard has no room)."""
+def link_esd(caps: tuple[str, str], block="link") -> list[Part]:
+    """ESD clamps on every cable line, right next to J3 (the daughterboard has no
+    room). The analog lines' clamp rail is +3.3VA, not +5V_LINK, so a zap can't
+    push them past the ADC's and muxes' supply by more than a diode drop. Each
+    VP gets its own 100 nF: the clamp dumps into it."""
     return [
         Part("U6", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
              {"IO1": "LINK_S0", "IO2": "LINK_S1", "IO3": "LINK_S2", "IO4": "LINK_DET",
               "VP": "+5V_LINK", "VN": "GND"}, block, fields={"MPN": "SRV05-4"}),
         Part("U7", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
              {"IO1": "LINK_A", "IO2": "LINK_B", "IO3": "LINK_C",
-              "VP": "+5V_LINK", "VN": "GND"}, block, fields={"MPN": "SRV05-4"}),
+              "VP": "+3.3VA", "VN": "GND"}, block, fields={"MPN": "SRV05-4"}),
+        C(caps[0], "100n", "+5V_LINK", "GND", block, description="At U6 VP"),
+        C(caps[1], "100n", "+3.3VA", "GND", block, description="At U7 VP"),
     ]
 
 
@@ -244,14 +250,14 @@ CASTELLATED_FP = f"vgacorne:Module_Castellated_2x12_P1.27mm_{_MW:g}x{_MH:g}mm"
 # connector and, on the right half, the USB-C), even pins along its front edge,
 # each left to right. Only pads beside each other on the same edge are
 # neighbours, and each edge follows the order of the LQFP pins that reach it:
-# - back: reset/boot, the trackpad bus, supplies, SWD, then the USB pair
-#   between grounds at the corner nearest the USB-C;
+# - back: reset/boot, the trackpad bus, a ground, the module's supply, SWD,
+#   then the USB pair between grounds at the corner nearest the USB-C;
 # - front: the select lines, a ground, the analog supply (the module's VDDA and
 #   ADC reference), the six ADC inputs together, then cable detect.
 MODULE_PINS = {
     "1": "NRST", "3": "BOOT",  # BOOT: carrier button pulls it to +3V3; the module decides what that means
     "5": "I2C_SDA", "7": "I2C_SCL",  # trackpad bus; pulled up on the carrier
-    "9": "+5V", "11": "+3V3",
+    "9": "GND", "11": "+3V3",  # 9 was +5V, which no module uses, beside +3V3
     "13": "SWCLK", "15": "SWDIO",
     "17": "GND", "19": "USB_DP", "21": "USB_DN", "23": "GND",
     "2": "MUX_S0", "4": "MUX_S1", "6": "MUX_S2",
@@ -356,6 +362,11 @@ def main() -> Circuit:
         C("C3", "2.2u", "+3.3VA", "GND", "power", fp=C0603),
         C("C4", "10u", "+3.3VA", "GND", "power", fp=C0805),
         C("C5", "2.2u", "+3V3", "GND", "power", fp=C0603),
+        C("C24", "100n", "+5V", "GND", "power", description="At U4 pin 5"),
+        # Not fitted: a place for a clamp if the scope shows VBUS ringing past
+        # ~5.5 V on hot-plug (bring-up.md). Bidirectional, so either way round.
+        Part("D2", "Device:D_TVS", "SMF5.0CA", "Diode_SMD:D_SMF", {"1": "VBUS", "2": "GND"}, "power",
+             dnp=True, fields={"MPN": "SMF5.0CA"}, description="VBUS clamp, fit if hot-plug rings"),
     ]
     # MCU module landing pads. Boot/reset buttons and SWD stay on the carrier (the
     # buttons through the case floor); everything MCU-specific lives on the module.
@@ -390,6 +401,11 @@ def main() -> Circuit:
     ]
     if "TP_NRST" in PAD.connector_pins.values():  # internal pull-up; Azoteq recommends 100 nF
         p.append(C("C17", "100n", "TP_NRST", "GND", "trackpad"))
+    # Clamps at the FFC: the trackpad sits under the palm, behind a thin overlay.
+    tp_lines = [n for n in ("TP_SCL", "TP_SDA", "TP_NRST") if n in [TP_BUS.get(v, v) for v in PAD.connector_pins.values()]]
+    p.append(Part("U9", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
+                  {**{f"IO{i + 1}": n for i, n in enumerate(tp_lines)}, "VP": "+3V3", "VN": "GND"}, "trackpad",
+                  fields={"MPN": "SRV05-4"}, description="ESD clamps on the trackpad lines, at J5"))
     # Link to the satellite (via the VGA daughterboard)
     pull_up = SENSOR.invert_adc  # pull toward "released" when the cable is absent
     p += [
@@ -418,12 +434,16 @@ def main() -> Circuit:
         R("R16", "100k", "ADC_R_C", "GND", "link", dnp=pull_up),
         R("R17", "10k", "LINK_DET", "+3V3", "link"),
         R("R18", "1k", "LINK_DET", "DET", "link"),
+        # 0.1 ms against a zap or a bouncing plug; the pull-up's 1.1 ms rise is still within a scan or four
+        C("C20", "100n", "DET", "GND", "link", description="DET filter, at the module side of R18"),
+        # A reservoir for the ADC's sampling capacitor, which the 100 ohm and the cable can't refill fast
+        *[C(f"C{21 + i}", "1n", f"ADC_R_{x}", "GND", "link") for i, x in enumerate("ABC")],
         # The MCU leaves PC1-PC3 floating through reset and DFU; hold the six muxes' selects low
         *[R(f"R{21 + i}", "100k", f"MUX_S{i}", "GND", "link",
             description="Select line idles low while the MCU is in reset or DFU" if i == 0 else None) for i in range(3)],
         # TPS2051C (SLVSAU6I 8.2.2.1): >= 10 uF ceramic where the output drives a cable
         C("C15", "10u", "+5V_LINK", "GND", "link", fp=C0805),
-        *link_esd(),
+        *link_esd(("C25", "C26")),
     ]
     p += sensor_array(("MUX_S0", "MUX_S1", "MUX_S2"),
                       {"A": "ADC_L_A", "B": "ADC_L_B", "C": "ADC_L_C"}, MAIN_SIDE)
@@ -451,11 +471,27 @@ def main() -> Circuit:
 # Satellite half
 # ---------------------------------------------------------------------------
 
+# The satellite's: the rails, the three coax drivers' outputs and the selects.
+SATELLITE_TEST_POINTS = ["+5V_LINK", "+3.3VA", "GND", "OPA_A", "OPA_B", "OPA_C", "MUX_S0", "MUX_S1", "MUX_S2"]
+
+
 def satellite() -> Circuit:
     p: list[Part] = [
         link_connector(),
-        R("R17", "1k", "LINK_DET", "GND", "link", description="Tells the main half the cable is present"),
-        *link_esd(),
+        # Cable detect says "here" only while this half's analog rail is good. A
+        # plug lets go of its pins in any order: had DET stayed low after pin 9's
+        # +5 V let go, the rail would sag and every key here read pressed before
+        # the main half noticed. U3 lets go of Q1 below 2.93 V (sensors ~11 % down,
+        # far short of an actuation), and holds it off for 140 ms after power-up
+        # while the sensors settle.
+        Part("U3", "Power_Supervisor:LM809", "MAX809STRG", "Package_TO_SOT_SMD:SOT-23",
+             {"1": "GND", "2": "RAIL_OK", "3": "+3.3VA"}, "link", fields={"MPN": "MAX809STRG"},
+             description="2.93 V supervisor, push-pull, low while +3.3VA is under threshold"),
+        Part("Q1", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23",
+             {"1": "RAIL_OK", "2": "GND", "3": "DET_PULL"}, "link", fields={"MPN": "2N7002"},
+             description="Pulls cable detect low while the rail is good; off (released) when unpowered"),
+        R("R17", "1k", "LINK_DET", "DET_PULL", "link", description="Tells the main half the cable is present"),
+        *link_esd(("C6", "C7")),
         Part("U2", "Regulator_Linear:TLV75733PDBV", "TLV75733PDBVR", "Package_TO_SOT_SMD:SOT-23-5",
              {"IN": "+5V_LINK", "EN": "+5V_LINK", "GND": "GND", "OUT": "+3.3VA"}, "power",
              fields={"MPN": "TLV75733PDBVR"}),
@@ -478,14 +514,21 @@ def satellite() -> Circuit:
     p += [R(f"R{5 + i}", "1k", f"LINK_S{i}", f"MUX_S{i}", "link",
             description="ESD: limits the clamp's let-through into the mux select inputs" if i == 0 else None)
           for i in range(3)]
+    # Cable out: the selects would float; hold them at channel 0.
+    p += [R(f"R{8 + i}", "100k", f"MUX_S{i}", "GND", "link") for i in range(3)]
     p += sensor_array(("MUX_S0", "MUX_S1", "MUX_S2"), {"A": "MUX_A", "B": "MUX_B", "C": "MUX_C"},
                       SATELLITE_SIDE)
     p += standoffs(SATELLITE_SIDE)
-    p += fingers()
+    p += fingers(3)
+    p += [Part(f"TP{i + 1}", "Connector:TestPoint", net, "TestPoint:TestPoint_Pad_D1.0mm", {"1": net}, "test",
+               in_bom=False, description="Test pad, underside")
+          for i, net in enumerate(SATELLITE_TEST_POINTS)]
     # Rotary encoder (mouse column): read through mux C's last channel, see ENCODER_SUM.
     p += [
+        # The S (switch) footprint: the N part fits it too (its switch holes stay
+        # empty), so either is a drop-in when one is out of stock.
         Part("ENC1", "vgacorne:RotaryEncoder_SH", "PEC12R-4220F-N0024",
-             "Rotary_Encoder:RotaryEncoder_Bourns_Vertical_PEC12R-3x17F-Nxxxx",
+             "Rotary_Encoder:RotaryEncoder_Bourns_Vertical_PEC12R-3x17F-Sxxxx",
              {"A": "ENC_A", "B": "ENC_B", "C": "GND", "SH": "GND"}, "encoder", fields={"MPN": "PEC12R-4220F-N0024"},
              description="Rotary encoder with a knob: 24 detents, 20 mm shaft, no bushing, no switch "
                          "(same PCB layout as the -3 bushing version); mounting legs grounded for the knob"),
@@ -503,6 +546,7 @@ def satellite() -> Circuit:
         ("mech", "Mechanical", (596.9, 205.74), 225),
         ("keys", "Hall-effect sensors (on B.Cu, centred under each switch)", (20.32, 292.1), 800),
         ("encoder", "Rotary encoder: A/B summed into one level on mux C channel 7", (292.1, 130.0), 250),
+        ("test", "Test pads (bare, underside)", (563.88, 130.0), 260),
     ]
     return Circuit("vgacorne-satellite", f"VGACorne - satellite ({SATELLITE_SIDE}) half", REV, p, blocks)
 
@@ -572,13 +616,20 @@ def _module(name: str, title: str, mcu: Part, parts: list[Part], notes: list[str
 XTAL_CAP = "15p"
 
 
+# The other receive pins the ROM bootloaders listen on, unused here: held idle so
+# noise on a floating pin can't win the interface detection over USB DFU while
+# BOOT is held (the AT32 list is the 2026-11 review's, the F446's AN2606's).
+AT32_BOOT_RX = [("52", "BOOT_PC11", "receive pins (PC11, PB10, PB3, PA8, PB4)"), ("29", "BOOT_PB10", ""),
+                ("55", "BOOT_PB3", ""), ("41", "BOOT_PA8", ""), ("56", "BOOT_PB4", "")]
+
+
 def module_at32() -> Circuit:
     """AT32F405RCT7: libhmk with USB high-speed (8 kHz)."""
     pins = {**MCU_SIGNAL_PINS,
             "1": "+3V3", "36": "+3V3", "64": "+3V3", "13": "+3.3VA",
             "31": "GND", "63": "GND", "12": "GND",
             "5": "HSE_IN", "6": "HSE_OUT", "33": "OTGHS_R", "34": "USB_DN", "35": "USB_DP",
-            "43": "USART1_RX"}
+            "43": "USART1_RX", **{n: net for n, net, _ in AT32_BOOT_RX}}
     mcu = Part("U1", "vgacorne:AT32F405RCT7", "AT32F405RCT7", "Package_QFP:LQFP-64_10x10mm_P0.5mm",
                pins, "mcu", fields={"MPN": "AT32F405RCT7"})
     parts = [
@@ -596,6 +647,8 @@ def module_at32() -> Circuit:
           description="Holds the ROM bootloader's USART1 RX (PA10) idle so noise can't select it over USB"),
         C("C9", "100n", "NRST", "GND", "mcu"),
         *status_led(),
+        *[R(f"R{5 + i}", "10k", net, "+3V3", "mcu", description=f"Holds the ROM bootloader's {what} idle"
+            if i == 0 else None) for i, (_, net, what) in enumerate(AT32_BOOT_RX)],
     ]
     return _module("vgacorne-module-at32", "VGACorne MCU module - AT32F405RCT7 (libhmk, USB HS)", mcu, parts,
                    ["libhmk driver at32f405xx, USB high-speed on OTGHS1 (8 kHz polling).",
@@ -608,7 +661,7 @@ def module_f446() -> Circuit:
             "1": "+3V3", "19": "+3V3", "32": "+3V3", "48": "+3V3", "64": "+3V3", "13": "+3.3VA",
             "18": "GND", "31": "GND", "47": "GND", "63": "GND", "12": "GND",
             "30": "VCAP", "5": "HSE_IN", "6": "HSE_OUT", "44": "USB_DN", "45": "USB_DP",
-            "28": "BOOT1", "43": "USART1_RX"}
+            "28": "BOOT1", "43": "USART1_RX", "52": "USART3_RX"}
     mcu = Part("U1", "MCU_ST_STM32F4:STM32F446RETx", "STM32F446RET6", "Package_QFP:LQFP-64_10x10mm_P0.5mm",
                pins, "mcu", fields={"MPN": "STM32F446RET6"})
     parts = [
@@ -630,6 +683,7 @@ def module_f446() -> Circuit:
           description="Holds the bootloader's unused USART1 RX (PA10) idle so noise can't select it (AN2606)"),
         C("C11", "100n", "NRST", "GND", "mcu"),
         *status_led(),
+        R("R5", "10k", "USART3_RX", "+3V3", "mcu", description="The same for USART3 RX (PC11)"),
     ]
     return _module("vgacorne-module-f446", "VGACorne MCU module - STM32F446RET6 (QMK / libhmk, USB FS)", mcu, parts,
                    ["USB full-speed on PA11/PA12 (1 kHz polling).",

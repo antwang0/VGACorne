@@ -2864,124 +2864,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "power:+5V"
-			(power global)
-			(pin_numbers (hide yes))
-			(pin_names
-				(offset 0)
-				(hide yes)
-			)
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers no)
-			(property "Reference" "#PWR"
-				(at 0 -3.81 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(property "Value" "+5V"
-				(at 0 3.556 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(property "Footprint" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(property "Datasheet" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(property "Description" "Power symbol creates a global label with name \"+5V\""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(property "ki_keywords" "global power"
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font (size 1.27 1.27))
-				)
-			)
-			(symbol "+5V_0_1"
-				(polyline
-					(pts
-						(xy -0.762 1.27)
-						(xy 0 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill (type none))
-				)
-				(polyline
-					(pts
-						(xy 0 2.54)
-						(xy 0.762 1.27)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill (type none))
-				)
-				(polyline
-					(pts
-						(xy 0 0)
-						(xy 0 2.54)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill (type none))
-				)
-			)
-			(symbol "+5V_1_1"
-				(pin power_in line
-					(at 0 0 90)
-					(length 0)
-					(name ""
-						(effects
-							(font (size 1.27 1.27))
-						)
-					)
-					(number "1"
-						(effects
-							(font (size 1.27 1.27))
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "power:GND"
 			(power global)
 			(pin_numbers (hide yes))
@@ -3775,8 +3657,8 @@
 		(uuid "98580dbb-0765-5bad-8e52-62197dd6247c")
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 34.29 69.85 90)
+		(lib_id "power:GND")
+		(at 34.29 69.85 270)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
@@ -3791,7 +3673,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+5V"
+		(property "Value" "GND"
 			(at 35.56 72.39 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -3812,7 +3694,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+5V\""
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
 			(at 34.29 69.85 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -3833,142 +3715,6 @@
 	)
 	(wire
 		(pts
-			(xy 49.53 69.85)
-			(xy 52.07 69.85)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "0e7145ad-0439-52d0-9d6f-24fb11aa3183")
-	)
-	(symbol
-		(lib_id "power:+3.3VA")
-		(at 52.07 69.85 270)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(dnp no)
-		(uuid "81795310-ca07-5419-9190-8e98515cbf54")
-		(property "Reference" "#PWR003"
-			(at 55.88 69.85 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-				(hide yes)
-			)
-		)
-		(property "Value" "+3.3VA"
-			(at 55.88 72.39 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 52.07 69.85 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 52.07 69.85 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
-			(at 52.07 69.85 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "ce1be5a8-c6fb-5a15-a113-e86881976de8")
-		)
-		(instances
-			(project "vgacorne-module-f446"
-				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR003")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 36.83 72.39)
-			(xy 34.29 72.39)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a9c52711-6997-5ea5-a639-7f3831e2d6a9")
-	)
-	(symbol
-		(lib_id "power:+3V3")
-		(at 34.29 72.39 90)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(dnp no)
-		(uuid "6d239e7c-2769-5b59-90fe-c76599c11793")
-		(property "Reference" "#PWR004"
-			(at 35.56 72.39 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-				(hide yes)
-			)
-		)
-		(property "Value" "+3V3"
-			(at 35.56 74.93 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 34.29 72.39 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 34.29 72.39 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 34.29 72.39 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "6306b4f1-c149-5734-ba1b-097d89f60f43")
-		)
-		(instances
-			(project "vgacorne-module-f446"
-				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR004")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
 			(xy 36.83 80.01)
 			(xy 34.29 80.01)
 		)
@@ -3976,7 +3722,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9d2b11c9-f649-57e4-a5fb-76e22e1f132a")
+		(uuid "0e7145ad-0439-52d0-9d6f-24fb11aa3183")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -3986,8 +3732,8 @@
 		(in_bom no)
 		(on_board no)
 		(dnp no)
-		(uuid "745ccdbb-0152-5423-b324-72907af5fbb9")
-		(property "Reference" "#PWR005"
+		(uuid "81795310-ca07-5419-9190-8e98515cbf54")
+		(property "Reference" "#PWR003"
 			(at 35.56 80.01 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -4024,12 +3770,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "f4e32f5a-aa6a-5192-92ce-777a85ed201e")
+			(uuid "ce1be5a8-c6fb-5a15-a113-e86881976de8")
 		)
 		(instances
 			(project "vgacorne-module-f446"
 				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR005")
+					(reference "#PWR003")
 					(unit 1)
 				)
 			)
@@ -4044,7 +3790,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ac27604d-ca41-5ebc-806e-d251689b2fe7")
+		(uuid "a9c52711-6997-5ea5-a639-7f3831e2d6a9")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4054,8 +3800,8 @@
 		(in_bom no)
 		(on_board no)
 		(dnp no)
-		(uuid "6fe67684-5eff-5570-9ca1-38fbe5e3a516")
-		(property "Reference" "#PWR006"
+		(uuid "6d239e7c-2769-5b59-90fe-c76599c11793")
+		(property "Reference" "#PWR004"
 			(at 35.56 87.63 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -4086,6 +3832,142 @@
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
 			(at 34.29 87.63 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "6306b4f1-c149-5734-ba1b-097d89f60f43")
+		)
+		(instances
+			(project "vgacorne-module-f446"
+				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
+					(reference "#PWR004")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 49.53 69.85)
+			(xy 52.07 69.85)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9d2b11c9-f649-57e4-a5fb-76e22e1f132a")
+	)
+	(symbol
+		(lib_id "power:+3.3VA")
+		(at 52.07 69.85 270)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "745ccdbb-0152-5423-b324-72907af5fbb9")
+		(property "Reference" "#PWR005"
+			(at 55.88 69.85 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+				(hide yes)
+			)
+		)
+		(property "Value" "+3.3VA"
+			(at 55.88 72.39 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 52.07 69.85 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 52.07 69.85 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+			(at 52.07 69.85 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "f4e32f5a-aa6a-5192-92ce-777a85ed201e")
+		)
+		(instances
+			(project "vgacorne-module-f446"
+				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
+					(reference "#PWR005")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 36.83 72.39)
+			(xy 34.29 72.39)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ac27604d-ca41-5ebc-806e-d251689b2fe7")
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 34.29 72.39 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "6fe67684-5eff-5570-9ca1-38fbe5e3a516")
+		(property "Reference" "#PWR006"
+			(at 35.56 72.39 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+				(hide yes)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 35.56 74.93 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 34.29 72.39 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 34.29 72.39 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 34.29 72.39 0)
 			(effects
 				(font (size 1.27 1.27))
 				(hide yes)
@@ -4440,36 +4322,32 @@
 		(uuid "7a729fd8-fd94-54e0-9aaa-8362f28c08d2")
 	)
 	(no_connect
-		(at 166.37 116.84)
+		(at 166.37 119.38)
 		(uuid "329dc4c6-ea25-54a8-9e47-5f2461d0a6e0")
 	)
 	(no_connect
-		(at 166.37 119.38)
+		(at 166.37 83.82)
 		(uuid "1940758b-e023-55a3-93ca-edb69b29287c")
 	)
 	(no_connect
-		(at 166.37 83.82)
+		(at 207.01 116.84)
 		(uuid "060ea31c-87c3-5ba6-a142-5372ae6e3e4d")
 	)
 	(no_connect
-		(at 207.01 116.84)
+		(at 207.01 119.38)
 		(uuid "7e8a0834-9c08-5c40-9345-e62827ad65de")
 	)
 	(no_connect
-		(at 207.01 119.38)
+		(at 207.01 121.92)
 		(uuid "fcfbf034-bf02-5e93-9c67-7aad9d6b8cd6")
 	)
 	(no_connect
-		(at 207.01 121.92)
+		(at 207.01 129.54)
 		(uuid "e1cd2d3b-8ee6-5c2f-b890-9c7ae15f0faa")
 	)
 	(no_connect
-		(at 207.01 129.54)
-		(uuid "11d031b4-a9e6-5a5c-a42e-7b4b15dff676")
-	)
-	(no_connect
 		(at 207.01 132.08)
-		(uuid "b3004bbf-9618-5372-a5e1-185b31873c23")
+		(uuid "11d031b4-a9e6-5a5c-a42e-7b4b15dff676")
 	)
 	(wire
 		(pts
@@ -4480,7 +4358,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "183e1471-cd53-5152-b808-483224067bbb")
+		(uuid "66363d94-7b0b-55f7-af09-5bd961cdcba9")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -4528,7 +4406,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "6f317687-d6df-5e08-b0c4-e18b869935a5")
+			(uuid "06ff7231-b185-5139-aff2-0b83d1b964d8")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -4548,7 +4426,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "47755281-d6e3-51c6-86b1-0b1b1fa424d4")
+		(uuid "d99af3e1-08f5-543f-99ba-856705f9b8f7")
 	)
 	(label "HSE_IN"
 		(at 163.83 76.2 180)
@@ -4557,7 +4435,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "7112c040-a069-5911-9afb-730dca8fe28e")
+		(uuid "ff4e9300-1167-543d-a29c-c4cc70cab7f2")
 	)
 	(wire
 		(pts
@@ -4568,7 +4446,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0aea0d9b-d068-5334-84a4-271913446cb3")
+		(uuid "41363b4f-86f8-5027-bc75-cee00a3658a8")
 	)
 	(label "HSE_OUT"
 		(at 163.83 78.74 180)
@@ -4577,7 +4455,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "f3f7250c-d7e0-5cf4-9672-a281e89abc88")
+		(uuid "537fe348-9998-5d99-9b06-060341d74ff7")
 	)
 	(wire
 		(pts
@@ -4588,7 +4466,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3e194d13-e2a8-522d-a3e8-ad07f4b03d0a")
+		(uuid "63daa2b2-618b-508e-946f-480faccabeaf")
 	)
 	(label "NRST"
 		(at 163.83 66.04 180)
@@ -4597,7 +4475,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "899cfe81-e6eb-5dbf-a8f7-c26e446df606")
+		(uuid "199b2d0c-f75e-5278-8cbb-163de4c27a5c")
 	)
 	(wire
 		(pts
@@ -4608,7 +4486,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8395173b-409c-5d0b-8868-10d4f1bdfdc2")
+		(uuid "4edbf15d-82ed-536f-a154-31969e8fcca6")
 	)
 	(label "MUX_S0"
 		(at 163.83 91.44 180)
@@ -4617,7 +4495,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "d742376d-f901-5b91-93af-55e8fd6a5835")
+		(uuid "fde976f7-a94b-5109-9dd7-7281745e5a36")
 	)
 	(wire
 		(pts
@@ -4628,7 +4506,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ccfccb59-19ec-5108-9b9a-788c02197877")
+		(uuid "17975c4d-8cdc-5df9-951d-3ae4acf7a107")
 	)
 	(label "MUX_S1"
 		(at 163.83 93.98 180)
@@ -4637,7 +4515,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "8739ca82-891d-5154-b5c0-7d712a1634e1")
+		(uuid "4e874fc0-4b4a-53de-bdbf-ada2b4223b6a")
 	)
 	(wire
 		(pts
@@ -4648,7 +4526,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "46941300-8a91-5caa-816e-c1a348f3ef67")
+		(uuid "b3f91439-e8d2-542b-9359-42cdeb1487a2")
 	)
 	(label "MUX_S2"
 		(at 163.83 96.52 180)
@@ -4657,7 +4535,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "49a3fef5-4fe3-569d-8935-fdc6a44df2be")
+		(uuid "130fb977-bdb0-5425-85ab-e53d45390852")
 	)
 	(wire
 		(pts
@@ -4668,7 +4546,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "53c6df3a-0859-5af7-a51e-9c629c09cb4e")
+		(uuid "2123e51c-0ff7-59c9-8fb9-4e51f0238f3b")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4716,7 +4594,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "a0e94a30-b373-5952-a5e5-d66390d53932")
+			(uuid "fe205acb-1a27-50bf-88bd-ef04aaa5705b")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -4736,7 +4614,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a5387730-b42a-5a2a-ab45-32fc79130177")
+		(uuid "4b256c8c-1bbc-58d4-9050-18b34b967f9f")
 	)
 	(symbol
 		(lib_id "power:+3.3VA")
@@ -4784,7 +4662,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "52181da4-0117-5613-b068-b5912c55cf2d")
+			(uuid "642bdb8a-9233-5a03-8ad7-c77913f80f5a")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -4804,7 +4682,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ff87cc6e-2632-569c-b259-20947c472394")
+		(uuid "be84691a-f0e5-572a-b845-586ecb23152d")
 	)
 	(label "ADC_L_A"
 		(at 209.55 66.04 0)
@@ -4813,7 +4691,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "40896571-cf38-53a7-94fc-227732129ec3")
+		(uuid "701f5774-7b1e-5247-9fb6-0344cbe9f4c8")
 	)
 	(wire
 		(pts
@@ -4824,7 +4702,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "64860d05-d0bb-5bc7-ae5a-ef1bcfb66eab")
+		(uuid "754a7508-afb6-5593-9c8b-4eb0b63dcfef")
 	)
 	(label "ADC_L_B"
 		(at 209.55 68.58 0)
@@ -4833,7 +4711,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "5ffef4d1-1d6c-5a54-9cad-db3f8a5896d8")
+		(uuid "5bdf3906-0328-5ac8-836a-2b4b612a8d0c")
 	)
 	(wire
 		(pts
@@ -4844,7 +4722,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "93ee4ff7-c09f-5a21-be3e-a2558ebcd016")
+		(uuid "aebbbd82-da71-50cd-8a8c-1d8cdcc0b92e")
 	)
 	(label "ADC_L_C"
 		(at 209.55 71.12 0)
@@ -4853,7 +4731,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "4c462e92-5d36-53ca-aee5-1b6ddd653ff9")
+		(uuid "5e869cc1-40c2-5925-aa14-044ba470e4f3")
 	)
 	(wire
 		(pts
@@ -4864,7 +4742,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6dff2247-81be-512b-912d-10394c0f3959")
+		(uuid "ce54b5ea-9e7d-538c-a14f-88dc5ccdf6dd")
 	)
 	(label "ADC_R_A"
 		(at 209.55 73.66 0)
@@ -4873,7 +4751,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "ead7973b-163d-5cb0-845a-2e393b363cb9")
+		(uuid "a2318ec3-c3ff-53e1-8975-643ae43051e4")
 	)
 	(wire
 		(pts
@@ -4884,7 +4762,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7d2be857-43f4-52bf-b8f9-ea7788c5a881")
+		(uuid "80424b50-cb6a-5da7-ae16-4fa33cc99681")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -4932,7 +4810,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "8ab54ab0-bb52-5678-a0c8-bd24e96f80ef")
+			(uuid "0437d863-1351-5483-a1d1-d9b25a71ac61")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -4952,7 +4830,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5adbf4d5-5889-56aa-ae21-f4d06b7c12fa")
+		(uuid "01a116e3-2e47-54fd-accd-7adb23342106")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5000,7 +4878,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "02c5670c-efdf-56c5-9434-8f55a5480f73")
+			(uuid "600ff20c-adb8-5163-9b0a-61d4c77bdbf9")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5020,7 +4898,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4f672c0e-ded5-5f8a-8418-cae1a7798549")
+		(uuid "b47f9e79-36c5-57c3-a3c8-cc4839f6bd95")
 	)
 	(label "ADC_R_B"
 		(at 209.55 76.2 0)
@@ -5029,7 +4907,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "6cc71874-b3e8-5072-a731-a2c128f193d4")
+		(uuid "ca61bb64-94be-5351-ab41-5b8c696d3d7c")
 	)
 	(wire
 		(pts
@@ -5040,7 +4918,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "60056560-0c0d-5932-8738-c8085e8f77be")
+		(uuid "868e0ac4-343c-51e1-846f-04d3536f0089")
 	)
 	(label "ADC_R_C"
 		(at 209.55 78.74 0)
@@ -5049,7 +4927,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "8839c765-6eb3-555d-86ba-8d7e6ddcbd69")
+		(uuid "c0780f46-cf14-51f9-9ff3-35b082ca5777")
 	)
 	(wire
 		(pts
@@ -5060,7 +4938,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "95a0b223-5250-56b1-871d-b951761bf636")
+		(uuid "f8784f37-d904-5be4-b625-739d1e40ce71")
 	)
 	(label "DET"
 		(at 163.83 99.06 180)
@@ -5069,7 +4947,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "f8d2d29d-4e0e-5d88-a8b2-3f5129480e1c")
+		(uuid "f2822cd9-4bff-5023-b98f-7282a5eee1ab")
 	)
 	(wire
 		(pts
@@ -5080,7 +4958,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2617931c-374c-5cb9-a253-240c7b05a7dd")
+		(uuid "1ea8eb29-3bc6-58ed-bd35-198952e49795")
 	)
 	(label "BOOT1"
 		(at 209.55 114.3 0)
@@ -5089,7 +4967,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "e0c99462-c8ca-5bd9-b54c-31b247b4178c")
+		(uuid "417885ed-0c6e-5930-a3af-ff9a2de04146")
 	)
 	(wire
 		(pts
@@ -5100,7 +4978,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c436ca32-1d23-5954-b171-1789171285b5")
+		(uuid "1c834a5a-5bda-56e7-8157-456afeea3e78")
 	)
 	(label "VCAP"
 		(at 163.83 132.08 180)
@@ -5109,7 +4987,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "beca1e1f-5a27-5e98-a06f-0f6cc43e3273")
+		(uuid "c5f92117-e148-5eb9-af78-5242ec0c2636")
 	)
 	(wire
 		(pts
@@ -5120,7 +4998,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8ea2e736-7e12-55c0-8765-bc411df642ae")
+		(uuid "eb995a79-d0c2-575a-a287-669c0a41f1fe")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5168,7 +5046,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "2c034a95-24fd-5e75-a072-87f773380bfe")
+			(uuid "bd642fb7-00d0-5066-a475-ea0397a8fb8b")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5188,7 +5066,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dcf00461-6a88-5dc0-8978-8dc9d3c4297f")
+		(uuid "73b07059-5542-59a9-8291-d798c25d961d")
 	)
 	(label "LED"
 		(at 163.83 104.14 180)
@@ -5197,7 +5075,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "3c659555-de53-5f84-b1ff-5b1ac76147fb")
+		(uuid "ea279939-a379-51d1-9459-8f8ec8131274")
 	)
 	(wire
 		(pts
@@ -5208,7 +5086,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "d45b9b4f-868a-561e-8d86-45e2f405ce43")
+		(uuid "64fbe838-47b5-5f6a-a977-05eb5d65362e")
 	)
 	(label "USART1_RX"
 		(at 209.55 91.44 0)
@@ -5217,7 +5095,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "31c92135-230e-51bf-835f-d8ac3156b3ad")
+		(uuid "e9790c3c-e160-5ff3-875e-21cf14d0c405")
 	)
 	(wire
 		(pts
@@ -5228,7 +5106,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7f8b04e0-2aac-5f1a-96c4-397a7fcc6485")
+		(uuid "45d6d2e9-d926-5cb9-9f90-81bb40f3b05c")
 	)
 	(label "USB_DN"
 		(at 209.55 93.98 0)
@@ -5237,7 +5115,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "d12caee8-f2e5-5206-a002-91f90b1c6e67")
+		(uuid "9a2ad79f-ae50-5a9c-8281-7a8597f64036")
 	)
 	(wire
 		(pts
@@ -5248,7 +5126,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5274db01-c4fb-5049-b714-d32e66b5580d")
+		(uuid "f8dd9cf8-37e1-5e00-b87f-ff1ccf4f9fb3")
 	)
 	(label "USB_DP"
 		(at 209.55 96.52 0)
@@ -5257,7 +5135,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "84e23f2c-b54a-5712-8102-acdad894c496")
+		(uuid "535c6ba0-b440-5f0f-9a63-cc64d91cce56")
 	)
 	(wire
 		(pts
@@ -5268,7 +5146,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "6dca8f3b-15c3-58df-b399-f91242ec2408")
+		(uuid "a5fc6eb0-e354-57e3-b439-ac1d07c8a814")
 	)
 	(label "SWDIO"
 		(at 209.55 99.06 0)
@@ -5277,7 +5155,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "462f91c2-1360-5637-bf8a-f6e385e5fa65")
+		(uuid "79280acc-dcce-5e3e-adeb-4b018912d6b9")
 	)
 	(wire
 		(pts
@@ -5288,7 +5166,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f4532a80-028d-5b35-b259-d570405dfb6a")
+		(uuid "53cfc791-c73d-5d66-9ab3-cd8a61e44d4a")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5336,7 +5214,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "46358797-a102-5e3b-b4d8-00cf2fe9a95f")
+			(uuid "46b4d826-fc68-5e2a-9746-1d79acf6a47c")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5356,7 +5234,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "daa1fc83-a346-5325-a30e-a8238a329cb8")
+		(uuid "8926bffd-1adc-5eec-8155-b9c00c999ae5")
 	)
 	(label "SWCLK"
 		(at 209.55 101.6 0)
@@ -5365,7 +5243,27 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "03594783-f3e5-5c55-907f-e4050f1d969a")
+		(uuid "f9cfdf56-2699-5888-8dc9-2d21d6b7eb10")
+	)
+	(wire
+		(pts
+			(xy 166.37 116.84)
+			(xy 163.83 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a964636a-3fea-5a7c-8f9a-26c95c30844b")
+	)
+	(label "USART3_RX"
+		(at 163.83 116.84 180)
+		(fields_autoplaced yes)
+		(effects
+			(font (size 1.27 1.27))
+			(justify right bottom)
+		)
+		(uuid "2baa4871-ac47-5081-8637-61a931bd2849")
 	)
 	(wire
 		(pts
@@ -5376,7 +5274,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "c1785b77-5d0b-55ef-9735-96a9e65f8402")
+		(uuid "9c3b63b6-e954-5da2-8ca8-cddcd807403b")
 	)
 	(label "I2C_SCL"
 		(at 209.55 124.46 0)
@@ -5385,7 +5283,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "6b0aa47d-4556-5d09-a638-e1eabe3bc142")
+		(uuid "055e1814-6512-5062-b616-bff2188ce995")
 	)
 	(wire
 		(pts
@@ -5396,7 +5294,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1b4120e3-4b8e-5e4a-8db3-2032ba241a5a")
+		(uuid "d4a50101-fb1a-54e9-98c5-e722270bafdc")
 	)
 	(label "I2C_SDA"
 		(at 209.55 127 0)
@@ -5405,7 +5303,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "22d7d3ec-b0ec-5e38-a37a-65d49e0cdfe6")
+		(uuid "d1ad9d8f-e078-59b6-a360-dc5951dc37e2")
 	)
 	(wire
 		(pts
@@ -5416,7 +5314,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "040575dc-215a-5555-99f6-6691ee3d1e5d")
+		(uuid "c2d6d212-6307-55b7-89e5-d569b76a2c13")
 	)
 	(label "BOOT"
 		(at 163.83 71.12 180)
@@ -5425,7 +5323,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "20583bc0-7a16-5530-972d-c418bc785278")
+		(uuid "f276bb78-2305-52e7-8b48-bf51420a130f")
 	)
 	(wire
 		(pts
@@ -5436,7 +5334,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f9adabc2-2b9c-53c1-80b4-51cdb1654776")
+		(uuid "e2540a4a-02b2-5d60-a423-32f6f951b936")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5484,7 +5382,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "d286d741-5cef-544a-9af4-f6c77bf01dd9")
+			(uuid "1c6da5f1-29b7-541e-a759-799707687476")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5540,10 +5438,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "749da958-0f45-58b7-a915-94f2622cb6d7")
+			(uuid "2f23a08b-af01-5337-b3d1-7b4f464a542e")
 		)
 		(pin "2"
-			(uuid "f67ca3ad-ff1b-54e6-a182-8ff78a71e6dd")
+			(uuid "7968514b-8db2-5234-94bc-476e0b3f5c21")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5563,7 +5461,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ef3bcc88-dfa7-5f25-b608-390451f7f42c")
+		(uuid "82e2a42e-a9c7-58ef-823e-73176401b1c5")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5611,7 +5509,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "92c33e3b-2407-54b7-87c6-16ea4033f078")
+			(uuid "938d68f7-9b88-5396-bf08-5b4ce999542a")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5631,7 +5529,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "da668483-8825-5418-b341-9f1f63d8d4eb")
+		(uuid "2988d0fb-0b91-5a22-8689-e7849072a1f3")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5679,7 +5577,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "8843fad7-17e3-5731-9a3a-8e37268e249d")
+			(uuid "1aef16a2-8a90-5d95-9c66-f8c842477832")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5735,10 +5633,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "7849633e-2f02-551b-8d38-744f24ee4590")
+			(uuid "5faba786-41a0-5166-8e90-0416f206d3f7")
 		)
 		(pin "2"
-			(uuid "cec21238-17a8-5b4b-9fe8-4ac61bc54110")
+			(uuid "380f6a93-0414-5648-82d9-2eecf9dc449a")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5758,7 +5656,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7848d951-c4df-54bf-8a4f-af9d88d05712")
+		(uuid "ae9468ac-88ea-553d-880f-1dd46bdda4e3")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -5806,7 +5704,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "17ee31a3-7470-5ed6-aa09-2f78e178bcb2")
+			(uuid "8ad86404-afc0-54a1-a315-190f543232b8")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5826,7 +5724,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "4e776ed8-c024-51c7-b3eb-8cf8f4c23f22")
+		(uuid "0fa6c17b-e95a-5e94-a17a-c7ed24e24528")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -5874,7 +5772,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "195b5f27-1c4c-5a59-978f-10ae8e7a2a53")
+			(uuid "c9d164f4-d69b-56c5-9e02-783474a98a1a")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5930,10 +5828,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "8d881342-97fc-5961-aae7-3fd8f390621c")
+			(uuid "f97639e1-7215-5711-a52e-84177bb11506")
 		)
 		(pin "2"
-			(uuid "2155ac4d-1991-5421-9815-e453c0c65949")
+			(uuid "c2ed6dcd-de04-5449-b024-ce35bffc3c33")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -5953,7 +5851,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9ea206e0-0a3b-57b5-b6ed-c85d5b724f5d")
+		(uuid "fa010ad3-a38f-584d-995c-c9d91d416b6c")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -6001,7 +5899,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "d7f2b0aa-cf19-52ff-9cba-aa4b3fd86d76")
+			(uuid "c80837e7-48d2-52cd-a077-3194ce69d112")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6021,7 +5919,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "7c6f1ae4-c709-55b3-bb5e-77fbd67a4b46")
+		(uuid "72cc4a36-baa6-5c5d-9354-e3ecfdf78a88")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6069,7 +5967,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "27299311-2a5d-5250-87bc-01b23fad4bba")
+			(uuid "aea8c2bc-da70-5fe5-808e-08b10d0f16d6")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6125,10 +6023,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "c7b0505c-1c5b-578a-9a33-28718306cb3f")
+			(uuid "a4b9a67e-7b68-57bd-a609-0e4b435ec135")
 		)
 		(pin "2"
-			(uuid "c1524bae-838a-59bd-9c6a-e6921ee8c7e9")
+			(uuid "d9394986-4ef3-5505-9d02-2645098b3d20")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6148,7 +6046,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1be1250a-5110-5d8e-8976-09aac351f3ca")
+		(uuid "3e7ed546-c9b1-58be-b904-5440a5a7dacd")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -6196,7 +6094,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "6f6a2103-dad8-547b-9733-ee8dfb5e52da")
+			(uuid "42c9f089-bf1b-57dc-817f-01c5333f3d72")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6216,7 +6114,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2b740ac7-6859-5b11-9fe1-f0c20cd91b43")
+		(uuid "4f8adb2c-5a33-556e-8bce-5de2d22807ba")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6264,7 +6162,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "1be462a3-ea23-55df-9fa4-c62e28fb5fb0")
+			(uuid "e9ca4f97-5ca3-52c0-85ba-c903f50c8571")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6320,10 +6218,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "aede7e8f-cd5c-5229-bfba-e3f7cc3e6c75")
+			(uuid "5521bd5d-830d-5e9e-984f-697e67594e69")
 		)
 		(pin "2"
-			(uuid "33f55dcf-748c-5d4e-94f7-9a48ccbad04e")
+			(uuid "ba22d7d0-e72f-504e-abe8-955827be76c9")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6343,7 +6241,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2a6ca8ce-b597-5a16-9498-e78dced192a1")
+		(uuid "d841f5ce-828a-5764-93b3-b021494b03e1")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -6391,7 +6289,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "aad3d804-279e-593c-af9e-a34bb6ad72f8")
+			(uuid "9f5ac3d4-606e-570f-98bf-f0e5818e6cd3")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6411,7 +6309,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "19fe93ff-cddb-5f50-949d-4a08bf144307")
+		(uuid "d7c8c21e-6843-5ed3-bb48-a6f2031c7d63")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6459,7 +6357,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "59327038-345e-55de-96d6-077b94851e3b")
+			(uuid "cc2ba4dd-bc28-50f9-b195-277363218c78")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6515,10 +6413,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "bc2b1ce8-6f48-5b9d-8b1e-8cacd86b0be1")
+			(uuid "f947d2fd-7ec7-53e6-b4f5-d264b0dacc65")
 		)
 		(pin "2"
-			(uuid "ee968650-8089-5e97-8967-1c3c09e3bf71")
+			(uuid "c1ea2929-b004-5720-ad99-790ad8d0549d")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6538,7 +6436,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "a854edff-0d8f-56a6-9b2d-f3b906846f13")
+		(uuid "20abbd31-cfca-5d55-b717-5c7fcc15073d")
 	)
 	(symbol
 		(lib_id "power:+3.3VA")
@@ -6586,7 +6484,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "c129d2a8-2d1a-5933-82d9-9601a11b2638")
+			(uuid "948cdeb4-3c98-5647-99b7-a418f51f3f73")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6606,7 +6504,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "9a09981e-e833-51f1-9a40-efe54ccc7dde")
+		(uuid "3cd5769e-e68b-5575-9888-b3a465aefcde")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6654,7 +6552,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "6878d55b-5cf7-58ee-8fc8-bb3a279ca5b5")
+			(uuid "d24ba9cf-c901-5ad3-a0be-39c144d2aa51")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6710,10 +6608,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "d00ae19d-e623-5890-86f6-b92fbe454e19")
+			(uuid "827a915f-90fb-5753-8a51-c3667ab565c6")
 		)
 		(pin "2"
-			(uuid "d20d33fe-c95c-5d2d-a2ae-56afd93a92fa")
+			(uuid "59740a29-af2b-54c9-8a6d-ea204008f43f")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6733,7 +6631,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1c8c81a8-0566-5565-931b-259f8ecb18e2")
+		(uuid "a6d1e295-7529-5eaa-a621-2c54354b23f8")
 	)
 	(symbol
 		(lib_id "power:+3.3VA")
@@ -6781,7 +6679,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "866ec368-ae9a-5537-9c69-0a31482bfc7b")
+			(uuid "63873bba-9afa-5c8c-9689-cf917ab877a5")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6801,7 +6699,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "cf3a44e3-40b8-5838-b2ed-a8d804404474")
+		(uuid "1e02563d-0df8-530a-83d3-23a557c7998c")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6849,7 +6747,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "7d7223fc-e669-5418-aa0f-e3a676c9397a")
+			(uuid "64322862-d9ab-5ba7-9487-409f3c268f8a")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6905,10 +6803,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "a1aafbbc-76ce-5dd4-bc37-499dcb35b828")
+			(uuid "ed82af6b-568c-5693-a205-a1fbb7f91c0e")
 		)
 		(pin "2"
-			(uuid "f82f2ebc-4661-5e88-aacb-6ad175cd0105")
+			(uuid "05f416fe-11ff-5768-92ee-6ab9b2b142bb")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -6928,7 +6826,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ce5ab1b2-877e-5a36-8d48-f5ccb13496a5")
+		(uuid "b6b2f408-369c-5be9-8640-eabf74873a91")
 	)
 	(label "VCAP"
 		(at 377.19 55.88 90)
@@ -6937,7 +6835,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "68a8d844-bdf3-58af-866b-63e88c27805f")
+		(uuid "7c4f11c5-3106-54c3-85c7-1ab2dae54621")
 	)
 	(wire
 		(pts
@@ -6948,7 +6846,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "f247041c-e903-54f6-b6c8-02cfc6c185cc")
+		(uuid "2eef8b74-e212-5f59-a5f3-84d9863006a3")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -6996,7 +6894,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "f939d2b7-14a1-5e03-96c6-092cc6567e32")
+			(uuid "76c6fb2a-c915-5120-9b56-fa4bedac012f")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7059,16 +6957,16 @@
 			)
 		)
 		(pin "1"
-			(uuid "57fdc224-def6-5f71-98ac-331111dfad11")
+			(uuid "47a0bce8-ddaa-5e08-9de3-e7fb73a6a667")
 		)
 		(pin "2"
-			(uuid "1d11f870-a0cb-501a-829d-42d6ac00f046")
+			(uuid "c5420243-34a4-593e-a3c3-23e701a5cb6d")
 		)
 		(pin "3"
-			(uuid "59bc1bf6-0fd7-56b3-b022-263beb02f67f")
+			(uuid "13f4ce17-60c4-50a9-bd2a-8276b35472b6")
 		)
 		(pin "4"
-			(uuid "5914cb77-4fb1-5c7d-997e-58ab75d04026")
+			(uuid "868e5040-0d90-58c7-b4ac-32761e74d70e")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7088,7 +6986,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "dd8243a0-2f12-5525-95ba-34db4f2053eb")
+		(uuid "1cffb755-c526-5c51-923e-0ee1e844de80")
 	)
 	(label "HSE_IN"
 		(at 163.83 176.53 180)
@@ -7097,7 +6995,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "b5783317-c029-577f-a2f5-45bf9b46b5d6")
+		(uuid "75b9ad7e-4422-59c4-bbfe-273c025988d7")
 	)
 	(wire
 		(pts
@@ -7108,7 +7006,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "5eb97dde-0e1f-5817-8b49-5005dad197d8")
+		(uuid "4ca982ca-1447-57a3-994c-9d2767b43924")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7156,7 +7054,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "5f52c6ca-38c3-52e6-87d6-5fe946d14e78")
+			(uuid "40f568f8-1ea0-536a-9731-8f2f20688a5e")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7176,7 +7074,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "0b125ea9-122b-5f22-86ad-d9db9d1d6bbf")
+		(uuid "bc878d04-da33-5c9e-851f-339510eef42c")
 	)
 	(label "HSE_OUT"
 		(at 176.53 176.53 0)
@@ -7185,7 +7083,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "2eb85549-d34d-58fe-bae3-3395dbcea42b")
+		(uuid "377245f0-c35a-54f9-9d5f-78e9a02b2647")
 	)
 	(symbol
 		(lib_id "Device:C")
@@ -7232,10 +7130,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "ca5d0e0d-6e9d-5cba-8636-69546eb6d3ec")
+			(uuid "e7be8297-d0c3-58b6-80cc-7ed54e5c948b")
 		)
 		(pin "2"
-			(uuid "ea89715e-9344-5301-9230-fe0a248e6a7e")
+			(uuid "f2b1ef06-fb9e-5707-91a0-3a504a16ce88")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7255,7 +7153,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "53abe81e-39fc-5495-ae34-f1b8a9a76752")
+		(uuid "5e985525-6754-5493-9714-faa0e92483e7")
 	)
 	(label "HSE_IN"
 		(at 203.2 170.18 90)
@@ -7264,7 +7162,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "123c0ee4-aafa-580f-962a-9b3b914d75e6")
+		(uuid "0a76ad4b-47bd-5552-9f35-8cda933b3975")
 	)
 	(wire
 		(pts
@@ -7275,7 +7173,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1dc4a8c4-009c-5b5d-a29e-5b96363b5d01")
+		(uuid "62c186f6-c164-5df1-b684-c8479462f334")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7323,7 +7221,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "82e9acf9-427c-546f-84c4-8da63ccf6a6d")
+			(uuid "ba6b111d-3333-5f0d-95b4-a746b0e32741")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7379,10 +7277,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "3aee31d4-d593-53ba-b1c4-5f8ca08ba7de")
+			(uuid "6fa8e1b0-4192-51fd-b42f-b3f5d3d76dd7")
 		)
 		(pin "2"
-			(uuid "9e2c7c70-b783-58ce-a0f1-2c405ad44e07")
+			(uuid "17f579d2-570a-5ec5-ab8f-291b88ac44e3")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7402,7 +7300,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "54cda7f3-1dc2-55bb-a358-759dee2d5a9f")
+		(uuid "2216a6b4-fa47-5a24-ab65-c4c7872ca72a")
 	)
 	(label "HSE_OUT"
 		(at 223.52 170.18 90)
@@ -7411,7 +7309,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "f2ccce2a-9cfc-5b7b-b76f-df031b0d7be3")
+		(uuid "d466de60-3b15-571f-a771-62d03362506f")
 	)
 	(wire
 		(pts
@@ -7422,7 +7320,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "ec74557c-5254-5370-8d48-349a0a184b49")
+		(uuid "65837bd5-5276-5afa-8d38-cfa64fbcb6a7")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7470,7 +7368,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "bed87e65-387d-5df4-aac6-7e506fec485f")
+			(uuid "c36ba88c-b569-50f8-8dc2-7aaa3514751f")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7526,10 +7424,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "74eccfa0-6724-51b5-bdfe-c7d478bd0062")
+			(uuid "c774b295-193e-5b2f-b678-5e3d06b1bcd7")
 		)
 		(pin "2"
-			(uuid "b92bcfe8-722c-584a-bb17-f325305078e8")
+			(uuid "f27b642a-1060-5367-87eb-5ec9124236d5")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7549,7 +7447,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "93a5889c-c135-55fe-a4fc-22a831877484")
+		(uuid "75d4ad45-48b4-5f01-bcb2-d784fea18a29")
 	)
 	(label "BOOT"
 		(at 242.57 170.18 90)
@@ -7558,7 +7456,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "50a20309-e932-592e-b830-48bce3e3c4a2")
+		(uuid "7f28bb9d-3ca0-5213-b12b-74f403e62767")
 	)
 	(wire
 		(pts
@@ -7569,7 +7467,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "2da51de8-8381-550f-b40a-732d7491c5a7")
+		(uuid "91ef941f-b2e6-5b89-9953-d985ffe45678")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7617,7 +7515,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "dee98fdd-7176-5e92-bb1e-e10b95253a37")
+			(uuid "f22b4a6a-3c15-5459-819b-6a8db925b712")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7673,10 +7571,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "562b7c41-a4db-5279-86d3-f7ad24e9e662")
+			(uuid "c9a99a1c-11d8-5aa0-83a6-c780659b09b0")
 		)
 		(pin "2"
-			(uuid "cf5a0558-15a5-502b-8e9f-670b1ceffccf")
+			(uuid "079705c1-6b63-5e59-9195-2dfb97802bf7")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7696,7 +7594,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "1cc9f3b1-ab94-5cfa-a3a2-c007561528d5")
+		(uuid "5dd8e21f-77f8-5ef8-92f1-16bd1b0b7307")
 	)
 	(label "BOOT1"
 		(at 260.35 170.18 90)
@@ -7705,7 +7603,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "fc876c3b-1f22-5948-b0a2-8fa4239c5ec0")
+		(uuid "02cac5d5-b39d-5a2a-8861-2179f7847a55")
 	)
 	(wire
 		(pts
@@ -7716,7 +7614,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8b521e80-7715-5b8b-aab7-e2bb4698aa42")
+		(uuid "1c1d4d33-6b5e-546c-a589-76ebbd623f63")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -7764,7 +7662,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "546fb685-89ca-5307-93e2-ec7832e597b5")
+			(uuid "9fb2a0bc-d95d-54fb-a7ff-69d6462f451b")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7820,10 +7718,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "82b0c488-706a-5609-8e6d-f5a1e2fc26d9")
+			(uuid "1f18c7df-58dc-5611-b7bc-fce95f406cb6")
 		)
 		(pin "2"
-			(uuid "f0f2c9ff-20cb-5694-ba2d-6bcc0af2cb60")
+			(uuid "b13c6842-2e58-534c-b8c3-e1a009a619f3")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7843,7 +7741,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3d92c93a-1626-5ac8-9b02-4a09c3c92c04")
+		(uuid "bcf39810-a84c-5dd8-93ee-b02e8dcecf03")
 	)
 	(label "USART1_RX"
 		(at 278.13 170.18 90)
@@ -7852,7 +7750,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "f6283f84-5656-52c2-974d-ac77992936f6")
+		(uuid "ef8f07c8-320f-5b7e-9557-374722d228fc")
 	)
 	(wire
 		(pts
@@ -7863,7 +7761,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "3ec9dc6b-cac6-5503-97c0-8014e16674bd")
+		(uuid "99c9ae80-8056-5a62-82ab-c88150aa49c1")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -7911,7 +7809,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "49a0d920-65e8-5f5a-8e47-7841681b43d5")
+			(uuid "7c4888ae-230e-5fa5-a234-026e0494e485")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7967,10 +7865,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "874d8332-88b4-51c4-ac83-5ce8ed90b22c")
+			(uuid "e307ad20-c5aa-5653-9e62-4a813a44190c")
 		)
 		(pin "2"
-			(uuid "2d3f0f25-21cb-53da-a032-59acf70f96f8")
+			(uuid "7a9ec9c6-7074-5b00-a3c5-06172ec477df")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -7990,7 +7888,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "20274da0-2db8-58d9-a5d5-1fc0d5659bd1")
+		(uuid "d636395d-cd52-5bce-8889-31ee72d96a05")
 	)
 	(label "NRST"
 		(at 297.18 170.18 90)
@@ -7999,7 +7897,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "766a5e1e-f343-5b97-a58d-39bc60abafdb")
+		(uuid "ef01ca4e-0aba-5ed8-827b-63222af43dd3")
 	)
 	(wire
 		(pts
@@ -8010,7 +7908,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "8ec16038-e051-52f1-a5b8-a4e831337b73")
+		(uuid "965c1241-bd0d-5de8-b94d-fe5370d56e07")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8058,7 +7956,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "7ddf83b9-9996-5a9c-9502-7881e4195627")
+			(uuid "997abda3-ace0-5531-8a6d-e68689701208")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8114,10 +8012,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "48aaf8ef-17eb-5e60-b039-0c6c8c937d6e")
+			(uuid "b058352b-5e70-5a07-9f10-0a0dfa379483")
 		)
 		(pin "2"
-			(uuid "e0658feb-add7-5e4d-acab-efd681a88f99")
+			(uuid "91c6edd5-8230-5f4a-8ded-deb84076e706")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8137,7 +8035,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "449b3252-2f44-51b7-96df-d9d8c9c0c43a")
+		(uuid "44fa19b8-a546-5f59-a94b-f0648528f983")
 	)
 	(label "LED"
 		(at 317.5 170.18 90)
@@ -8146,7 +8044,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "f67a3b36-f003-54e4-ae51-1c31f2b21c07")
+		(uuid "ae7243c8-ddcf-5ac8-a302-8be240f40e12")
 	)
 	(wire
 		(pts
@@ -8157,7 +8055,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "573da595-bc96-5aa1-b789-fc65d918ae7e")
+		(uuid "4529ab1d-a05c-5793-bf8b-bfd1da44baf7")
 	)
 	(label "LED_A"
 		(at 317.5 182.88 270)
@@ -8166,7 +8064,7 @@
 			(font (size 1.27 1.27))
 			(justify right bottom)
 		)
-		(uuid "3ba9a7ed-1a37-515d-954b-68655277db56")
+		(uuid "11721424-b91f-5f41-800e-3f0fd8eeb5aa")
 	)
 	(symbol
 		(lib_id "Device:LED")
@@ -8220,10 +8118,10 @@
 			)
 		)
 		(pin "1"
-			(uuid "30fb9be8-18e6-5f7d-a538-adffb5bc3bd4")
+			(uuid "6cb7e212-8a7b-576e-ba71-0fdd41907ee5")
 		)
 		(pin "2"
-			(uuid "2f9877ca-2e39-5ce1-9e39-a96ccdbe9fab")
+			(uuid "1840cead-9049-5eaa-aa7f-8dc4be3146f5")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8243,7 +8141,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "75cf78a8-d6ed-525a-add3-5fda4cc5173a")
+		(uuid "f25298e6-9d79-51ce-9bad-5b502a06f06d")
 	)
 	(label "LED_A"
 		(at 355.6 173.99 0)
@@ -8252,7 +8150,7 @@
 			(font (size 1.27 1.27))
 			(justify left bottom)
 		)
-		(uuid "3e5ea9ff-a82d-5f8a-b696-f8881ca3ba56")
+		(uuid "488b5492-28c2-5002-8a00-4b287586367a")
 	)
 	(wire
 		(pts
@@ -8263,7 +8161,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b748a369-fc2e-52d3-a400-30b49f9fbac1")
+		(uuid "b2032dbf-2c7f-5e6b-ad7d-9523bfa0c674")
 	)
 	(symbol
 		(lib_id "power:GND")
@@ -8311,12 +8209,159 @@
 			)
 		)
 		(pin "1"
-			(uuid "9e51a82f-ab2f-5e90-b95b-fd8c861d6a21")
+			(uuid "a78e9287-642c-558a-a31c-dc53fca3f7ff")
 		)
 		(instances
 			(project "vgacorne-module-f446"
 				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
 					(reference "#PWR037")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 381 176.53 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "17687cc1-dbf6-5858-b07a-a0fcd4888cbc")
+		(property "Reference" "R5"
+			(at 383.54 173.99 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Value" "10k"
+			(at 383.54 176.53 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 381 176.53 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 381 176.53 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" "The same for USART3 RX (PC11)"
+			(at 381 176.53 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "580ab1a9-c84b-531e-8467-e6dddcd2f597")
+		)
+		(pin "2"
+			(uuid "b9560d62-a143-594b-bc5f-1d3b540efd7c")
+		)
+		(instances
+			(project "vgacorne-module-f446"
+				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
+					(reference "R5")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 381 172.72)
+			(xy 381 170.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0a832977-cd9a-5a45-a69a-87aab5bddb53")
+	)
+	(label "USART3_RX"
+		(at 381 170.18 90)
+		(fields_autoplaced yes)
+		(effects
+			(font (size 1.27 1.27))
+			(justify left bottom)
+		)
+		(uuid "bddced87-4fe6-5ba5-baef-912cb9e48184")
+	)
+	(wire
+		(pts
+			(xy 381 180.34)
+			(xy 381 182.88)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "afc07c0d-3cd6-50ed-a391-c51020cddd31")
+	)
+	(symbol
+		(lib_id "power:+3V3")
+		(at 381 182.88 180)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "41ec6c76-98ec-5f67-934c-60e1e444f15e")
+		(property "Reference" "#PWR038"
+			(at 383.54 184.15 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+				(hide yes)
+			)
+		)
+		(property "Value" "+3V3"
+			(at 383.54 186.69 0)
+			(effects
+				(font (size 1.27 1.27))
+				(justify left)
+			)
+		)
+		(property "Footprint" ""
+			(at 381 182.88 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 381 182.88 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"+3V3\""
+			(at 381 182.88 0)
+			(effects
+				(font (size 1.27 1.27))
+				(hide yes)
+			)
+		)
+		(pin "1"
+			(uuid "795e26a4-ea67-53fd-8435-84d550353c88")
+		)
+		(instances
+			(project "vgacorne-module-f446"
+				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
+					(reference "#PWR038")
 					(unit 1)
 				)
 			)
@@ -8329,7 +8374,7 @@
 			(font (size 1.8 1.8))
 			(justify left bottom)
 		)
-		(uuid "5a720e68-2f12-5db1-a32f-32551f067239")
+		(uuid "a9dbdecc-fb16-5f05-8d68-1cceb598192e")
 	)
 	(symbol
 		(lib_id "power:PWR_FLAG")
@@ -8377,7 +8422,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "53c43959-c5f7-5a22-9549-90aaafe86ba8")
+			(uuid "86b7d6c6-709c-5da4-bb70-1ea93a638585")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8397,7 +8442,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "b4bc0a1b-1308-5667-aae0-b1e40d641095")
+		(uuid "92ad980e-9996-5278-ae46-ec5bc2385fc9")
 	)
 	(symbol
 		(lib_id "power:+3.3VA")
@@ -8407,8 +8452,8 @@
 		(in_bom no)
 		(on_board no)
 		(dnp no)
-		(uuid "41ec6c76-98ec-5f67-934c-60e1e444f15e")
-		(property "Reference" "#PWR038"
+		(uuid "d322aa03-32b4-584c-869b-f98dc6b47253")
+		(property "Reference" "#PWR039"
 			(at 27.94 29.21 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8445,12 +8490,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "af1de2f6-0328-5ce5-9360-8b6b053f61bf")
+			(uuid "d86294fe-1f80-54c7-95c0-689a72b909f5")
 		)
 		(instances
 			(project "vgacorne-module-f446"
 				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR038")
+					(reference "#PWR039")
 					(unit 1)
 				)
 			)
@@ -8502,7 +8547,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "be89c166-3dc4-569e-b740-0d3e82066654")
+			(uuid "5f2991ec-3e57-5a72-ab34-c3df035e67db")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8522,7 +8567,7 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "afc07c0d-3cd6-50ed-a391-c51020cddd31")
+		(uuid "8332c12f-a5d5-5083-af46-bceabcf48851")
 	)
 	(symbol
 		(lib_id "power:+3V3")
@@ -8532,8 +8577,8 @@
 		(in_bom no)
 		(on_board no)
 		(dnp no)
-		(uuid "d322aa03-32b4-584c-869b-f98dc6b47253")
-		(property "Reference" "#PWR039"
+		(uuid "ebba0a9f-386b-514c-be19-0f9aa4d91afe")
+		(property "Reference" "#PWR040"
 			(at 45.72 29.21 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8570,12 +8615,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "c5f4e246-6192-57fc-8600-fdc0fce24bc5")
+			(uuid "92be2cff-8400-5c50-b981-8e84921ec0c6")
 		)
 		(instances
 			(project "vgacorne-module-f446"
 				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR039")
+					(reference "#PWR040")
 					(unit 1)
 				)
 			)
@@ -8627,7 +8672,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "ba631dd8-0d81-5e5f-bdd9-5138ceb0f1a5")
+			(uuid "f8669d68-31e3-522a-90eb-b41c25f6b6fe")
 		)
 		(instances
 			(project "vgacorne-module-f446"
@@ -8647,18 +8692,18 @@
 			(width 0)
 			(type default)
 		)
-		(uuid "305669a6-8aea-5b9e-8714-da5affe580ab")
+		(uuid "8c43ea5e-05a3-533e-9ab6-20791b51c15f")
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 60.96 27.94 180)
+		(lib_id "power:GND")
+		(at 60.96 27.94 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom no)
 		(on_board no)
 		(dnp no)
-		(uuid "ebba0a9f-386b-514c-be19-0f9aa4d91afe")
-		(property "Reference" "#PWR040"
+		(uuid "23d53812-f133-5177-a50b-bb5acb99f832")
+		(property "Reference" "#PWR041"
 			(at 63.5 29.21 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8666,7 +8711,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+5V"
+		(property "Value" "GND"
 			(at 63.5 31.75 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8687,7 +8732,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+5V\""
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
 			(at 60.96 27.94 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8695,132 +8740,7 @@
 			)
 		)
 		(pin "1"
-			(uuid "16e942b0-22b8-5a97-8102-50d788142fb4")
-		)
-		(instances
-			(project "vgacorne-module-f446"
-				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#PWR040")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:PWR_FLAG")
-		(at 78.74 25.4 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(dnp no)
-		(uuid "8e901a0e-4293-5e4f-90a2-b3737abeb2ab")
-		(property "Reference" "#FLG04"
-			(at 81.28 24.13 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-				(hide yes)
-			)
-		)
-		(property "Value" "PWR_FLAG"
-			(at 81.28 26.67 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 78.74 25.4 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" "~"
-			(at 78.74 25.4 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Description" "Special symbol for telling ERC where power comes from"
-			(at 78.74 25.4 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "d5551b6f-ecdf-5ec9-96c1-b0a82567dfc8")
-		)
-		(instances
-			(project "vgacorne-module-f446"
-				(path "/abcb7172-efc7-5255-851d-24f488c5cf57"
-					(reference "#FLG04")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(wire
-		(pts
-			(xy 78.74 25.4)
-			(xy 78.74 27.94)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "1e54e457-b64d-568a-baa8-6810d4b14aa4")
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 78.74 27.94 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom no)
-		(on_board no)
-		(dnp no)
-		(uuid "23d53812-f133-5177-a50b-bb5acb99f832")
-		(property "Reference" "#PWR041"
-			(at 81.28 29.21 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-				(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 81.28 31.75 0)
-			(effects
-				(font (size 1.27 1.27))
-				(justify left)
-			)
-		)
-		(property "Footprint" ""
-			(at 78.74 27.94 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Datasheet" ""
-			(at 78.74 27.94 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 78.74 27.94 0)
-			(effects
-				(font (size 1.27 1.27))
-				(hide yes)
-			)
-		)
-		(pin "1"
-			(uuid "c7bbb3f1-b02b-570e-8f06-2f193eedaa40")
+			(uuid "d420021b-c580-5774-a5ec-a53739ff502d")
 		)
 		(instances
 			(project "vgacorne-module-f446"
