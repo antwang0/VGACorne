@@ -140,7 +140,9 @@ def _placement(pos: dict[str, str], part: str, footprint: str) -> list[str]:
 
 
 # Boards JLC assembles as a panel: (columns, rows) of copies.
-PANELS: dict[str, tuple[int, int]] = {"module_at32": (3, 3), "module_f446": (3, 3)}
+# 2 x 2: JLC assembles at least two panels, so 8 modules rather than 18
+# (the AT32F405 is low-stock); four is one keyboard and spares.
+PANELS: dict[str, tuple[int, int]] = {"module_at32": (2, 2), "module_f446": (2, 2)}
 
 
 def panelize(pcb: Path, dest: Path, cols: int, rows: int) -> dict:

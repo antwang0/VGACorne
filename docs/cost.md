@@ -46,9 +46,9 @@ the order remarks, or scrape the few bare spots after anodising
 |---|---|---|
 | Main board, 5 assembled | 175 | quote |
 | Satellite board, 5 assembled | ~150 | estimate from the main quote: 23 sensors, fewer extended parts |
-| MCU modules, a 3 × 3 panel assembled, maybe two (4-layer, castellated) | ~150-250 | estimate: Standard assembly (setup ~50, stencil, feeders), 9 or 18 modules' parts (the AT32F405RCT7 is ~4 each and low-stock), 5 panels of 4-layer ENIG. Check JLC's minimum assembly quantity for panels |
+| MCU modules, a 2 × 2 panel assembled, maybe two (4-layer, castellated) | ~150-250 | estimate made for a 3 × 3 panel, so high: Standard assembly (setup ~50, stencil, feeders), 4 or 8 modules' parts (the AT32F405RCT7 is ~4 each and low-stock), 5 panels of 4-layer ENIG. Check JLC's minimum assembly quantity for panels |
 | VGA daughterboards, 5 bare | ~5 | estimate |
-| **Electronics** | **~480-580** | buys five main and satellite boards and nine or more modules |
+| **Electronics** | **~480-580** | buys five main and satellite boards and four or more modules |
 | Case: 2 trays | ~125 | quote × 2 |
 | Case: 2 frames | ~180-250 | estimate: bezel, pockets and the trackpad well, 1.5-2× a tray |
 | **Case** | **~300-380** | |

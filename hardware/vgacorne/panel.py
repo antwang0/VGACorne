@@ -8,8 +8,10 @@ So ``fab`` assembles them as a panel of copies in a frame:
 
     rail | gap | board | gap | strip | gap | board | ... | gap | rail
 
-with 5 mm rails all round, 3 mm strips between the columns and 2 mm routed
-gaps everywhere else, so the castellated (top and bottom) edges stay free and
+with rails all round (5 mm, or wider where the copies alone don't reach
+MIN_SIZE: a 2 x 2 panel of modules gets 10.6 mm at the sides and 7.5 mm at top
+and bottom), 3 mm strips between the columns and 2 mm routed gaps everywhere
+else, so the castellated (top and bottom) edges stay free and
 are routed like a single board's. Each copy hangs from its left and right
 edges by 2 mm tabs at the spots its board marks with rule areas named
 "panel tab L ..." / "panel tab R ..." (kept free of copper 0.9 mm in from the
@@ -26,12 +28,14 @@ CPL from the single board's placements and the copy offsets this saves in
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import sys
 from pathlib import Path
 
-RAIL = 5.0  # rails all round
+RAIL = 5.0  # narrowest rail
+MIN_SIZE = 71.0  # JLC's Standard assembly wants >= 70 x 70 mm; 1 mm over for the router's tolerance
 GAP = 2.0  # routed gap around each board
 STRIP = 3.0  # strip between two columns
 TAB = 2.0  # tab width along the board edge
@@ -44,14 +48,18 @@ TEXT = 1.0, 0.15  # silkscreen size and stroke, as on the boards
 
 
 def layout(bbox: tuple[float, float, float, float], cols: int, rows: int) -> dict:
-    """Frame and copy offsets for a board whose outline spans ``bbox``; the
-    first copy stays where the board is."""
+    """Frame, rails and copy offsets for a board whose outline spans ``bbox``;
+    the first copy stays where the board is. Rails are widened (to 0.1 mm)
+    until the panel is MIN_SIZE each way."""
     x0, y0, x1, y1 = (round(v, 4) for v in bbox)
     px, py = round(x1 - x0 + 2 * GAP + STRIP, 4), round(y1 - y0 + GAP, 4)
-    frame = [round(v, 4) for v in (x0 - GAP - RAIL, y0 - GAP - RAIL,
-                                   x1 + (cols - 1) * px + GAP + RAIL, y1 + (rows - 1) * py + GAP + RAIL)]
+    inner = x1 - x0 + (cols - 1) * px + 2 * GAP, y1 - y0 + (rows - 1) * py + 2 * GAP
+    rx, ry = (max(RAIL, math.ceil(round((MIN_SIZE - w) / 2 * 10, 6)) / 10) for w in inner)
+    frame = [round(v, 4) for v in (x0 - GAP - rx, y0 - GAP - ry,
+                                   x1 + (cols - 1) * px + GAP + rx, y1 + (rows - 1) * py + GAP + ry)]
     return {"frame": frame, "size": [round(frame[2] - frame[0], 4), round(frame[3] - frame[1], 4)],
-            "pitch": [px, py], "offsets": [[round(c * px, 4), round(r * py, 4)] for r in range(rows) for c in range(cols)]}
+            "rails": [rx, ry], "pitch": [px, py],
+            "offsets": [[round(c * px, 4), round(r * py, 4)] for r in range(rows) for c in range(cols)]}
 
 
 def build(src: Path, dest: Path, cols: int, rows: int) -> dict:
@@ -110,8 +118,8 @@ def build(src: Path, dest: Path, cols: int, rows: int) -> dict:
 
     # The outline: frame less one window per column, plus the boards and their tabs.
     fx0, fy0, fx1, fy1 = lay["frame"]
-    px = lay["pitch"][0]
-    windows = [box(x0 + c * px - GAP, fy0 + RAIL, x1 + c * px + GAP, fy1 - RAIL) for c in range(cols)]
+    px, ry = lay["pitch"][0], lay["rails"][1]
+    windows = [box(x0 + c * px - GAP, fy0 + ry, x1 + c * px + GAP, fy1 - ry) for c in range(cols)]
     parts = [box(fx0, fy0, fx1, fy1).difference(unary_union(windows))]
     bites = []
     for dx, dy in lay["offsets"]:

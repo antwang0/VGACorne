@@ -132,13 +132,14 @@ it unrouted.
   and non-plated holes separate;
 - `-bom.csv` and `-cpl.csv`: the parts JLC places, with positions.
 
-The castellated MCU modules (`fab.PANELS`) go as a 3 × 3 panel instead:
+The castellated MCU modules (`fab.PANELS`) go as a 2 × 2 panel instead:
 `-panel-gerbers.zip`, `-panel-bom.csv` and `-panel-cpl.csv` (each part once per
-copy, `R1_1` to `R1_9`), and the panel's `.kicad_pcb` to look at. JLC
+copy, `R1_1` to `R1_4`), and the panel's `.kicad_pcb` to look at. JLC
 assembles castellated boards only on its Standard line, which wants at least
 70 × 70 mm with rails, fiducials and tooling holes; a module is 19.4 × 25 mm.
-`vgacorne/panel.py` builds it: 5 mm rails, 2 mm routed gaps, each copy on 2 mm
-mouse-bite tabs at the spots its board marks with "panel tab" rule areas.
+`vgacorne/panel.py` builds it: rails of at least 5 mm, widened to make the
+panel 71 × 71 mm, 2 mm routed gaps, each copy on 2 mm mouse-bite tabs at the
+spots its board marks with "panel tab" rule areas.
 
 A part is placed if it has an LCSC number: its symbol's `LCSC` field, or the
 `LCSC` table in `vgacorne/fab.py` (by MPN, or by value and footprint for

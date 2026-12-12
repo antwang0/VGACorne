@@ -80,17 +80,18 @@ key labels, a sensor swap without regenerating the schematics, no `LIBHMK`):
 Done 2026-12-11, by script on each routed board (stage scripts kept in
 `~/.cache/vgacorne/b2/`); `generate.py check` passes with nothing skipped.
 
-- [x] **Module panel:** `vgacorne/panel.py`, 3 × 3 (86.2 × 93.0 mm), 5 mm
-      rails with three fiducials and four 1.152 mm tooling holes, 2 mm routed
-      gaps; each module on four 2 mm tabs (three 0.5 mm mouse bites each) on its
-      25 mm edges, at "panel tab" rule areas clear of parts with copper 0.9 mm
-      back. `fab` writes the panel's Gerbers, BOM and CPL (`R1_1` ... `R1_9`).
+- [x] **Module panel:** `vgacorne/panel.py`, 2 × 2 (71 × 71 mm; 2026-12-12,
+      was 3 × 3, so two assembled panels are 8 AT32F405s, not 18), rails
+      widened to reach that (10.6 mm at the sides, 7.5 mm top and bottom) with
+      three fiducials and four 1.152 mm tooling holes, 2 mm routed gaps; each
+      module on four 2 mm tabs (three 0.5 mm mouse bites each) on its 25 mm
+      edges, at "panel tab" rule areas clear of parts with copper 0.9 mm back.
+      `fab` writes the panel's Gerbers, BOM and CPL (`R1_1` ... `R1_4`).
       (KiKit wasn't installed; this needs nothing new.)
 - [ ] Panel: confirm with JLC's review that 2 mm tabs (about 0.75 mm of
       material left between the bites) are acceptable; `TAB`/`BITE_*` in
       `panel.py` if not. Check JLC's minimum assembled quantity for a panel
-      (two panels would be 18 AT32F405s, a low-stock part). A 2 × 2 panel with
-      ~10 mm rails also reaches 70 × 70 mm and would halve the parts bought.
+      (one panel is four modules: one keyboard and spares).
 - [x] **Fiducials:** three per assembled side, board-only (not in BOM/CPL):
       main B and F, satellite B, link B (JLC places its C1), module panel rails.
 - [x] **Standoffs:** 2.4 mm no-track/no-via rule areas round every standoff on
@@ -235,7 +236,7 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [ ] cost.md: re-sum "everything else" and the totals; feeder fee is per BOM
       line on Standard (fix fab.py's comment too); satellite may be one-sided
       (Economic if ENC1 is hand-fitted); shipping, duties; 10 daughterboards
-      for five sets; F446 module line.
+      for five sets; F446 module line; the module line for the 2 × 2 panel.
 - [ ] TPS65 trackpad isn't end-of-life per Azoteq's September 2026 list
       (Mouser ~$6): correct trackpad.py, bring-up.md and cost.md after
       checking.
