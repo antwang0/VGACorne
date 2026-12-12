@@ -26,37 +26,66 @@ libhmk/tests/                     host test of the patched matrix.c (LIBHMK=... 
 value only in the first 500 ms after boot, so the cable had to go in before
 USB. The patch adds an optional `detachable` block to `keyboard.json`: a detect
 pin and the keys behind it. We generate it with `DET` (PC4, low while the cable
-is in) and the left half's 23 keys.
-- **Cable out:** those keys are released at once and held. Their inputs float,
-  so their readings are ignored, and can't press keys or skew the learned
-  bottom-out values.
-- **Cable in:** their rest values are learned afresh over 500 ms while the
-  right half keeps working. Contact bounce while plugging in just restarts the
-  500 ms.
+is in and the left half's supply is good) and the left half's 23 keys.
+- **Cable out:** those keys are released and held. Their inputs float, so their
+  readings are ignored, and can't press keys or skew the learned bottom-out
+  values.
+- **Cable in:** their rest values are learned afresh while the right half keeps
+  working. The calibration finishes once no left-half key has moved for 500 ms:
+  a hand on the keys, or the odd readings while the cable's pins mate one by
+  one, restart the wait (after 3 s it finishes anyway).
+- **Debounce:** the detect pin, and the silent check below, must hold for 3 ms
+  before the left half counts as gone or back. A shorter glitch only freezes its
+  keys as they are, so a held key isn't released and pressed again.
 - **Cable in, left half silent:** if the left half has no power (U8 in current
   limit, a broken +5 V wire), `DET` still reads "attached" while the pull
   resistors alone set its three lines, and every left key would read pressed.
   The patch spots that: on each of the three muxes, all the keys read within
   24 counts of each other (`silent_spread`), because nothing is switching.
-  Working sensors rest tens of counts apart. A silent half is treated as
-  unplugged, and calibrates afresh when it answers again. This also covers a
+  Working sensors rest tens of counts apart, and the rotary encoder's slot,
+  read too (`signals`), sits far from any key's level. A silent half is treated
+  as unplugged, and calibrates afresh when it answers again. This also covers a
   build with JP2 bridged to GND, where `DET` can't tell.
   - It can't catch the instant the power fails: as the supply falls, the
     sensors' outputs fall with it, and keys may register for a millisecond
     before the lines go flat.
 
+**Bottom-out guard (same patch).** libhmk only ever raises a key's learned
+bottom-out value. The sensors are ratiometric and the ADC reference isn't, so a
+supply sag moves every reading at once and would ratchet the value of any key
+held at the bottom (and hmkconf's "save calibration" would store it). While
+most keys on a mux read more than 8 counts above rest, and for 100 ms after,
+that mux's keys don't learn bottom-out. One mux spans three columns, so a hand
+presses only a few of its keys at a time.
+
+**Default actuation (same patch).** `keyboard.json`'s `actuation_point` is
+read by stock libhmk but never applied (it defines `ACTUATION_POINT`, the code
+uses `DEFAULT_ACTUATION_POINT`). The patch fixes that; we set 96 (1.5 mm), the
+same as QMK, instead of libhmk's 128.
+
+**Settings floor.** libhmk takes any actuation point or rapid-trigger step
+from hmkconf. Below about 0.3 mm (actuation) and 0.1 mm (rapid trigger) with the
+DRV5055, or 0.5 and 0.2 mm with the MT9102ET, keys fire on sensor noise.
+
 **ADC timing.** The generated `analog` block sets two things:
 - `delay: 8`: libhmk waits this many microseconds after changing the selects.
   Its default of 20 holds the AT32's 8 kHz polling to about 5 kHz of fresh
   readings; 8 leaves under 0.2 % of the step between neighbouring channels.
-  Raise it if neighbouring keys disturb each other.
+  Raise it (`ANALOG_DELAY_US` in `hardware/vgacorne/firmware.py`) if
+  neighbouring keys disturb each other, and to 10 for VGA cables over 5 m.
 - `sample_cycles` (F446 only, added by the patch): 15 ADC clocks instead of
   libhmk's 3, which ST's source-impedance rule doesn't allow behind a mux and
   a series resistor.
 
-The patch touches the schema, `make.py`, both drivers' `analog.c` (the detect
-pin) and `matrix.c`. Without it libhmk ignores the block, and
+The patch touches the schema, `make.py`, `validate.py`, both drivers'
+`analog.c` (the detect pin, and room for the encoder slot's reading) and
+`matrix.c`. Without it libhmk ignores the `detachable` block, and
 `generate.py check` with `LIBHMK` set reports the missing patch.
+
+**Flash writes stall the keyboard.** On the F446 libhmk keeps its settings in
+a flash sector; when its wear-levelling log fills, erasing the sector stops the
+scan for about 1-2 s. Rare, but expect a pause now and then after saving in
+hmkconf.
 
 Both share the same key map and mux wiring (the two MCUs use the same pin
 numbers); they differ in driver, crystal (12 vs 8 MHz), USB port and PID.
@@ -72,10 +101,10 @@ python setup.py -k vgacorne_at32    # or vgacorne_f446
 pio run                             # -> .pio/build/<keyboard>/firmware.bin (DFU suffix added)
 ```
 
-Checked against libhmk `main` (`1d2b2e2`, July 2026) in November 2026, with the
-patch: AT32 33.7 KB flash / 13 KB RAM, F446 37.4 KB flash / 14 KB RAM. The left half's two mouse-column keys
-are `MS_BTN1`/`MS_BTN2`; libhmk has no encoder support, so its rotary encoder
-does nothing there.
+Checked against libhmk `main` (`1d2b2e2`, July 2026) in December 2026, with the
+patch: AT32 34.4 KB flash / 13.5 KB RAM, F446 38.1 KB flash / 13.7 KB RAM. The
+left half's two mouse-column keys are `MS_BTN1`/`MS_BTN2`; libhmk has no
+encoder support, so its rotary encoder does nothing there.
 
 ## QMK (STM32F446 module)
 
@@ -84,11 +113,14 @@ QMK has no hall-effect support, so the keyboard brings its own analog matrix
 
 ```
 qmk/keyboards/vgacorne/
-  he_matrix.c/.h     scan, calibration, travel curve, fixed actuation + rapid trigger, rotary encoder
-  vgacorne.c         HE settings in EEPROM, HE_* keycodes, bring-up console output
+  he_matrix.c/.h     scan, filtering, calibration and rest tracking, travel curve,
+                     fixed actuation + rapid trigger, rotary encoder
+  vgacorne.c         HE settings and learned bottom-out spans in EEPROM, HE_* keycodes,
+                     early pin setup, bring-up console output
   keyboard.json      generated: layout with matrix positions traced from the schematics
-  he_wiring.h        generated: pins, ADC channels, remote rows, cable detect, curve table,
-                     rotary encoder channel and levels, trackpad settings
+  he_wiring.h        generated: pins, ADC channels, remote rows, cable detect, the sensor's
+                     filter and setting floors, curve table, rotary encoder channel and
+                     levels, trackpad settings
   rules.mk           generated: matrix source + the trackpad's QMK driver
   config.h, halconf.h, mcuconf.h, keymaps/default (keymap.c, rules.mk)
 qmk/tests/           host test of he_matrix.c against simulated sensors (./run.sh)
@@ -96,13 +128,45 @@ qmk/tests/           host test of he_matrix.c against simulated sensors (./run.s
 
 Matrix row = ADC input, column = mux channel. One scan steps all eight mux
 channels and converts the six ADC inputs in a single sequence, taking about
-0.34 ms (each input is sampled for 5 µs, `HE_ADC_SAMPLE`). It uses `DET` (PC4)
-to hold the satellite half released while the VGA cable is out and to
-recalibrate it when the cable comes back, as libhmk does with
+0.34 ms (each input is sampled for 5 µs, `HE_ADC_SAMPLE`). Measure the real
+scan rate at bring-up by toggling a spare pin (a test pad) once per
+`matrix_scan_custom()`.
+
+Per key:
+- **Filter:** the median of the last three samples, so one wild sample can't
+  press a key, then an exponential filter (weight 1/4 per scan for the
+  DRV5055, 1/8 for the noisier MT9102ET) with four fractional bits, so it
+  settles on the reading rather than up to 3 counts short.
+- **Calibration:** each ADC input (eight keys) calibrates once its keys have
+  been still for 500 ms; any key moving restarts the wait (after 3 s it
+  finishes anyway). At power-up, on `HE_CALB` and whenever the left half comes
+  back.
+- **Rest tracking:** while a key is up, its rest value follows slow drift
+  (warm-up, a steel desk) one count every 250 ms within 8 counts of rest. A key
+  that reads clearly higher than its rest position for 5 ms (held down while it
+  calibrated, then let go) has its rest value moved to the reading within a few
+  tens of milliseconds. Pressed further than 8 counts, rest is left alone.
+- **Bottom-out:** learned once a key has read past it for 8 scans, then
+  followed while it stays there. While most keys on an input read deeper than
+  rest together (a supply sag), nothing on it is learned.
+  Learned spans are saved to EEPROM (checked every 30 s, written when one has
+  grown), so strong switches actuate at the right depth from the first press
+  after the next power-up.
+- **Actuation:** fixed point with 8 units of hysteresis (released halfway up
+  for points too shallow to leave that much), or rapid trigger.
+
+It uses `DET` (PC4) to hold the satellite half released while the VGA cable is
+out and to recalibrate it when the cable comes back, as libhmk does with
 `detachable.patch`. A left half that is plugged in but silent (no power) is
 held the same way: the whole scan is read first, and if all eight channels of
 each of its three inputs read within 24 counts (`HE_DEAD_SPREAD`), none of its
-keys is judged.
+keys is judged. Both must hold for 3 ms (`HE_LINK_DEBOUNCE_MS`); a shorter
+glitch only freezes the left half's keys as they are.
+
+**Early pin setup.** QMK's generic F446 board is ST's Nucleo-64, whose board
+file drives PA5 (its LED) low and gives PA2/PA3 to USART2. Those are mux
+outputs here, so `early_hardware_init_post()` makes PA0-PA5 analog right after
+the clocks start, before anything else runs.
 
 **Status LED.** The module's red LED (PC6) is QMK's caps-lock indicator. It
 sits under the trackpad, so it is a bring-up aid: toggle caps lock to see
@@ -138,23 +202,25 @@ cd qmk_firmware && make vgacorne:default        # needs arm-none-eabi-gcc >= 10 
 make vgacorne:default:flash                     # hold BOOT while plugging in first
 ```
 
-Built against QMK master (September 2026) with GCC 15: 37.0 KB with the
+Built against QMK master (September 2026) with GCC 15: 38.1 KB with the
 TPS65 driver and the rotary encoder, no warnings.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |
 |---|---|
-| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm) |
+| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm; no shallower than 0.3 mm, 0.5 mm with the MT9102ET) |
 | `HE_RTTG` | rapid trigger on/off |
-| `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm) |
-| `HE_CALB` | recalibrate every key (hands off for half a second) |
+| `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm; no finer than 0.1 mm, 0.2 mm with the MT9102ET) |
+| `HE_CALB` | on release: recalibrate every key (hands off for half a second) and forget the learned bottom-out spans |
 | `HE_DBG` | print raw/rest/bottom/distance per key (`CONSOLE_ENABLE = yes`, `qmk console`) |
 
 The layout macro is `LAYOUT`: the Corne's 42 keys in `LAYOUT_split_3x6_3`
 order, then the two mouse-column keys.
 
 Settings persist in flash sector 1 through QMK's legacy wear-levelling
-driver. ChibiOS's embedded-flash driver doesn't support the F446, and the
+driver, and are clamped to the floors above when read back. NKRO is on from
+the first boot (`host.default.nkro`); a BIOS still gets the 6-key boot
+report. ChibiOS's embedded-flash driver doesn't support the F446, and the
 legacy driver only has presets for the F401/F411, which share its sector
 layout; `config.h` supplies the F446 values.
 
@@ -181,6 +247,11 @@ layout; `config.h` supplies the F446 values.
 42 is left click, 43 right click, `()` the rotary encoder.
 
 The default keymap is base / lower (`MO(1)`) / raise (`MO(2)`) / adjust (hold
-both). Adjust has `SP_BOOT` on key 0 and profile switching `PF(0..3)`. Change
-everything else in [hmkconf](https://hmkconf.com): keymaps, actuation points,
-rapid trigger, tap-hold.
+both, or raise and key 41 beside it, which works with the right half alone).
+Left Alt is key 41 on the base layer. libhmk keycodes can't carry Shift, so
+its raise layer has the digits and the unshifted symbols (Shift + raise gives
+the rest), where QMK's has the shifted symbols. Adjust has `SP_BOOT` on keys 0
+and 35, Caps Lock on key 22 and profile switching `PF(0..3)`; QMK's has
+`QK_BOOT` in the same places, the `HE_*` keys on the left and `HE_DBG` on key
+34. Change everything else in [hmkconf](https://hmkconf.com): keymaps,
+actuation points, rapid trigger, tap-hold.

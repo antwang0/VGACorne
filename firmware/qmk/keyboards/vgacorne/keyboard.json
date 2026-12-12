@@ -17,6 +17,11 @@
     "nkro": true,
     "encoder": true
   },
+  "host": {
+    "default": {
+      "nkro": true
+    }
+  },
   "matrix_size": {
     "rows": 6,
     "cols": 8

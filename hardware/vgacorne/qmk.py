@@ -20,6 +20,7 @@ import math
 from pathlib import Path
 
 from .circuits import ENCODER_PULL_UP, ENCODER_SUM, SENSOR
+from .firmware import DEFAULT_ACTUATION, SILENT_SPREAD, distance_units
 from .geometry import SATELLITE_SIDE
 from .trackpad import MODEL as PAD
 
@@ -106,6 +107,8 @@ def keyboard_json(w) -> dict:
         "usb": {"vid": "0x1209", "pid": "0x0003", "device_version": "0.1.0", "polling_interval": 1},
         "features": {"bootmagic": False, "extrakey": True, "mousekey": True, "nkro": True,
                      **({"encoder": True} if w.encoder else {})},
+        # NKRO from the first boot; a BIOS (boot protocol) still gets the 6-key report.
+        "host": {"default": {"nkro": True}},
         "matrix_size": {"rows": len(w.matrix), "cols": len(w.matrix[0])},
         "matrix_pins": {"custom_lite": True},
         "debounce": 0,
@@ -142,14 +145,24 @@ def wiring_h(w) -> str:
         f"#define HE_REMOTE_INPUTS 0x{remote:02X}",
     ]
     if w.det_pin:
-        lines += [f"// Low when the {SATELLITE_SIDE} half is connected (1 k to GND there, 10 k pull-up here).",
-                  f"#define HE_DET_PIN {w.det_pin}"]
+        lines += [f"// Low when the {SATELLITE_SIDE} half is connected and powered (its supply supervisor pulls it",
+                  "// to GND through 1 k there, 10 k pull-up here).",
+                  f"#define HE_DET_PIN {w.det_pin}",
+                  "// It counts as silent (no power, cable in) while every channel of each of its muxes",
+                  "// reads within this many counts of the others.",
+                  f"#define HE_DEAD_SPREAD {SILENT_SPREAD}"]
     lines += [
         "",
         f"// Sensor: {SENSOR.mpn}. 1 = its reading falls as a key is pressed; the matrix flips it",
         "// so that pressing always increases the value.",
         f"#define HE_INVERT_ADC {1 if SENSOR.invert_adc else 0}",
         f"#define HE_INITIAL_BOTTOM_OUT {SENSOR.initial_bottom_out_threshold}",
+        f"// Filter weight 1/2^n per scan, and the shallowest actuation point ({SENSOR.min_actuation_mm} mm) and",
+        f"// rapid-trigger step ({SENSOR.min_rapid_trigger_mm} mm) the settings may take: below them is sensor noise.",
+        f"#define HE_FILTER_SHIFT {SENSOR.filter_shift}",
+        f"#define HE_MIN_ACTUATION {distance_units(SENSOR.min_actuation_mm)}",
+        f"#define HE_MIN_RT_SENSITIVITY {distance_units(SENSOR.min_rapid_trigger_mm)}",
+        f"#define HE_DEFAULT_ACTUATION {DEFAULT_ACTUATION} // same as the libhmk builds",
         "",
         f"// Travel curve: 255 * log(1 + a x) / log(1 + a (N - 1)), a = {SENSOR.travel_curve}.",
         f"#define HE_LUT_SIZE {LUT_SIZE}",

@@ -18,7 +18,7 @@ index fdbeebb..48e6887 100644
 +bool analog_detachable_attached(void);
 +#endif
 diff --git a/scripts/make.py b/scripts/make.py
-index aa5578b..dc1b211 100644
+index aa5578b..f0ec2eb 100644
 --- a/scripts/make.py
 +++ b/scripts/make.py
 @@ -80,6 +80,9 @@ if kb_json.analog.invert_adc:
@@ -31,10 +31,31 @@ index aa5578b..dc1b211 100644
  # Raw ADC Input Configuration
  if kb_json.analog.raw is not None:
      raw = kb_json.analog.raw
-@@ -110,6 +113,31 @@ if kb_json.analog.mux is not None:
-         "ADC_MUX_INPUT_MATRIX", utils.to_c_array(list(map(list, zip(*mux.matrix))))
-     )
+@@ -106,9 +109,55 @@ if kb_json.analog.mux is not None:
+     build_flags.define("ADC_MUX_SELECT_PORTS", utils.to_c_array(ports))
+     build_flags.define("ADC_MUX_SELECT_PINS", utils.to_c_array(pin_nums))
  
++    # Detachable signals (see below) are read into the values after the keys'
++    matrix = [list(row) for row in mux.matrix]
++    signals = kb_json.detachable.signals if kb_json.detachable is not None else []
++    for j, (i, ch) in enumerate(signals):
++        matrix[i][ch] = kb_json.keyboard.num_keys + 1 + j
++    build_flags.define("ADC_NUM_SIGNALS", len(signals))
++
++    build_flags.define(
++        "ADC_MUX_INPUT_MATRIX", utils.to_c_array(list(map(list, zip(*matrix))))
++    )
++
++    # Keys read through the same multiplexer, for the bottom-out guard in matrix.c
++    group_of = {key - 1: i for i, row in enumerate(mux.matrix) for key in row if key > 0}
+     build_flags.define(
+-        "ADC_MUX_INPUT_MATRIX", utils.to_c_array(list(map(list, zip(*mux.matrix))))
++        "MATRIX_KEY_GROUPS",
++        utils.to_c_array([group_of.get(key, 255) for key in range(kb_json.keyboard.num_keys)]),
+     )
++    build_flags.define("MATRIX_NUM_KEY_GROUPS", len(mux.input))
++    build_flags.define("MATRIX_KEY_GROUP_SIZE", 1 << len(mux.select))
++
 +# Detachable Keys Configuration
 +if kb_json.detachable is not None:
 +    detachable = kb_json.detachable
@@ -59,15 +80,28 @@ index aa5578b..dc1b211 100644
 +        if None not in groups and all(groups.count(g) >= 2 for g in groups):
 +            build_flags.define("DETACHABLE_KEY_GROUPS", utils.to_c_array(groups))
 +            build_flags.define("DETACHABLE_SILENT_SPREAD", detachable.silent_spread)
-+
++            if detachable.signals:
++                build_flags.define(
++                    "DETACHABLE_SIGNAL_GROUPS",
++                    utils.to_c_array([i for i, _ in detachable.signals]),
++                )
+ 
  # Calibration Configuration
  build_flags.define(
-     "DEFAULT_CALIBRATION", utils.to_c_struct(kb_json.calibration.model_dump())
+@@ -150,7 +199,7 @@ build_flags.define("DEFAULT_KEYMAPS", utils.to_c_array(default_keymaps))
+ if kb_json.actuation is not None:
+     actuation = kb_json.actuation
+     if actuation.actuation_point is not None:
+-        build_flags.define("ACTUATION_POINT", actuation.actuation_point)
++        build_flags.define("DEFAULT_ACTUATION_POINT", actuation.actuation_point)
+ 
+ # Add source build flags
+ env.Append(BUILD_FLAGS=build_flags.get_flags())
 diff --git a/scripts/schema/keyboard.py b/scripts/schema/keyboard.py
-index c688d03..975c7b2 100644
+index c688d03..b08f9bd 100644
 --- a/scripts/schema/keyboard.py
 +++ b/scripts/schema/keyboard.py
-@@ -74,10 +74,28 @@ class KeyboardAnalog(BaseModel):
+@@ -74,10 +74,32 @@ class KeyboardAnalog(BaseModel):
      invert_adc: bool = False
      # Delay in microseconds between ADC scans
      delay: int | None = None
@@ -91,12 +125,16 @@ index c688d03..975c7b2 100644
 +    # With analog multiplexers, the part also counts as detached while it is silent: every key on each of its
 +    # multiplexers reads within this many ADC counts of the others, as when it is plugged in but has no power.
 +    silent_spread: PositiveInt = 24
++    # Multiplexer slots, as [input index, channel], that carry something of the part other than a key (e.g. a
++    # rotary encoder's level). The silent check reads them too: a level far from the keys' keeps a working part
++    # from reading flat. The slots must be 0 in `analog.mux.matrix`.
++    signals: list[tuple[NonNegativeInt, NonNegativeInt]] = []
 +
 +
  # Calibration Configuration
  class KeyboardCalibration(BaseModel):
      # See `include/lib/eeconfig.h`
-@@ -127,6 +145,7 @@ class Keyboard(BaseModel):
+@@ -127,6 +149,7 @@ class Keyboard(BaseModel):
      keyboard: KeyboardKeyboard
      hardware: KeyboardHardware
      analog: KeyboardAnalog
@@ -105,10 +143,10 @@ index c688d03..975c7b2 100644
      wear_leveling: KeyboardWearLeveling | None = None
      layout: KeyboardLayout
 diff --git a/scripts/validate.py b/scripts/validate.py
-index 62cc44c..4838486 100644
+index 62cc44c..7ae62e6 100644
 --- a/scripts/validate.py
 +++ b/scripts/validate.py
-@@ -41,3 +41,13 @@ for keymap in default_keymaps:
+@@ -41,3 +41,19 @@ for keymap in default_keymaps:
              raise ValueError(
                  f"Expected default keymaps to have {kb_json.keyboard.num_keys} keys"
              )
@@ -122,11 +160,32 @@ index 62cc44c..4838486 100644
 +        )
 +    if len(set(keys)) != len(keys):
 +        raise ValueError("Expected detachable keys to be unique")
++    for i, ch in kb_json.detachable.signals:
++        mux = kb_json.analog.mux
++        if mux is None or i >= len(mux.matrix) or ch >= len(mux.matrix[i]):
++            raise ValueError(f"Expected detachable signal [{i}, {ch}] to be a multiplexer slot")
++        if mux.matrix[i][ch] != 0:
++            raise ValueError(f"Expected detachable signal [{i}, {ch}] to be an unused (0) slot")
 diff --git a/src/hardware/at32f405xx/analog.c b/src/hardware/at32f405xx/analog.c
-index dc511a8..7792580 100644
+index dc511a8..bd74b5c 100644
 --- a/src/hardware/at32f405xx/analog.c
 +++ b/src/hardware/at32f405xx/analog.c
-@@ -159,6 +159,19 @@ void analog_init(void) {
+@@ -90,8 +90,12 @@ static volatile bool adc_initialized = false;
+ // Buffer for DMA transfer
+ __attribute__((aligned(8))) static volatile uint16_t
+     adc_buffer[ADC_NUM_MUX_INPUTS + ADC_NUM_RAW_INPUTS];
+-// ADC values for each key
+-static volatile uint16_t adc_values[NUM_KEYS];
++#if !defined(ADC_NUM_SIGNALS)
++#define ADC_NUM_SIGNALS 0
++#endif
++
++// ADC values for each key, then for each detachable signal
++static volatile uint16_t adc_values[NUM_KEYS + ADC_NUM_SIGNALS];
+ 
+ void analog_init(void) {
+   // Enable peripheral clocks
+@@ -159,6 +163,19 @@ void analog_init(void) {
    // Configure the ADC trigger source as software
    adc_ordinary_conversion_trigger_set(ADC1, ADC12_ORDINARY_TRIG_SOFTWARE, TRUE);
  
@@ -146,7 +205,7 @@ index dc511a8..7792580 100644
    // Initialize the DMA peripheral
    dma_reset(DMA1_CHANNEL1);
    dma_default_para_init(&dma_init_struct);
-@@ -222,6 +235,18 @@ void analog_task(void) {}
+@@ -222,6 +239,18 @@ void analog_task(void) {}
  
  uint16_t analog_read(uint8_t key) { return adc_values[key]; }
  
@@ -166,10 +225,25 @@ index dc511a8..7792580 100644
  // Interrupt Handlers
  //--------------------------------------------------------------------+
 diff --git a/src/hardware/stm32f446xx/analog.c b/src/hardware/stm32f446xx/analog.c
-index 5058a99..5446ab4 100644
+index 5058a99..9777596 100644
 --- a/src/hardware/stm32f446xx/analog.c
 +++ b/src/hardware/stm32f446xx/analog.c
-@@ -173,6 +173,22 @@ void analog_init(void) {
+@@ -92,8 +92,12 @@ static volatile bool adc_initialized = false;
+ // Buffer for DMA transfer
+ __attribute__((aligned(8))) static volatile uint16_t
+     adc_buffer[ADC_NUM_MUX_INPUTS + ADC_NUM_RAW_INPUTS];
+-// ADC values for each key
+-static volatile uint16_t adc_values[NUM_KEYS];
++#if !defined(ADC_NUM_SIGNALS)
++#define ADC_NUM_SIGNALS 0
++#endif
++
++// ADC values for each key, then for each detachable signal
++static volatile uint16_t adc_values[NUM_KEYS + ADC_NUM_SIGNALS];
+ 
+ void analog_init(void) {
+   ADC_ChannelConfTypeDef channel_config = {0};
+@@ -173,6 +177,22 @@ void analog_init(void) {
    }
  #endif
  
@@ -192,7 +266,7 @@ index 5058a99..5446ab4 100644
    // Initialize the DMA peripheral
    dma_handle.Instance = DMA2_Stream0;
    dma_handle.Init.Channel = DMA_CHANNEL_0;
-@@ -221,6 +237,18 @@ void analog_task(void) {}
+@@ -221,6 +241,18 @@ void analog_task(void) {}
  
  uint16_t analog_read(uint8_t key) { return adc_values[key]; }
  
@@ -212,10 +286,10 @@ index 5058a99..5446ab4 100644
  // Interrupt Handlers
  //--------------------------------------------------------------------+
 diff --git a/src/matrix.c b/src/matrix.c
-index 6d4d823..60f0dff 100644
+index 6d4d823..6424098 100644
 --- a/src/matrix.c
 +++ b/src/matrix.c
-@@ -48,7 +48,144 @@ key_state_t key_matrix[NUM_KEYS];
+@@ -48,7 +48,306 @@ key_state_t key_matrix[NUM_KEYS];
  // Bitmap for tracking which keys have Rapid Trigger disabled
  static bitmap_t rapid_trigger_disabled[] = MAKE_BITMAP(NUM_KEYS);
  
@@ -251,15 +325,99 @@ index 6d4d823..60f0dff 100644
 +      matrix_bottom_out_value(i, key_matrix[i].adc_rest_value);
 +}
 +
++#if defined(MATRIX_KEY_GROUPS)
++// Bottom-out values only ever grow, so a reading that rises on every key at
++// once (a supply sag or step: the sensors are ratiometric, the ADC reference
++// isn't) would ratchet them on any key held at the bottom. Keys read through
++// the same multiplexer form a group; while most keys of a group read more than
++// `MATRIX_BOTTOM_OUT_STEADY` above their rest values, and for
++// `MATRIX_BOTTOM_OUT_HOLDOFF` milliseconds after (the filters take that long to
++// come back down), the group's bottom-out values are left alone. One group
++// spans several columns, so a hand presses only a few of its keys at a time.
++#if !defined(MATRIX_BOTTOM_OUT_STEADY)
++#define MATRIX_BOTTOM_OUT_STEADY 8
++#endif
++
++#if !defined(MATRIX_BOTTOM_OUT_HOLDOFF)
++#define MATRIX_BOTTOM_OUT_HOLDOFF 100
++#endif
++
++static const uint8_t key_groups[] = MATRIX_KEY_GROUPS;
++static bool group_steady[MATRIX_NUM_KEY_GROUPS];
++static uint32_t group_moved[MATRIX_NUM_KEY_GROUPS];
++
++_Static_assert(M_ARRAY_SIZE(key_groups) == NUM_KEYS,
++               "MATRIX_KEY_GROUPS must have one entry per key");
++
++// From the last scan's values: is each group near rest?
++static void matrix_update_groups(void) {
++  int16_t offsets[MATRIX_NUM_KEY_GROUPS][MATRIX_KEY_GROUP_SIZE];
++  uint8_t n[MATRIX_NUM_KEY_GROUPS] = {0};
++
++  for (uint32_t i = 0; i < NUM_KEYS; i++) {
++    const uint8_t g = key_groups[i];
++    if (g >= MATRIX_NUM_KEY_GROUPS || n[g] >= MATRIX_KEY_GROUP_SIZE)
++      continue;
++    const int16_t v = (int16_t)key_matrix[i].adc_filtered -
++                      (int16_t)key_matrix[i].adc_rest_value;
++    uint8_t j = n[g]++;
++    for (; j > 0 && offsets[g][j - 1] > v; j--)
++      offsets[g][j] = offsets[g][j - 1];
++    offsets[g][j] = v;
++  }
++  for (uint32_t g = 0; g < MATRIX_NUM_KEY_GROUPS; g++) {
++    // The lower middle: most of the group reads deeper than this
++    if (n[g] > 0 && offsets[g][(n[g] - 1) / 2] > MATRIX_BOTTOM_OUT_STEADY)
++      group_moved[g] = timer_read();
++    group_steady[g] =
++        timer_elapsed(group_moved[g]) >= MATRIX_BOTTOM_OUT_HOLDOFF;
++  }
++}
++#endif
++
++// Extend a key's bottom-out value if it read past it
++__attribute__((always_inline)) static inline void
++matrix_learn_bottom_out(uint32_t i, uint16_t adc_filtered) {
++#if defined(MATRIX_KEY_GROUPS)
++  if (key_groups[i] < MATRIX_NUM_KEY_GROUPS && !group_steady[key_groups[i]])
++    return;
++#endif
++  if (adc_filtered >=
++      key_matrix[i].adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)
++    // Only update the bottom-out value if the new value is larger and the
++    // difference is at least the calibration epsilon.
++    key_matrix[i].adc_bottom_out_value = adc_filtered;
++}
++
 +#if defined(DETACHABLE_KEYS)
 +// Keys on a detachable part of the keyboard, e.g. the other half of a split
 +// keyboard joined by a cable. While the part is detached, its keys are held
 +// released and their ADC values are ignored: the inputs float, and a stray
 +// value would press keys or corrupt the learned bottom-out values. When it is
-+// attached again, its keys are calibrated afresh for
-+// `MATRIX_CALIBRATION_DURATION` while the rest of the keyboard keeps working.
++// attached again, its keys are calibrated afresh while the rest of the
++// keyboard keeps working.
 +static const uint8_t detachable_keys[] = DETACHABLE_KEYS;
 +static bitmap_t detachable[] = MAKE_BITMAP(NUM_KEYS);
++
++#if !defined(DETACHABLE_DEBOUNCE_MS)
++// The detect pin and the silent check must hold for this long before the part
++// counts as detached (or attached). Until then a glitch only freezes its keys
++// as they are: no recalibration, and no release and re-press of a held key.
++#define DETACHABLE_DEBOUNCE_MS 3
++#endif
++
++#if !defined(DETACHABLE_CALIBRATION_NOISE)
++// While the part calibrates, a key counts as still while its filtered value
++// stays within this many ADC counts. Any key moving further (a hand on the
++// keys, the transients of pins mating one by one) restarts the calibration, so
++// that it learns from `MATRIX_CALIBRATION_DURATION` of quiet readings.
++#define DETACHABLE_CALIBRATION_NOISE 24
++#endif
++
++#if !defined(DETACHABLE_CALIBRATION_MAX)
++// Keys that never keep still calibrate anyway after this long (milliseconds)
++#define DETACHABLE_CALIBRATION_MAX 3000
++#endif
 +
 +typedef enum {
 +  DETACHABLE_DETACHED = 0,
@@ -268,7 +426,17 @@ index 6d4d823..60f0dff 100644
 +} detachable_state_t;
 +
 +static detachable_state_t detachable_state = DETACHABLE_ATTACHED;
-+static uint32_t detachable_attach_time = 0;
++// Whether the part was present at the last scan, and since when
++static bool detachable_seen = true;
++static uint32_t detachable_seen_time = 0;
++// The last scans disagree with the state, but not for long enough yet
++static bool detachable_frozen = false;
++// Calibration: when it began, when the keys were last seen moving, and the
++// lowest and highest filtered value of each key since then
++static uint32_t detachable_calibration_start = 0;
++static uint32_t detachable_still_since = 0;
++static uint16_t detachable_lo[M_ARRAY_SIZE(detachable_keys)];
++static uint16_t detachable_hi[M_ARRAY_SIZE(detachable_keys)];
 +
 +#if defined(DETACHABLE_KEY_GROUPS)
 +// The part can be plugged in and still dead, e.g. without power: the detect
@@ -282,26 +450,41 @@ index 6d4d823..60f0dff 100644
 +                   M_ARRAY_SIZE(detachable_keys),
 +               "DETACHABLE_KEY_GROUPS must have one entry per detachable key");
 +
++#if defined(DETACHABLE_SIGNAL_GROUPS)
++// Multiplexer channels of the part that carry something other than a key (a
++// rotary encoder's level, say), read as `analog_read(NUM_KEYS + j)`. Their
++// levels sit far from the keys', so they keep a working part from reading flat.
++static const uint8_t detachable_signal_groups[] = DETACHABLE_SIGNAL_GROUPS;
++#endif
++
++static void detachable_spread(uint16_t *lo, uint16_t *hi, uint32_t *seen,
++                              uint32_t g, uint16_t value) {
++  g &= 31;
++  if (!(*seen & (1UL << g))) {
++    *seen |= 1UL << g;
++    lo[g] = hi[g] = value;
++  } else if (value < lo[g])
++    lo[g] = value;
++  else if (value > hi[g])
++    hi[g] = value;
++}
++
 +static bool detachable_silent(void) {
 +  uint16_t lo[32], hi[32];
 +  uint32_t seen = 0;
 +
-+  for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_keys); i++) {
-+    const uint32_t g = detachable_groups[i] & 31;
-+    const uint16_t value = analog_read(detachable_keys[i]);
++  for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_keys); i++)
++    detachable_spread(lo, hi, &seen, detachable_groups[i],
++                      analog_read(detachable_keys[i]));
++#if defined(DETACHABLE_SIGNAL_GROUPS)
++  for (uint32_t j = 0; j < M_ARRAY_SIZE(detachable_signal_groups); j++)
++    detachable_spread(lo, hi, &seen, detachable_signal_groups[j],
++                      analog_read(NUM_KEYS + j));
++#endif
 +
-+    if (!(seen & (1UL << g))) {
-+      seen |= 1UL << g;
-+      lo[g] = hi[g] = value;
-+    } else if (value < lo[g])
-+      lo[g] = value;
-+    else if (value > hi[g])
-+      hi[g] = value;
-+
-+    if (hi[g] - lo[g] > DETACHABLE_SILENT_SPREAD)
++  for (uint32_t g = 0; g < 32; g++)
++    if ((seen & (1UL << g)) && hi[g] - lo[g] > DETACHABLE_SILENT_SPREAD)
 +      return false;
-+  }
-+
 +  return true;
 +}
 +#endif
@@ -323,31 +506,84 @@ index 6d4d823..60f0dff 100644
 +    matrix_reset_key(detachable_keys[i]);
 +}
 +
-+// Follow the detect pin and the readings. Detaching takes effect at once; every
-+// new attachment (including contact bounce while plugging in) restarts the
-+// calibration.
++// Start (or restart) the calibration window from the current readings. The
++// filters start there too: the EMA truncates, and climbing up to a reading it
++// would settle up to 15 counts short of it.
++static void detachable_restart_window(void) {
++  detachable_still_since = timer_read();
++  for (uint32_t j = 0; j < M_ARRAY_SIZE(detachable_keys); j++) {
++    const uint32_t i = detachable_keys[j];
++    key_matrix[i].adc_filtered = matrix_analog_read(i);
++    detachable_lo[j] = detachable_hi[j] = key_matrix[i].adc_filtered;
++  }
++}
++
++static void detachable_attach(void) {
++  detachable_state = DETACHABLE_CALIBRATING;
++  detachable_calibration_start = timer_read();
++  detachable_restart_window();
++}
++
++// One scan of the calibration. It finishes once no key has moved for
++// `MATRIX_CALIBRATION_DURATION`, and each key's rest value is the lowest it
++// read in that time.
++static void detachable_calibrate(void) {
++  bool still = true;
++
++  for (uint32_t j = 0; j < M_ARRAY_SIZE(detachable_keys); j++) {
++    const uint32_t i = detachable_keys[j];
++    const uint16_t v = EMA(matrix_analog_read(i), key_matrix[i].adc_filtered);
++
++    key_matrix[i].adc_filtered = v;
++    detachable_lo[j] = M_MIN(detachable_lo[j], v);
++    detachable_hi[j] = M_MAX(detachable_hi[j], v);
++    if (detachable_hi[j] - detachable_lo[j] > DETACHABLE_CALIBRATION_NOISE)
++      still = false;
++  }
++
++  if (!still)
++    detachable_restart_window();
++  if (timer_elapsed(detachable_still_since) < MATRIX_CALIBRATION_DURATION &&
++      timer_elapsed(detachable_calibration_start) < DETACHABLE_CALIBRATION_MAX)
++    return;
++
++  for (uint32_t j = 0; j < M_ARRAY_SIZE(detachable_keys); j++) {
++    const uint32_t i = detachable_keys[j];
++    key_matrix[i].adc_rest_value = detachable_lo[j];
++    key_matrix[i].adc_bottom_out_value =
++        matrix_bottom_out_value(i, detachable_lo[j]);
++  }
++  detachable_state = DETACHABLE_ATTACHED;
++}
++
++// Follow the detect pin and the readings. A change takes effect once it has
++// lasted `DETACHABLE_DEBOUNCE_MS`; until then the part's keys are frozen.
 +static void detachable_task(void) {
-+  if (!detachable_present()) {
-+    if (detachable_state != DETACHABLE_DETACHED)
++  const bool present = detachable_present();
++
++  if (present != detachable_seen) {
++    detachable_seen = present;
++    detachable_seen_time = timer_read();
++  }
++  detachable_frozen = present != (detachable_state != DETACHABLE_DETACHED);
++  if (detachable_frozen &&
++      timer_elapsed(detachable_seen_time) >= DETACHABLE_DEBOUNCE_MS) {
++    detachable_frozen = false;
++    if (present)
++      detachable_attach();
++    else
 +      detachable_detach();
-+  } else if (detachable_state == DETACHABLE_DETACHED) {
-+    detachable_state = DETACHABLE_CALIBRATING;
-+    detachable_attach_time = timer_read();
-+  } else if (detachable_state == DETACHABLE_CALIBRATING &&
-+             timer_elapsed(detachable_attach_time) >=
-+                 MATRIX_CALIBRATION_DURATION)
-+    detachable_state = DETACHABLE_ATTACHED;
++  }
++  if (!detachable_frozen && detachable_state == DETACHABLE_CALIBRATING)
++    detachable_calibrate();
 +}
 +
 +// Whether the scan should skip a key: it is on the detachable part, and the
-+// part is detached or still calibrating
++// part is frozen, detached or still calibrating
 +__attribute__((always_inline)) static inline bool
 +detachable_skip(uint32_t i) {
-+  if (detachable_state == DETACHABLE_ATTACHED || !bitmap_get(detachable, i))
-+    return false;
-+  if (detachable_state == DETACHABLE_CALIBRATING)
-+    matrix_calibrate_key(i);
-+  return true;
++  return (detachable_state != DETACHABLE_ATTACHED || detachable_frozen) &&
++         bitmap_get(detachable, i);
 +}
 +#endif
 +
@@ -361,7 +597,7 @@ index 6d4d823..60f0dff 100644
  
  void matrix_recalibrate(bool reset_bottom_out_threshold) {
    if (reset_bottom_out_threshold) {
-@@ -56,16 +193,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
+@@ -56,16 +355,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
      EECONFIG_WRITE(bottom_out_threshold, bottom_out_threshold);
    }
  
@@ -380,7 +616,7 @@ index 6d4d823..60f0dff 100644
  
    // We only calibrate the rest value. The bottom-out value will be updated
    // during the scan process.
-@@ -74,28 +203,31 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
+@@ -74,39 +365,43 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
      // Run the analog task to possibly update the ADC values
      analog_task();
  
@@ -408,7 +644,10 @@ index 6d4d823..60f0dff 100644
 +#if defined(DETACHABLE_KEYS)
 +  // The detachable keys were just calibrated if they are attached. Otherwise
 +  // their values are meaningless: hold them until they are attached.
-+  if (detachable_present())
++  detachable_seen = detachable_present();
++  detachable_seen_time = timer_read();
++  detachable_frozen = false;
++  if (detachable_seen)
 +    detachable_state = DETACHABLE_ATTACHED;
 +  else
 +    detachable_detach();
@@ -418,6 +657,9 @@ index 6d4d823..60f0dff 100644
  void matrix_scan(void) {
 +#if defined(DETACHABLE_KEYS)
 +  detachable_task();
++#endif
++#if defined(MATRIX_KEY_GROUPS)
++  matrix_update_groups();
 +#endif
 +
    for (uint32_t i = 0; i < NUM_KEYS; i++) {
@@ -429,3 +671,15 @@ index 6d4d823..60f0dff 100644
      const uint16_t new_adc_filtered =
          EMA(matrix_analog_read(i), key_matrix[i].adc_filtered);
      const actuation_t *actuation = &CURRENT_PROFILE.actuation_map[i];
+ 
+     key_matrix[i].adc_filtered = new_adc_filtered;
+-
+-    if (new_adc_filtered >=
+-        key_matrix[i].adc_bottom_out_value + MATRIX_CALIBRATION_EPSILON)
+-      // Only update the bottom-out value if the new value is larger and the
+-      // difference is at least the calibration epsilon.
+-      key_matrix[i].adc_bottom_out_value = new_adc_filtered;
++    matrix_learn_bottom_out(i, new_adc_filtered);
+ 
+     key_matrix[i].distance =
+         adc_to_distance(new_adc_filtered, key_matrix[i].adc_rest_value,

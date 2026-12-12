@@ -5,9 +5,26 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "he_wiring.h" // generated: the sensor's noise floors come first
+
 // Travel is expressed in distance units: 0 = at rest, 255 = bottomed out.
 // With ~4 mm switches one unit is ~16 um, so 0.1 mm is about 6 units.
 #define HE_UNITS_PER_TENTH_MM 6
+
+// Limits on the settings (the keycodes and anything read back from EEPROM).
+// Actuation points and rapid-trigger steps shallower than the floors fall
+// inside the sensor's noise; he_wiring.h sets them for the fitted sensor.
+#ifndef HE_DEFAULT_ACTUATION
+#    define HE_DEFAULT_ACTUATION 96 // 1.5 mm
+#endif
+#ifndef HE_MIN_ACTUATION
+#    define HE_MIN_ACTUATION 19 // 0.3 mm
+#endif
+#ifndef HE_MIN_RT_SENSITIVITY
+#    define HE_MIN_RT_SENSITIVITY 6 // 0.1 mm
+#endif
+#define HE_MAX_ACTUATION 250
+#define HE_MAX_RT_SENSITIVITY 120
 
 enum {
     HE_FLAG_RAPID_TRIGGER = 0x01, // enable rapid trigger
@@ -22,22 +39,34 @@ typedef struct {
 } he_settings_t;
 
 #define HE_DEFAULT_SETTINGS \
-    { .actuation = 96, .rt_sensitivity = 19, .rt_release = 0, .flags = 0 } // 1.5 mm, 0.3 mm
+    { .actuation = HE_DEFAULT_ACTUATION, .rt_sensitivity = 19, .rt_release = 0, .flags = 0 } // 0.3 mm
 
 typedef struct {
     uint16_t value;  // filtered reading, oriented so pressing increases it
-    uint16_t rest;   // learned at start-up (and when the other half is plugged in)
+    uint16_t rest;   // learned once the key is still, then tracked while it is idle
     uint16_t bottom; // learned while typing
     uint8_t  distance;
     bool     calibrating;
 } he_key_info_t;
 
 he_settings_t *he_get_settings(void);
-void           he_set_settings(const he_settings_t *settings);
+// Takes the settings clamped to the limits above (unknown flags dropped).
+void he_set_settings(const he_settings_t *settings);
 
-// Relearn rest values for the given ADC inputs (matrix rows); keep hands off
-// the keys for HE_CALIBRATION_MS. 0xFF recalibrates everything.
+// Relearn rest values for the given ADC inputs (matrix rows): each input
+// calibrates once its keys have been still for HE_CALIBRATION_MS. 0xFF
+// recalibrates everything.
 void he_recalibrate(uint8_t input_mask);
+
+// Learned bottom-out spans (bottom - rest), one byte per matrix position in
+// units of HE_SPAN_UNIT counts, kept across power cycles so a strong switch
+// actuates at the right depth before it has been bottomed out once. Spans
+// only grow while typing; he_forget_spans() starts them afresh.
+#define HE_SPAN_UNIT 8
+#define HE_SPAN_COUNT (MATRIX_ROWS * MATRIX_COLS)
+void he_set_spans(const uint8_t spans[]); // from the last session, used as each key calibrates
+void he_get_spans(uint8_t spans[]);       // as learned so far
+void he_forget_spans(void);
 
 // The other half's cable is in and its sensors are answering (not just pulled
 // to one level, as when it has no power).

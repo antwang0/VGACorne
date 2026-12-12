@@ -13,6 +13,10 @@ static bool     cable_plugged = true;
 static bool     remote_powered = true; // false: cable in, but nothing drives its lines
 static uint16_t raw[NUM_KEYS];  // sensor output in ADC counts
 static uint16_t rest[NUM_KEYS]; // this key's sensor output at rest
+static uint32_t det_glitch_until; // the detect pin reads "detached" until then, cable in
+static uint32_t transient_until;  // the remote lines read near a rail until then (pins still mating)
+static int      sag;              // supply sag: every sensor reads this many counts lower
+#define ENCODER_LEVEL 4095        // the remote encoder's slot, both contacts open: the same for either sensor
 
 // A DRV5055 reads ~2400 at rest and falls towards ~1500 as the magnet comes
 // down. With the cable out the remote inputs read whatever they float to: use
@@ -28,14 +32,19 @@ static void release(int k) { raw[k] = rest[k]; }
 
 void     analog_init(void) {}
 void     analog_task(void) { now_ms++; } // one call per main-loop pass, ~1 ms
+static uint16_t sagged(uint16_t v) { return (uint16_t)(v > sag ? v - sag : 0); }
 uint16_t analog_read(uint8_t key) {
-    if (key < 4) return POLARITY(raw[key]);
+    if (key < 4) return sagged(POLARITY(raw[key]));
     if (!cable_plugged) return POLARITY(0);
     // No power over there: each multiplexer's line sits at one level, with a little noise.
     if (!remote_powered) return POLARITY((uint16_t)(480 + 30 * (key / 6) + (now_ms + key) % 4));
-    return POLARITY(raw[key]);
+    // Pins still mating: uneven readings (so not "silent") beyond "released",
+    // which a running minimum would take for the rest values.
+    if (now_ms < transient_until) return POLARITY((uint16_t)(3900 - 150 * (key % 4)));
+    if (key == NUM_KEYS) return ENCODER_LEVEL;          // detachable signal 0
+    return sagged(POLARITY(raw[key]));
 }
-bool     analog_detachable_attached(void) { return cable_plugged; }
+bool     analog_detachable_attached(void) { return cable_plugged && now_ms >= det_glitch_until; }
 uint32_t timer_read(void) { return now_ms; }
 bool     wear_leveling_write(uint32_t addr, const void *buf, uint32_t len) {
     (void)addr; (void)buf; (void)len;
@@ -86,11 +95,12 @@ int main(void) {
     run(50);
     CHECK(down(5), "boot, cable in: remote key presses");
 
-    // Unplug mid-press: released at once, and the floating inputs press nothing.
+    // Unplug mid-press: released once the detect pin has said so for the
+    // debounce time (frozen until then), and the floating inputs press nothing.
     plug(false);
+    run(DETACHABLE_DEBOUNCE_MS + 1);
+    CHECK(!down(5), "unplugged: held remote key released after the debounce");
     presses_seen = 0;
-    run(1);
-    CHECK(!down(5), "unplugged: held remote key released on the next scan");
     run(2000);
     CHECK(presses_seen == 0, "unplugged: no phantom presses in 2 s of garbage readings");
     CHECK(key_matrix[5].adc_bottom_out_value < 3000, "unplugged: garbage doesn't raise the bottom-out value");
@@ -112,9 +122,10 @@ int main(void) {
     run(20);
     CHECK(down(2), "re-plugged: local keys work during the remote calibration");
     release(2);
-    release(6);
-    run(100);
-    CHECK(near_rest(4), "re-plugged: new remote rest value learned");
+    release(6); // the hand moves: the calibration starts over once the reading settles
+    run(MATRIX_CALIBRATION_DURATION + 100);
+    CHECK(presses_seen == 0, "re-plugged: still held while the calibration starts over");
+    CHECK(near_rest(4) && near_rest(6), "re-plugged: new remote rest values learned once the keys were still");
     press(4, 1.0);
     run(50);
     CHECK(down(4), "re-plugged: remote key works after calibration");
@@ -134,10 +145,8 @@ int main(void) {
     plug(true);
     settle();
     presses_seen = 0;
-    press(7, 1.0);
     run(MATRIX_CALIBRATION_DURATION - 10);
     CHECK(presses_seen == 0, "bounce: remote keys held until the cable has been in for the full calibration");
-    release(7);
     run(50);
     press(7, 1.0);
     run(50);
@@ -181,9 +190,11 @@ int main(void) {
     run(50);
     CHECK(down(6), "powered: remote key held before the power goes");
     remote_powered = false;
+    run(DETACHABLE_DEBOUNCE_MS + 1);
+    CHECK(!down(6), "no power over there: released after the debounce");
     presses_seen = 0;
     run(2000);
-    CHECK(presses_seen == 0, "no power over there: released on the next scan, nothing pressed in 2 s");
+    CHECK(presses_seen == 0, "no power over there: nothing pressed in 2 s");
     press(1, 1.0);
     run(50);
     CHECK(down(1), "no power over there: local keys still work");
@@ -198,6 +209,61 @@ int main(void) {
     run(50);
     CHECK(down(5), "power back: remote key works again");
     release(5);
+    run(50);
+
+    // A detect-pin glitch while a remote key is held: it stays held, no recalibration.
+    press(5, 1.0);
+    run(50);
+    const uint16_t rest5 = key_matrix[5].adc_rest_value;
+    bool held = true;
+    det_glitch_until = now_ms + 2;
+    for (int i = 0; i < 20; i++) {
+        run(1);
+        held &= down(5);
+    }
+    CHECK(held && key_matrix[5].adc_rest_value == rest5, "detect glitch: remote key stays held, no recalibration");
+    release(5);
+    run(50);
+
+    // Plugging in, the lines read a rail for a while before the pins have all mated.
+    plug(false);
+    run(10);
+    plug(true);
+    transient_until = now_ms + 40;
+    presses_seen = 0;
+    run(MATRIX_CALIBRATION_DURATION + 100);
+    CHECK(presses_seen == 0 && near_rest(4) && near_rest(7), "plug-in transient: not taken for the rest values");
+    press(4, 1.0);
+    run(50);
+    CHECK(down(4), "plug-in transient: remote key works");
+    release(4);
+    run(50);
+
+    // Supply sag with a key held at the bottom: its bottom-out doesn't ratchet
+    // up with it. (libhmk's 1/16 filter truncates: a rising reading settles up
+    // to 15 counts short, so a 60-count sag shows as ~45.)
+    press(1, 1.0);
+    run(100);
+    const int full1 = 4095 - (rest[1] - 900); // key 1's true reading at the bottom, either sensor
+    sag = 60;                                 // ~3 % of the supply
+    run(100);
+    sag = 0;
+    run(100);
+    CHECK(key_matrix[1].adc_bottom_out_value <= full1 + MATRIX_CALIBRATION_EPSILON,
+          "supply sag: a held key's bottom-out doesn't follow it");
+    release(1);
+    run(50);
+
+    // Remote sensors resting closer together than the silent spread: the
+    // encoder's level on the same multiplexer keeps the part from reading flat.
+    for (int k = 4; k < NUM_KEYS; k++) rest[k] = (uint16_t)(2500 + 2 * k);
+    settle();
+    matrix_init();
+    run(100);
+    press(6, 1.0);
+    run(50);
+    CHECK(down(6), "tight rest values: the encoder slot keeps the part present");
+    release(6);
     run(50);
 
     printf(failures ? "%d FAILED\n" : "all passed\n", failures);

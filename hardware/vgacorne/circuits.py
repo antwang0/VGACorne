@@ -45,6 +45,13 @@ class SensorChoice:
     # Travel curve for the QMK port: distance ~ log(1 + a x). 0.0082 reproduces
     # libhmk's table (fitted to GEON Raw HE + OH49E-S); re-fit for your sensor.
     travel_curve: float = 0.0082
+    # QMK's filter weight per scan is 1 / 2**filter_shift. No actuation point or
+    # rapid-trigger step may be set shallower than these floors, which sit a few
+    # times above the sensor's noise near rest (estimates from the datasheets:
+    # check them at bring-up with HE_DBG).
+    filter_shift: int = 2
+    min_actuation_mm: float = 0.3
+    min_rapid_trigger_mm: float = 0.1
 
 
 # Options, the field the common switches give and why this one: docs/sensors.md.
@@ -74,6 +81,11 @@ MT9102ET = SensorChoice(
     invert_adc=False,
     initial_rest_value=DRV5055A3.initial_rest_value,
     initial_bottom_out_threshold=DRV5055A3.initial_bottom_out_threshold,
+    # About 5x the DRV5055's noise (2.44 mV rms against 3 mV pk-pk): a heavier
+    # filter and higher floors.
+    filter_shift=3,
+    min_actuation_mm=0.5,
+    min_rapid_trigger_mm=0.2,
 )
 
 SENSOR = DRV5055A3  # MT9102ET if the DRV5055A3 is out of stock: see docs/sensors.md

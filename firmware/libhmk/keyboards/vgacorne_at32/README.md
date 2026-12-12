@@ -1,14 +1,16 @@
 # VGACorne (at32 module)
 
 VGACorne is a hall-effect split Corne (3×6 + 3) whose MCU sits on a
-swappable module. The right half's analog muxes are read over a VGA cable.
+swappable module on the right half. The left half's analog muxes are read over a VGA cable.
 This keyboard is for the **AT32F405RCT7 (USB high speed, 8 kHz)** module.
 
 - **Hardware:** [VGACorne](../../../../README.md)
 - **Bootloader:** factory DFU bootloader. To enter it:
   - hold **BOOT** (reachable through the case floor) while plugging in the keyboard,
-  - press the `SP_BOOT` binding, or
+  - press `SP_BOOT` (adjust layer: hold both layer keys, or raise and the key
+    beside it, which works with the right half alone; then the top-left or
+    bottom-right key), or
   - use the web configurator.
 - Needs [`detachable.patch`](../../detachable.patch): the VGA cable can be
-  plugged and unplugged with the keyboard running. Keep your hands off the
-  left half for half a second after plugging it in, while it calibrates.
+  plugged and unplugged with the keyboard running. After plugging it in, the
+  left half calibrates once its keys have been still for half a second.

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <assert.h>
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -25,6 +26,10 @@ static bool     satellite_powered = true;         // false: cable in, but nothin
 static double   travel[MATRIX_ROWS][MATRIX_COLS]; // 0 = rest, 1 = bottomed out
 static int      enc_ab = 3;                       // rotary encoder contacts, A | B << 1, 1 = open
 static int      enc_offset;                       // ADC counts of supply mismatch between the halves
+static int      offset[MATRIX_ROWS][MATRIX_COLS]; // a key's rest reading drifting, raw counts
+static int      sag;                              // supply sag: every sensor reads this many counts lower
+static int      spike_row = -1, spike_col, spikes; // the next `spikes` reads of one key are wild
+static int      det_glitches;                     // the next reads of the detect pin see it high
 
 // A DRV5055 reading as the magnet approaches: rest ~2400, bottom-out ~1500.
 // Pressing lowers the raw value (HE_INVERT_ADC = 1). The field grows faster as
@@ -39,7 +44,8 @@ static double field(double t) {
 // MT9102ET, pull-downs R14-R16) mirrors them.
 static adcsample_t polarity(double v) { return (adcsample_t)(HE_INVERT_ADC ? v : 4095 - v); }
 static adcsample_t sensor(int row, int col) {
-    const bool remote = (HE_REMOTE_INPUTS >> row) & 1;
+    const bool    remote = (HE_REMOTE_INPUTS >> row) & 1;
+    const uint8_t used[] = HE_USED_MASK;
     if (remote && !cable_plugged) return polarity(4095); // the pulls hold the input at "released"
     // No power over there: each pull sinks into a dead buffer, whatever the selects say.
     if (remote && !satellite_powered) return polarity(480 + 30 * row + (now_us / 7) % 5);
@@ -50,8 +56,14 @@ static adcsample_t sensor(int row, int col) {
         return (adcsample_t)(v < 0 ? 0 : v > 4095 ? 4095 : v);
     }
 #endif
+    if (!((used[row] >> col) & 1)) return 0; // unused mux channels are tied to GND
+    if (row == spike_row && col == spike_col && spikes > 0) {
+        spikes--;
+        return polarity(0); // as deep as it goes, whichever way the sensor reads
+    }
     // Sensors rest tens of counts apart (offset and magnet tolerances).
-    return polarity(2400 + 13 * ((5 * row + 3 * col) % 8) - 900.0 * field(travel[row][col]));
+    const int v = polarity(2400 + 13 * ((5 * row + 3 * col) % 8) + offset[row][col] - 900.0 * field(travel[row][col])) - sag;
+    return (adcsample_t)(v < 0 ? 0 : v);
 }
 
 void adcStart(ADCDriver *d, const ADCConfig *c) { (void)d; (void)c; }
@@ -74,7 +86,11 @@ void     gpio_set_pin_output(pin_t pin) { (void)pin; }
 void     gpio_set_pin_input(pin_t pin) { (void)pin; }
 void     gpio_write_pin(pin_t pin, int level) { select_state[pin] = level ? 1 : 0; }
 void     gpio_write_pin_low(pin_t pin) { select_state[pin] = 0; }
-int      gpio_read_pin(pin_t pin) { return pin == HE_DET_PIN ? !cable_plugged : 0; }
+int      gpio_read_pin(pin_t pin) {
+    if (pin != HE_DET_PIN) return 0;
+    if (det_glitches > 0) return det_glitches--, 1;
+    return !cable_plugged;
+}
 void     wait_us(uint32_t us) { now_us += us; }
 uint16_t timer_read(void) { return (uint16_t)(now_us / 1000); }
 uint16_t timer_elapsed(uint16_t since) { return (uint16_t)(timer_read() - since); }
@@ -92,10 +108,17 @@ static int  pressed_count(void) {
     for (int r = 0; r < MATRIX_ROWS; r++) n += __builtin_popcount(matrix[r]);
     return n;
 }
-static void press_to(int row, int col, double t) {
+static void press_to(int row, int col, double t) { // and hold it there for 15 ms
     travel[row][col] = t;
-    scan_ms(5);
+    scan_ms(15);
 }
+static he_key_info_t info(int row, int col) {
+    he_key_info_t k;
+    he_key_info(row, col, &k);
+    return k;
+}
+
+#define LINK_DEBOUNCE_MS 3 // he_matrix.c's HE_LINK_DEBOUNCE_MS
 
 #define CHECK(cond, msg)                                    \
     do {                                                    \
@@ -136,10 +159,11 @@ int main(void) {
     press_to(0, 0, 0.0);
     CHECK(!down(0, 0), "released at rest");
 
-    // Unused mux channels (tied to GND) never register.
+    // Unused mux channels (tied to GND: read as fully pressed with this sensor
+    // polarity) never register.
     CHECK(pressed_count() == 0, "unused channels stay quiet");
 
-    // Right half: row 3 is remote. Full press, then rapid trigger.
+    // Left half: row 3 comes over the cable. Full press, then rapid trigger.
     press_to(3, 0, 1.0);
     press_to(3, 0, 0.0);
     s.flags |= HE_FLAG_RAPID_TRIGGER;
@@ -220,20 +244,26 @@ int main(void) {
     CHECK(he_remote_connected() && pressed_count() == 0, "powered and idle: the other half counts as connected");
     for (int r = 3; r < 6; r++)
         for (int c = 0; c < 8; c++) travel[r][c] = 1.0;
-    scan_ms(5);
+    scan_ms(15);
     CHECK(he_remote_connected() && down(3, 0) && down(4, 5), "every remote key pressed at once is not mistaken for a dead half");
     for (int r = 3; r < 6; r++)
         for (int c = 0; c < 8; c++) travel[r][c] = 0.0;
     travel[4][1] = 1.0;
-    scan_ms(5);
+    scan_ms(15);
     CHECK(down(4, 1), "remote key held before the power goes");
-    satellite_powered = false;
-    int phantom       = 0;
+    // The held key is frozen as it was until the silence has lasted
+    // HE_LINK_DEBOUNCE_MS (a single flat scan must not release it), then released.
+    satellite_powered    = false;
+    const uint64_t died  = now_us;
+    uint64_t       freed = 0;
+    int            phantom = 0;
     for (int i = 0; i < 3000; i++) {
         matrix_scan_custom(matrix);
-        phantom += pressed_count();
+        phantom += pressed_count() - down(4, 1);
+        if (!freed && !down(4, 1)) freed = now_us;
     }
-    CHECK(phantom == 0 && !he_remote_connected(), "no power over there: released within the scan, nothing pressed in 1 s");
+    CHECK(phantom == 0 && !he_remote_connected(), "no power over there: nothing else pressed in 1 s");
+    CHECK(freed && freed - died <= (LINK_DEBOUNCE_MS + 2) * 1000, "no power over there: the held key released within the debounce");
     press_to(1, 2, 0.60);
     CHECK(down(1, 2) && pressed_count() == 1, "no power over there: local keys still work");
     press_to(1, 2, 0.0);
@@ -246,6 +276,106 @@ int main(void) {
     press_to(4, 1, 0.60);
     CHECK(down(4, 1), "power back: remote key works again");
     press_to(4, 1, 0.0);
+
+    // --- Settings floors: nothing shallower than the sensor's noise allows. ---
+    s       = *he_get_settings();
+    s.actuation      = 6;
+    s.rt_sensitivity = 1;
+    s.flags          = 0xFF;
+    he_set_settings(&s);
+    CHECK(he_get_settings()->actuation == HE_MIN_ACTUATION && he_get_settings()->rt_sensitivity == HE_MIN_RT_SENSITIVITY
+              && he_get_settings()->flags == (HE_FLAG_RAPID_TRIGGER | HE_FLAG_RT_CONTINUOUS),
+          "settings below the floors (or unknown flags) are clamped");
+    s = (he_settings_t)HE_DEFAULT_SETTINGS;
+    s.actuation = HE_MIN_ACTUATION;
+    he_set_settings(&s);
+    press_to(1, 3, 1.0);
+    press_to(1, 3, 0.0);
+    press_to(1, 3, 0.15);
+    CHECK(down(1, 3), "shallowest actuation: pressed");
+    press_to(1, 3, 0.0);
+    CHECK(!down(1, 3), "shallowest actuation: released at rest");
+    s = (he_settings_t)HE_DEFAULT_SETTINGS;
+    he_set_settings(&s);
+
+    // --- One wild sample presses nothing and teaches nothing. ---
+    const he_key_info_t before = info(1, 4);
+    spike_row = 1, spike_col = 4, spikes = 1;
+    int spiked = 0;
+    for (int i = 0; i < 20; i++) {
+        matrix_scan_custom(matrix);
+        spiked += pressed_count();
+    }
+    CHECK(spiked == 0 && info(1, 4).bottom == before.bottom, "a single wild sample neither presses nor moves bottom-out");
+    // Three in a row get through the median (and may press the key), but are
+    // over before bottom-out learning would take them.
+    spikes = 3;
+    scan_ms(15);
+    CHECK(info(1, 4).bottom == before.bottom, "a three-sample glitch doesn't move bottom-out");
+    spike_row = -1;
+
+    // --- Supply sag with a key held at the bottom: bottom-out doesn't ratchet. ---
+    press_to(1, 2, 1.0);
+    scan_ms(20);
+    const he_key_info_t held = info(1, 2), idle = info(1, 1);
+    sag = 30; // ~1.5 % of the supply
+    scan_ms(100);
+    sag = 0;
+    scan_ms(50);
+    CHECK(info(1, 2).bottom == held.bottom, "supply sag: a held key's bottom-out doesn't grow");
+    CHECK(abs((int)info(1, 1).rest - (int)idle.rest) <= 2 && abs((int)info(1, 1).bottom - (int)idle.bottom) <= 2,
+          "supply sag: idle keys keep their rest and bottom-out");
+    CHECK(pressed_count() == 1, "supply sag: nothing else pressed");
+    press_to(1, 2, 0.0);
+
+    // --- A detect-line glitch doesn't release a held remote key or recalibrate. ---
+    press_to(3, 1, 1.0);
+    bool held_through = true;
+    det_glitches      = 2;
+    for (int i = 0; i < 20; i++) {
+        matrix_scan_custom(matrix);
+        held_through &= down(3, 1);
+    }
+    CHECK(held_through && he_remote_connected() && !info(3, 1).calibrating, "detect glitch: remote key stays held, no recalibration");
+    press_to(3, 1, 0.0);
+
+    // --- Slow drift of a key's rest reading is followed. ---
+    offset[2][0] = HE_INVERT_ADC ? -7 : 7; // 7 counts deeper, within the rest band
+    scan_ms(3000);
+    CHECK(abs((int)info(2, 0).rest - (int)info(2, 0).value) <= 1, "drift: rest follows a slow shift");
+    offset[2][0] = 0;
+    scan_ms(3000);
+
+    // --- A key moving while its input calibrates restarts the wait. ---
+    he_recalibrate(1u << 2);
+    scan_ms(200);
+    press_to(2, 1, 0.5);
+    scan_ms(100);
+    press_to(2, 1, 0.0);
+    scan_ms(300);
+    CHECK(info(2, 1).calibrating, "calibration: a key pressed meanwhile restarts the 500 ms");
+    scan_ms(300);
+    CHECK(!info(2, 1).calibrating && pressed_count() == 0, "calibration: done 500 ms after the keys came to rest");
+
+    // --- Learned spans survive a restart; a key held through calibration comes back. ---
+    uint8_t spans[HE_SPAN_COUNT];
+    he_get_spans(spans);
+    CHECK(spans[0 * MATRIX_COLS + 0] * HE_SPAN_UNIT >= 880, "spans: a bottomed-out key reports its learned span");
+    he_set_spans(spans);
+    travel[0][5] = 1.0; // held down through the restart
+    matrix_init_custom();
+    scan_ms(700);
+    he_key_info(0, 0, &k);
+    CHECK(!k.calibrating && k.bottom - k.rest >= 880, "spans: restored when the key calibrates");
+    CHECK(!info(0, 5).calibrating && !down(0, 5), "held through calibration: calibrated, reads as up while held");
+    travel[0][5] = 0.0;
+    scan_ms(100);
+    he_key_info(0, 5, &k);
+    CHECK(k.rest + 10 >= k.value && k.rest <= k.value + 10, "held through calibration: rest corrected after release");
+    press_to(0, 5, 0.60);
+    CHECK(down(0, 5), "held through calibration: the key works");
+    press_to(0, 5, 0.0);
+    CHECK(pressed_count() == 0, "and nothing is left pressed");
 
     printf("all passed\n");
     return 0;

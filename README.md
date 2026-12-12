@@ -37,8 +37,8 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Architecture, VGA link pinout, power budget | Done: [docs/architecture.md](docs/architecture.md) |
 | Schematics (main, satellite, VGA daughterboard, 2 MCU modules) | Done. KiCad 10, ERC clean |
 | PCBs | All placed and DRC clean, with module edge pads verified pin-for-pin against the landing pads. All five boards **routed**: the VGA daughterboard, both (4-layer) MCU modules and the satellite by Freerouting, the main board too except its USB pair, laid by hand as a differential pair (0.4 mm / 0.15 mm, lengths matched to 0.01 mm). `generate.py check` passes |
-| Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 33.5 KB, F446 37.3 KB); no rotary encoder under libhmk |
-| QMK | F446 module: hall-effect matrix with actuation + rapid trigger, the rotary encoder and the optional trackpad. **Builds** (36.8 KB) and passes host tests; VIA not yet |
+| Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
+| QMK | F446 module: hall-effect matrix with actuation + rapid trigger, the rotary encoder and the optional trackpad. **Builds** (38.1 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
 | 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms ([mechanical.md](docs/mechanical.md#3d-case)) |
 

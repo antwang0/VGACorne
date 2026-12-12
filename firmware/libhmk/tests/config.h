@@ -25,8 +25,14 @@
 #define MATRIX_INVERT_ADC_VALUES
 #endif
 
-// Keys 0-3 are local; keys 4-7 come over the cable.
+// Keys 0-3 are local; keys 4-7 come over the cable. Four multiplexers, two keys on each.
+#define MATRIX_KEY_GROUPS {2, 2, 3, 3, 0, 0, 1, 1}
+#define MATRIX_NUM_KEY_GROUPS 4
+#define MATRIX_KEY_GROUP_SIZE 2
 #define DETACHABLE_KEYS {4, 5, 6, 7}
-#define DETACHABLE_KEY_GROUPS {0, 0, 1, 1} // two multiplexers over the cable, two keys on each
+#define DETACHABLE_KEY_GROUPS {0, 0, 1, 1}
+#define DETACHABLE_SIGNAL_GROUPS {1} // a rotary encoder's level on the second remote multiplexer
+#define ADC_NUM_SIGNALS 1
 #define DETACHABLE_SILENT_SPREAD 24
+#define DETACHABLE_DEBOUNCE_MS 3
 #define DETACHABLE_DETECT_ACTIVE_LOW

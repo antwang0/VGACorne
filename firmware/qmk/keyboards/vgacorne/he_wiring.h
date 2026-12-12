@@ -11,13 +11,23 @@
 #define HE_USED_MASK { 0xFF, 0xFF, 0x1F, 0xFF, 0xFF, 0x7F }
 // Inputs that come from the left half over the VGA cable (bit per input).
 #define HE_REMOTE_INPUTS 0x38
-// Low when the left half is connected (1 k to GND there, 10 k pull-up here).
+// Low when the left half is connected and powered (its supply supervisor pulls it
+// to GND through 1 k there, 10 k pull-up here).
 #define HE_DET_PIN C4
+// It counts as silent (no power, cable in) while every channel of each of its muxes
+// reads within this many counts of the others.
+#define HE_DEAD_SPREAD 24
 
 // Sensor: DRV5055A3QDBZR. 1 = its reading falls as a key is pressed; the matrix flips it
 // so that pressing always increases the value.
 #define HE_INVERT_ADC 1
 #define HE_INITIAL_BOTTOM_OUT 400
+// Filter weight 1/2^n per scan, and the shallowest actuation point (0.3 mm) and
+// rapid-trigger step (0.1 mm) the settings may take: below them is sensor noise.
+#define HE_FILTER_SHIFT 2
+#define HE_MIN_ACTUATION 19
+#define HE_MIN_RT_SENSITIVITY 6
+#define HE_DEFAULT_ACTUATION 96 // same as the libhmk builds
 
 // Travel curve: 255 * log(1 + a x) / log(1 + a (N - 1)), a = 0.0082.
 #define HE_LUT_SIZE 1024

@@ -2,8 +2,8 @@
 
 ![VGACorne](../../../../docs/img/main-top.png)
 
-A hall-effect split Corne (3×6 + 3) with a single MCU. The right half's analog
-multiplexers are read over a VGA cable. This QMK keyboard is for the
+A hall-effect split Corne (3×6 + 3) with a single MCU, on the right half. The
+left half's analog multiplexers are read over a VGA cable. This QMK keyboard is for the
 **STM32F446RET6 MCU module**; the AT32F405 module runs libhmk instead.
 
 * Keyboard maintainer: [antwang0](https://github.com/antwang0)
@@ -25,23 +25,24 @@ See the [build environment setup](https://docs.qmk.fm/#/getting_started_build_to
 Enter the bootloader in 3 ways:
 
 * **Physical button**: hold BOOT (reachable through the case floor) while plugging in
-* **Keycode in layout**: press `QK_BOOT` (adjust layer: hold both layer keys, then the top-left key)
+* **Keycode in layout**: press `QK_BOOT` (adjust layer: hold both layer keys, or raise and the key beside it, which works with the right half alone; then the top-left or bottom-right key)
 * **Reset button**: hold BOOT, then press RESET
 
 ## Hall-effect keys
 
 The matrix is analog (`he_matrix.c`); `he_wiring.h` and `keyboard.json` are
 generated from the schematics by `hardware/generate.py firmware` in the
-VGACorne repository. Rest values are learned in the first 500 ms after power-up,
-and again for the left half whenever the VGA cable is plugged in: keep your
-hands off those keys meanwhile. `HE_CALB` recalibrates every key.
+VGACorne repository. Rest values are learned at power-up, and again for the
+left half whenever the VGA cable is plugged in, once the keys have been still
+for 500 ms; after that they follow slow drift. Learned bottom-out depths are
+saved, and `HE_CALB` (on release) recalibrates every key and forgets them.
 
 | Keycode | Action |
 |---|---|
-| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm) |
+| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm, at least 0.3 mm) |
 | `HE_RTTG` | rapid trigger on/off |
-| `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm) |
-| `HE_CALB` | recalibrate every key |
+| `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm, at least 0.1 mm) |
+| `HE_CALB` | recalibrate every key, forget learned bottom-out depths |
 | `HE_DBG` | with `CONSOLE_ENABLE = yes`: print raw values for `qmk console` |
 
 Settings are saved to flash.

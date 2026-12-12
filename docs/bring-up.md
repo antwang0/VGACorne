@@ -134,8 +134,8 @@ trackpad, so its address must differ, and it needs QMK: libhmk has no I2C
 devices.
 
 **Status LED.** The module's red LED is on PC6 and lights when the pin is
-high. With QMK it follows caps lock, which shows the firmware is running and
-the host is talking to it. libhmk doesn't drive it.
+high. With QMK it follows caps lock (adjust layer, right half), which shows the
+firmware is running and the host is talking to it. libhmk doesn't drive it.
 
 ## Flashing
 
@@ -156,15 +156,23 @@ build with `CONSOLE_ENABLE = yes`, run `qmk console`, press `HE_DBG`, and watch
 each key's value, rest, bottom-out and distance as you press it.
 
 Flash over DFU (`pio run -t upload`, or WebUSB DFU as the libhmk README
-suggests). After that, the `SP_BOOT` key (adjust layer: hold both
-thumb-layer keys, then the top-left key) or hmkconf can re-enter the
-bootloader.
+suggests). After that, the `SP_BOOT` key (`QK_BOOT` in QMK) or hmkconf can
+re-enter the bootloader. It is on the adjust layer, at the top-left and the
+bottom-right corner: hold both thumb-layer keys, or raise and the key beside
+it.
+
+**The right half on its own.** With the cable out, everything needed at
+bring-up is on the right half: raise and the key beside it reach adjust, which
+has the bootloader key (bottom-right), Caps Lock (beside `F12`) and, in QMK,
+`HE_DBG` (beside the bootloader key).
 
 ## Sensor polarity and calibration
 
-1. Connect the satellite. Each key's rest value is learned in the first 500 ms
-   after USB power-up, and the left half's again for 500 ms whenever the cable
-   goes in: keep your hands off the keys meanwhile.
+1. Connect the satellite. Each key's rest value is learned at USB power-up,
+   and the left half's again whenever the cable goes in: keep your hands off
+   the keys meanwhile. libhmk's power-up calibration takes a fixed 500 ms;
+   QMK's, and both firmwares' calibration after plugging in, finish once the
+   keys have been still for 500 ms (a moving key restarts the wait).
 2. Open [hmkconf](https://hmkconf.com) and watch the raw/distance view while
    pressing a key on each half.
    - If distance falls as you press, flip `invert_adc` in
@@ -181,10 +189,11 @@ bootloader.
    cable. Beep out the VGA cable against the pinout table in
    [architecture.md](architecture.md#vga-link-pinout).
 4. Hot-plug, with hmkconf (or `qmk console` and `HE_DBG`) open:
-   - Unplug the cable while holding a left-half key. The key should release at
-     once, and nothing on the left half should register while it's out.
-   - Plug it back in. Within about half a second every left-half key should
-     work again, with rest values like before.
+   - Unplug the cable while holding a left-half key. The key should release
+     within a few milliseconds, and nothing on the left half should register
+     while it's out.
+   - Plug it back in. About half a second after you take your hands off, every
+     left-half key should work again, with rest values like before.
    - If not, check that PC4 (`DET`) reads low with the cable in and high with
      it out: JP2 and cable pin 15.
 
@@ -232,7 +241,7 @@ version (`-2024-`). Check 3.3 V on its FFC pin 12.
 | Symptom | Likely cause |
 |---|---|
 | Left half dead, right fine | no +5 V on VGA pin 9 (cable variant → JP1/JP2), pigtail miswired, or U8 in current limit (a short on `+5V_LINK`): measure the `5VL` test pad. The firmware holds a left half without power released |
-| Left half works, then drops out for half a second now and then | the firmware took it for silent: all its keys read within 24 counts on every line. Check with `HE_DBG` or hmkconf that the sensors really rest that close, then lower `silent_spread` (libhmk) or `HE_DEAD_SPREAD` (QMK) |
+| Left half works, then drops out for half a second now and then | the firmware took it for silent: all its keys (and the encoder's slot) read within 24 counts on every line for 3 ms. Check with `HE_DBG` or hmkconf that the sensors really rest that close, then lower `SILENT_SPREAD` in `hardware/vgacorne/firmware.py` and regenerate |
 | Left half keys stuck pressed after plugging the cable in late | libhmk built without `detachable.patch`, or `DET` not reaching PC4 (JP2, cable pin 15). Recalibrate in hmkconf or re-plug USB meanwhile |
 | One column on the left dead | a `LINK_A/B/C` coax line: cable or daughterboard solder joint |
 | Keys fine, trackpad dead | FFC reversed or folded the wrong way, the FFC seated after power-up (QMK only looks at boot), or, for a Cirque, an SPI pad with R1 still fitted |

@@ -150,9 +150,11 @@ then sags, and every left key reads pressed while DET still says attached.
 With U3, DET lets go once the rail is 11 % down, which moves a resting sensor
 by far less than an actuation, and the one-in-four filter on each reading
 spreads that over several scans. On the main half, C20 (100 nF behind R18's
-1 kΩ) filters DET against a zap or a bouncing plug. Both firmwares watch it: while
-it's high they hold the left half's keys released, and when it goes low they
-relearn those keys' rest values over 500 ms. libhmk needs
+1 kΩ) filters DET against a zap or a bouncing plug. Both firmwares watch it,
+debounced over 3 ms (a shorter glitch only freezes the left half's keys as
+they are): while it's high they hold the left half's keys released, and when it
+goes low they relearn those keys' rest values once the keys have been still
+for 500 ms. libhmk needs
 `firmware/libhmk/detachable.patch` for this
 ([firmware](../firmware/README.md#libhmk)).
 

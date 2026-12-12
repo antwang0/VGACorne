@@ -169,45 +169,49 @@ Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
 
 ### Firmware
 
-- [ ] ✓ QMK: keys never release at actuation ≤ 8 (`he_matrix.c:196`;
-      `HE_ACTD` floors at 6). Release at `act > 2*HYST ? act - HYST : act/2`.
-- [ ] Floors inside the noise: actuation ≥ ~0.3 mm (~20 units), rapid
-      trigger ≥ ~0.1 mm (DRV5055) / 0.2 mm (MT9102ET); range-check settings
-      loaded from EEPROM.
-- [ ] ✓ QMK rest is one snapshot (`finish_calibration`): a key held then is
-      dead. Track rest slowly on idle keys (also covers warm-up drift, cable
-      resistance drift and a steel desk); accept a calibration only if the
-      key was stable; start `HE_CALB` on release.
-- [ ] ✓ QMK phantom press from one bad sample (`debounce: 0`,
-      `HE_FILTER_SHIFT 2`; ~250 counts trips the default): spike rejection or
-      a one-scan confirm, and learn `bottom` only after N scans.
-- [ ] Debounce cable detect (≥ 2 ms) in both firmwares; filter `silent()` too.
-- [ ] libhmk patch: hot-plug calibration takes in transients from late-mating
-      pins (rest = running minimum): restart calibrating on rail-level
-      readings or learn rest from the last ~100 ms only.
-- [ ] Bottom-out only ever rises: a supply sag ratchets it (both firmwares;
-      libhmk can save it to flash). Skip learning when a whole mux jumps.
-- [ ] libhmk `silent()`: include the encoder slot, require N scans.
-- [ ] ✓ Every layer key and the bootloader key are on the left half: with the
-      cable out the right half has only its base layer. Move one layer key
-      and a bootloader key to the right half.
-- [ ] QMK `NKRO_DEFAULT_ON`; round the filter (`(3v + s + 2) >> 2`, or a
-      fixed-point accumulator); persist each key's learned span (strong
-      switches fire early until bottomed once after boot).
-- [ ] MT9102ET builds: `HE_FILTER_SHIFT 3` and higher floors (~5× the noise).
-- [ ] Keymaps: no Caps Lock (the LED test needs one) or left Alt; libhmk's
-      raise layer is thin; the two firmwares' default actuation differs (and
-      libhmk's schema `actuation_point` is ignored upstream).
-- [ ] QMK: set PA0-PA5 analog in `early_hardware_init_post()` (the generic
-      F446 board drives PA5 low until matrix init).
-- [ ] Tests: the QMK "unused channels stay quiet" check passes even when
-      broken (return the GND level for unused channels); fix the "row 3 is
-      remote" comment; libhmk `run.sh` should always apply the patch to
-      pristine files.
-- [ ] Note in firmware/README: libhmk's F446 wear-levelling erase stalls the
-      keyboard ~1-2 s; measure the QMK scan time with a GPIO toggle.
-- [ ] Optional: `silent_spread` and the settling delay as generator settings
-      (document `delay: 10` for cables over 5 m).
+Done 2026-12-12. Both host tests cover each change, and each new check was
+seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
+(AT32) and 38.1 KB (F446), no warnings.
+
+- [x] ✓ QMK: keys never release at actuation ≤ 8. Release at
+      `act > 2*HYST ? act - HYST : act/2`; the floors below also rule it out.
+- [x] Floors: per sensor in `circuits.SENSOR` (DRV5055: actuation 0.3 mm, rapid
+      trigger 0.1 mm; MT9102ET: 0.5 / 0.2 mm), generated into `he_wiring.h`.
+      QMK clamps keycodes and settings read back from EEPROM. libhmk takes
+      what hmkconf sends: the floors are in firmware/README.
+- [x] ✓ QMK rest: each input calibrates once its keys have been still for
+      500 ms (any key moving restarts it; 3 s cap), then rest follows slow
+      drift within 8 counts and walks back a key held through calibration.
+      `HE_CALB` acts on release.
+- [x] ✓ QMK phantom press from one bad sample: median of three before the
+      filter; bottom-out learned only after 8 scans past it.
+- [x] Cable detect and `silent()` debounced (3 ms) in both firmwares; a shorter
+      glitch freezes the left half's keys as they are.
+- [x] libhmk hot-plug calibration: restarts while any key moves (transients of
+      mating pins included), with the filters restarted from the readings.
+- [x] Bottom-out ratchet: learning pauses while most keys of a mux read off
+      rest together (libhmk: and for 100 ms after, as its filter is slow).
+- [x] libhmk `silent()`: the encoder slot is read too (`detachable.signals`),
+      and the 3 ms debounce stands in for N scans.
+- [x] ✓ Layer and bootloader keys: raise + the key beside it reaches adjust,
+      which has a second bootloader key, Caps Lock and (QMK) `HE_DBG` on the
+      right half.
+- [x] QMK NKRO on by default; fixed-point filter (no 3-count lag); learned
+      bottom-out spans saved to EEPROM and restored at calibration.
+- [x] MT9102ET builds: `filter_shift` 3 and higher floors, from `SENSOR`.
+- [x] Keymaps: Left Alt (base, key 41), Caps Lock (adjust); libhmk's raise has
+      the digits and unshifted symbols (its keycodes can't carry Shift); one
+      default actuation (1.5 mm) for both, with libhmk's ignored
+      `actuation_point` fixed in the patch.
+- [x] QMK: PA0-PA5 analog in `early_hardware_init_post()`.
+- [x] Tests: unused channels read GND; "row 3 is remote" comment fixed
+      (libhmk `run.sh` was already done under Tooling).
+- [x] firmware/README: libhmk's F446 flash erase stall, measuring QMK's scan
+      time with a pin toggle.
+- [x] `SILENT_SPREAD` is a generator setting for both firmwares; the delay
+      note (10 µs for cables over 5 m) is with `ANALOG_DELAY_US`.
+- [ ] Not done: libhmk keeps upstream's power-up calibration (a key held then
+      stays dead until pressed deeper) and has no rest tracking; QMK has both.
 
 ### Docs
 
@@ -235,7 +239,7 @@ Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
 - [ ] TPS65 trackpad isn't end-of-life per Azoteq's September 2026 list
       (Mouser ~$6): correct trackpad.py, bring-up.md and cost.md after
       checking.
-- [ ] ✓ "The right half's analog muxes" in the three keyboard READMEs: it's
+- [x] ✓ "The right half's analog muxes" in the three keyboard READMEs: it's
       the left half.
 - [ ] Electrical doc fixes: bring-up.md 7628 stack-up (raises impedance, ~121 Ω),
       LA-LC rest voltage (~1.4-1.55 V), RA-RC level with the MT9102ET (0 V);
@@ -252,12 +256,11 @@ Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
       plate fab path and thickness (1.5 vs JLC's 1.6).
 - [ ] Bring-up: case grounding checks (grounding.md work item), a satellite
       power-up test with pass figures, beep the pigtail through first.
-- [ ] Minor: firmware sizes (README vs firmware/README), libhmk commit dates,
-      encoder stock contradictions, historical DRV5055 stock in sensors.md,
-      expansion-pad order, "reachable with the tray off" wording, unused and
-      stale images in docs/img, README quick start ("Open … to route",
-      build123d), `silent_spread` hand-edit advice, firmware/README's
-      "don't hand-edit" scope.
+- [ ] Minor: libhmk commit dates, encoder stock contradictions, historical
+      DRV5055 stock in sensors.md, expansion-pad order, "reachable with the
+      tray off" wording, unused and stale images in docs/img, README quick
+      start ("Open … to route", build123d), firmware/README's "don't
+      hand-edit" scope.
 
 ### Measure at bring-up
 

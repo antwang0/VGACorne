@@ -44,7 +44,20 @@ MODULES = {
 # default of 20 holds an 8 kHz board to ~5 kHz of fresh readings (8 steps of
 # 20 us + conversions); 8 us is 1.7 time constants of a sensor's 1 k and
 # 4.7 nF, which leaves under 0.2 % of the step between neighbouring channels.
+# Raise it to 10 for VGA cables over 5 m (slower edges at the far end).
 ANALOG_DELAY_US = 8
+# The left half counts as silent (powered off with the cable in) while, on each
+# of its muxes, every channel reads within this many ADC counts of the others.
+# Lower it if its sensors really rest that close (bring-up.md).
+SILENT_SPREAD = 24
+# Both firmwares map travel to 0-255 distance units (on libhmk's log curve).
+TRAVEL_MM = 4.0
+# Default actuation point, distance units (1.5 mm), for QMK and libhmk alike.
+DEFAULT_ACTUATION = 96
+
+
+def distance_units(mm: float) -> int:
+    return round(mm / TRAVEL_MM * 255)
 
 
 def out_path(module: str) -> Path:
@@ -315,7 +328,7 @@ def default_keymap() -> list[list[str]]:
         "KC_TAB", "KC_Q", "KC_W", "KC_E", "KC_R", "KC_T", "KC_Y", "KC_U", "KC_I", "KC_O", "KC_P", "KC_BSPC",
         "KC_LCTL", "KC_A", "KC_S", "KC_D", "KC_F", "KC_G", "KC_H", "KC_J", "KC_K", "KC_L", "KC_SCLN", "KC_QUOT",
         "KC_LSFT", "KC_Z", "KC_X", "KC_C", "KC_V", "KC_B", "KC_N", "KC_M", "KC_COMM", "KC_DOT", "KC_SLSH", "KC_ESC",
-        "KC_LGUI", "MO(1)", "KC_SPC", "KC_ENT", "MO(2)", "KC_RALT",
+        "KC_LGUI", "MO(1)", "KC_SPC", "KC_ENT", "MO(2)", "KC_LALT",
         "MS_BTN1", "MS_BTN2",
     ]
     lower = [
@@ -325,17 +338,23 @@ def default_keymap() -> list[list[str]]:
         _, _, _, _, "MO(3)", _,
         _, _,
     ]
+    # QMK's raise has the shifted symbols on the top row; libhmk keycodes can't
+    # carry Shift, so here it is the digits (Shift + raise gives the symbols).
+    # Raise + the key beside it (41) reaches adjust from the right half alone,
+    # as with the cable out.
     raise_ = [
-        "KC_GRV", X, X, X, X, X, "KC_MINS", "KC_EQL", "KC_LBRC", "KC_RBRC", "KC_BSLS", "KC_DEL",
+        "KC_GRV", "KC_1", "KC_2", "KC_3", "KC_4", "KC_5", "KC_6", "KC_7", "KC_8", "KC_9", "KC_0", "KC_DEL",
+        _, X, X, X, X, X, "KC_MINS", "KC_EQL", "KC_LBRC", "KC_RBRC", "KC_BSLS", "KC_GRV",
         _, X, X, X, X, X, X, X, X, X, X, X,
-        _, X, X, X, X, X, X, X, X, X, X, X,
-        _, "MO(3)", _, _, _, _,
+        _, "MO(3)", _, _, _, "MO(3)",
         _, _,
     ]
+    # Caps Lock on the right half, as in QMK (where it lights the module's LED;
+    # libhmk doesn't drive the LED), and a bootloader key of its own.
     adjust = [
         "SP_BOOT", "KC_F1", "KC_F2", "KC_F3", "KC_F4", "KC_F5", "KC_F6", "KC_F7", "KC_F8", "KC_F9", "KC_F10", "KC_F11",
-        X, "PF(0)", "PF(1)", "PF(2)", "PF(3)", X, "KC_MPRV", "KC_VOLD", "KC_VOLU", "KC_MNXT", X, "KC_F12",
-        X, X, X, X, X, X, "KC_MPLY", "KC_MUTE", X, X, X, X,
+        X, "PF(0)", "PF(1)", "PF(2)", "PF(3)", X, "KC_MPRV", "KC_VOLD", "KC_VOLU", "KC_MNXT", "KC_CAPS", "KC_F12",
+        X, X, X, X, X, X, "KC_MPLY", "KC_MUTE", X, X, X, "SP_BOOT",
         _, _, _, _, _, _,
         _, _,
     ]
@@ -369,8 +388,11 @@ def keyboard_json(module: str, w: Wiring) -> dict:
     m = MODULES[module]
     # Needs firmware/libhmk/detachable.patch: hold the satellite's keys released
     # while the cable is out, and recalibrate them when it comes back.
-    detachable = {"detachable": {"detect": w.det_pin, "active_low": True, "keys": remote_keys(w)}} \
-        if w.det_pin else {}
+    # The rotary encoder's slot is read too by the silent check: its level sits far
+    # from any key's, so a working half never reads flat on that mux.
+    signals = {"signals": [list(w.encoder)]} if w.encoder else {}
+    detachable = {"detachable": {"detect": w.det_pin, "active_low": True, "keys": remote_keys(w),
+                                 "silent_spread": SILENT_SPREAD, **signals}} if w.det_pin else {}
     return {
         "name": m["name"],
         "manufacturer": "VGACorne",
@@ -391,6 +413,8 @@ def keyboard_json(module: str, w: Wiring) -> dict:
             "initial_rest_value": SENSOR.initial_rest_value,
             "initial_bottom_out_threshold": SENSOR.initial_bottom_out_threshold,
         },
+        # Needs detachable.patch: stock libhmk reads this setting but never applies it.
+        "actuation": {"actuation_point": DEFAULT_ACTUATION},
         "layout": layout(),
         "keymap": default_keymap(),
     }
