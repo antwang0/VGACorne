@@ -279,6 +279,65 @@ driver blocks the scan, libhmk has no display support. If wanted in rev 0.2:
 a bare 0.91" 128x32 SSD1306 under a window over the VGA bay, a Qwiic-style
 connector off I2C1, QMK only, after the trackpad thread exists.
 
+## Design review (2026-12-18)
+
+Keep the current PCB architecture for the first prototype. Use measurements
+from that build to decide which hardware changes justify another revision.
+
+### P0 — Satellite fault handling
+
+Temporary fault injections in the [QMK host test](firmware/qmk/tests/test_he_matrix.c)
+gave the results below. Check them on hardware at bring-up. The frequency
+of these faults in use is unknown.
+
+| Simulated condition | Observed result |
+|---|---|
+| Hold any one satellite select bit low from startup | Tab produces two presses (Tab and A for S2) |
+| Hold LINK_A at its disconnected pull level during calibration, then restore it | All eight keys on that input register as pressed |
+| Reduce all satellite ADC readings by 5% for 15 ms after calibration, DET still asserted | All 23 satellite keys register as pressed |
+
+- [ ] Add regression tests for all three cases in QMK and libhmk. Cover both
+      sensor polarities, faults during use and recovery with a key held.
+- [ ] Detect a stuck select by looking for persistent matching channel pairs
+      across the remote muxes. Check each analog input independently for
+      invalid readings before accepting calibration.
+- [ ] Reject sudden common shifts across the satellite before reporting keys.
+      Verify that real simultaneous presses and chords still work.
+- [ ] Suppress phantom presses, release stuck keys on confirmed failure and
+      recalibrate affected inputs once stable. Keep the main half usable.
+
+### P1 — Prototype and bring-up
+
+- [ ] Print a jig that depresses a switch in known increments. Measure the
+      travel curve with the intended plate, PCB and switch. Repeat after
+      warm-up to assess drift and whether compensation needs adjusting.
+- [ ] Before quoting CNC, try different gasket hardnesses and thumb positions
+      (especially extending the innermost thumb key) with printed mock-ups.
+      Keep plate-to-sensor spacing fixed. Try removable palm rests, low-profile
+      tenting on the threaded mounts and a height-adjustable trackpad surround.
+- [ ] Test a light pipe from the module LED. Make calibration and cable faults
+      distinguishable from Caps Lock and profile changes. Flag individual
+      keys with poor calibration in the debug output.
+
+### P2 — Firmware, power and serviceability
+
+- [ ] Add per-key rapid trigger alongside per-key actuation and save typing
+      and gaming profiles. Test separate settings for modifiers and thumbs.
+- [ ] Measure USB current during enumeration, typing, idle and suspend.
+      Compare with the [power budget](docs/architecture.md#power-budget-usb-500-ma),
+      including the older DRV5055 estimate of 550 mA worst case. Evaluate
+      switchable satellite power and a low-power sensor mode for the next
+      revision, including wake and recalibration behaviour.
+- [ ] Check recessed boot/reset access, engraved keyboard-link labels on both
+      VGA ports and an interchangeable trackpad blank in the printed case.
+      Consider a replaceable USB-C daughterboard for a future revision.
+
+### P3 — Configurator
+
+- [ ] Plan a shared configurator with live travel, sensor and cable diagnostics,
+      calibration backup/restore, per-key tuning, profiles, encoder mapping
+      and trackpad settings.
+
 ## Also open
 
 Details are in the linked docs.
