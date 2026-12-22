@@ -80,8 +80,9 @@ after the first unit, the PCBs for the next four are paid for.
 
 ## Before paying
 
-- **Which module first.** The estimates above assume the AT32, but the knob and
-  the trackpad only work in QMK today, and QMK only runs on the F446:
+- **The first build uses the F446 module** (decided 2026-12-22): the knob and
+  the trackpad only work in QMK today, and QMK only runs on the F446. The module
+  estimate above was made with the AT32; get a fresh quote for the F446 panel.
 
   | | F446 module + QMK | AT32 module + libhmk |
   |---|---|---|
@@ -91,13 +92,12 @@ after the first unit, the PCBs for the next four are paid for.
   | Settings | keycodes (no VIA yet) | hmkconf in the browser |
   | MCU stock at JLC (2026-11-15) | 338 | 195 |
 
-  If you want the knob and trackpad to work on the first build, order the F446
-  panel. The main and satellite boards are the same for both. The missing
-  libhmk parts are planned in
+  The main and satellite boards are the same for both, so an AT32 module can
+  follow later. The missing libhmk parts are planned in
   [pointing-devices.md](../firmware/pointing-devices.md).
 - Sensors: the DRV5055A3QDBZR must show as in stock for 44 per set (JLC had
   2 on 2026-11-15, LCSC 0, TI out of stock with no date).
-- Module: the AT32F405RCT7 must show as in stock and placed (195 at JLC on
+- Module: the STM32F446RET6 must show as in stock and placed (338 at JLC on
   2026-11-15). ENIG, "Castellated holes: yes", the 3313 1.0 mm stack-up
   ([bring-up](bring-up.md#what-to-order)).
 - Satellite: the encoder (LCSC C143785) had no stock in 2025. The footprint

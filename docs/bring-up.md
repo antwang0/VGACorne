@@ -10,7 +10,7 @@
       JLC: the Gerber zip, then the BOM and CPL for assembly. The modules come
       as a 2 × 2 panel (`-panel-gerbers.zip`, `-panel-bom.csv`,
       `-panel-cpl.csv`): order them as "panel by customer", Standard
-      assembly. Check the parts'
+      assembly. For the first build order only `module_f446`. Check the parts'
       rotations in JLC's placement preview (hardware/README.md, *Ordering from
       JLC*).
 - [ ] The VGA socket is the Amphenol FCI 10090929-S154XLF (the daughterboard
@@ -34,7 +34,7 @@ What it comes to: [cost.md](cost.md).
 | Item | Qty | Notes |
 |---|---|---|
 | Main PCB (right half), 2-layer 1.6 mm | 1 | two-sided assembly (the trackpad FFC connector J5 is on top); J4 is bare landing pads for the module, soldered on by hand |
-| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | AT32F405 (libhmk, 8 kHz) or STM32F446 (QMK / libhmk); everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack would make it ~65 Ω. Ordered as the generated 2 × 2 panel (`vgacorne/panel.py`, 71 × 71 mm): rails with fiducials and tooling holes, each module on four 2 mm mouse-bite tabs on its 25 mm edges, at spots kept clear of parts and copper; no V-cuts, since the 19.4 mm edges carry the castellations. If JLC's review wants sturdier tabs, change `TAB` and the bites there |
+| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | **STM32F446** (QMK / libhmk) for the first build; the AT32F405 (libhmk, 8 kHz) is the alternative; everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack would make it ~65 Ω. Ordered as the generated 2 × 2 panel (`vgacorne/panel.py`, 71 × 71 mm): rails with fiducials and tooling holes, each module on four 2 mm mouse-bite tabs on its 25 mm edges, at spots kept clear of parts and copper; no V-cuts, since the 19.4 mm edges carry the castellations. If JLC's review wants sturdier tabs, change `TAB` and the bites there |
 | Satellite PCB (left half), 2-layer 1.6 mm | 1 | two-sided assembly; the rotary encoder ENC1 on top is THT (LCSC C143785, check stock; the switch version C18164805 fits too; or hand-solder it) |
 | VGA daughterboard | 2 | hand-solder: DE-15 (Amphenol FCI 10090929-S154XLF), 10-wire pigtail, 0402 cap |
 | 4-40 female jackscrews, 0.187" hex, 0.25" stud (Keystone 7229) | 4 | two per DE-15, through the case wall into its clinch nuts |

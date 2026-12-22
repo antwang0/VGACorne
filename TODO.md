@@ -31,16 +31,16 @@ and holding a left half that is plugged in but has no power.
 - [x] Fix the **Before ordering** items of the [2026-11-23 audit](#audit-2026-11-23)
       below, then rerun `generate.py check` (2026-12-11; what was accepted or
       skipped is listed there).
-- [ ] **Decide: first MCU module.** The knob and trackpad only work in QMK on
-      the F446; the cost estimate assumes the AT32
-      ([cost.md](docs/cost.md#before-paying)).
-- [ ] **Decide: 1.2 or 1.6 mm main and satellite PCBs.** Nothing is changed
-      yet. The magnet model in sensors.md gives about 1,090 counts of travel
-      through 1.2 mm against 820 through 1.6 mm (+30 %), and most switch
-      vendors quote their fields at 1.2 mm. Against it: a more flexible board, a case
-      stack to re-derive (`mechanical.py`, `pcb.py` thickness), and the
-      strongest switches (~90 mT) would pass the DRV5055A3's ±88 mT near the
-      bottom. Check JLC's price for 1.2 mm.
+- [x] **First MCU module: the F446** (decided 2026-12-22). The knob and
+      trackpad only work in QMK, which only runs on it
+      ([cost.md](docs/cost.md#before-paying)). The AT32 module stays in the
+      repo for a later 8 kHz build.
+- [x] **Main and satellite PCBs stay 1.6 mm** (decided 2026-12-22). By the
+      magnet model in sensors.md, 1.2 mm would give about 1,090 counts of
+      travel against 820 (+30 %), but the board flexes more, the case stack
+      has to be re-derived, and the strongest switches (~90 mT) would pass the
+      DRV5055A3's ±88 mT near the bottom. Measure the real travel at bring-up
+      before reconsidering it for rev 0.2.
 - [ ] **Satellite U5 on KiCad 10.0.9:** `check` reports one
       `lib_footprint_mismatch`, and `fab` refuses because of it. KiCad's own
       TSSOP-14 footprint now has 1.55 mm pads, the board has the earlier
