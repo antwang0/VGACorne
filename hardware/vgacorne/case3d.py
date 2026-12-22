@@ -6,12 +6,13 @@ Everything comes from the 2D case plan (:func:`mechanical.case`, the layers of
 * **Tray** (z 0 to the seam at the plate's underside): the floor with its
   access holes and pockets, the walls, the lower gasket pockets, and M2.5
   clearance holes counterbored from below.
-* **Frame** (seam to the top): the walls, the upper gasket pockets, the bezel
-  opening round the plate, the 1.5 mm roof over the tab, bay and USB ear,
-  the trackpad's counterbore and well (open down to the seam), and blind M2.5
-  tap holes.
-* Outside edges: a round on the frame's top, a chamfer each side of the seam
-  and one round the underside (``EDGE_*``; chamfers throughout on a print).
+* **Frame** (seam to the top): the walls, the upper gasket pockets, the opening
+  round the keys with its lip over the plate's edge, the 1.5 mm roof over the
+  tab, bay and USB ear, the trackpad's counterbore and well (open down to the
+  seam), the engraved wordmark, and blind M2.5 tap holes.
+* Outside edges: a wide chamfer where the palms meet the frame, a round on the
+  rest of its top, a chamfer each side of the seam and one round the underside
+  (``EDGE_*``; chamfers throughout on a print).
 * Both: the DE-15's D cutout and the USB-C opening through the flat back face.
   The jackscrew holes are U-slots in the tray, open to the seam: the frame
   closes them.
@@ -25,7 +26,8 @@ for FDM prints (heat-set inserts).
 Each gasket pocket holds a strip under and over the plate tab at 25 %
 compression (``GASKET_COMPRESSION``). :func:`fit_check` builds the parts
 inside the case (PCB, plate, daughterboard, MCU module, trackpad, encoder,
-USB-C) as solids and reports any that run into the tray or frame.
+USB-C) and the keycaps, pressed, as solids and reports any that run into the
+tray or frame.
 
 Coordinates are those of the DXFs: board millimetres with Y flipped (CAD is Y
 up), Z up from the case underside.
@@ -35,6 +37,7 @@ from __future__ import annotations
 
 import functools
 import math
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -43,7 +46,7 @@ from build123d import (Compound, Cylinder, Edge, ExportSVG, Face, Location, Part
 from shapely import affinity
 from shapely.geometry import MultiPolygon, Point, Polygon, box
 from shapely.geometry.polygon import orient
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 
 from . import geometry as geo
 from . import mechanical as mech
@@ -75,12 +78,15 @@ class Build:
     mount_hole: tuple[float, float]  # each 1/4"-20 mount: diameter, depth up from the underside
     mount: str
     folder: str                     # output directory under hardware/mechanical
-    top_edge: float                 # the frame's outside top edge
-    rounded: bool                   # top edges: rounds, or 45 degree chamfers
+    top_edge: float                 # the frame's outside top edge, away from the palms
+    rounded: bool                   # that edge: a round, or a 45 degree chamfer
+    palm_edge: float                # 45 degree chamfer along the front and thumb edge
 
+
+EDGE_PALM = 2.5                 # see EDGE_SEAM below
 
 # The mounts sit in bosses that stop 1 mm under the PCB, which moves down
-# 0.15-0.44 mm under a hard press on the gaskets; the floor and boss give 6.5 mm.
+# 0.15-0.56 mm under a hard press on the gaskets; the floor and boss give 6.5 mm.
 # Tapped aluminium uses 6.0 of it, flat-bottomed (a drill point would break
 # through), leaving 0.5 mm under the PCB side. Tripod screws stand up to 4.5 mm
 # proud (ISO 1222), so the thread must be full for 4.5 mm: a plug tap's 3-5
@@ -98,10 +104,10 @@ TAPPED = Build("tapped", "aluminium (CNC 6061, or printed AlSi10Mg)", 2.9, (5.0,
                "M2.5 x 0.45-6H: 2.05 drill 5.3 deep, thread mill or bottoming tap, full thread >= 4.5 min",
                0.0, (5.1, 6.0),
                '1/4"-20 UNC-2B: #7 (5.1) hole 6.0 deep FLAT bottom (no drill point: 0.5 left), '
-               'THREAD MILL ONLY, full thread >= 4.5 min; screws may reach 5.5 in at most', "case-machined", 1.5, True)
+               'THREAD MILL ONLY, full thread >= 4.5 min; screws may reach 5.5 in at most', "case-machined", 1.5, True, EDGE_PALM)
 INSERTS = Build("inserts", "FDM print (PLA, ABS/ASA, nylon)", 3.1, (5.2, 6.5), (4.2, 5.0),
                 "M2.5 x 4.0 heat-set insert (CNC Kitchen M2.5 standard: 4.0 mm hole), flush", 2.0, (8.2, 7.4),
-                '1/4"-20 x 6.4 heat-set insert (CNC Kitchen or ruthex "short"), flush with the underside', "case-printed", 1.0, False)
+                '1/4"-20 x 6.4 heat-set insert (CNC Kitchen or ruthex "short"), flush with the underside', "case-printed", 1.0, False, EDGE_PALM - 0.5)
 BOSS_TOP = ST.pcb_bottom - 1.0
 
 # Outside edges. The top one is what the hands meet: a 1.5 mm round, the most
@@ -110,6 +116,13 @@ BOSS_TOP = ST.pcb_bottom - 1.0
 # 1.5 mm of flat top beside the trackpad. A print's frame goes top-down on the
 # bed, where a round starts as an overhang and comes out rough, so it gets
 # 45 degree chamfers, 1.0 mm at the back face's corner for the same reason.
+# Along the front and round the thumb cluster, where the palms rest, a 45 degree
+# chamfer EDGE_PALM wide takes the round's place (0.5 less on a print, whose
+# wider insert holes would keep only 0.4 mm beside it: 0.7 this way). It runs
+# out over the last 10-15 mm at each end, just past the outer front corner and
+# on the thumb cluster's inner side, as a chamfer mill leaves it when its path
+# bends away from the edge. It can't go further: the wall beside the trackpad is
+# 3 mm thick, the back face 1.6.
 # The edge round the keys isn't modelled (OpenCascade can't follow that loop):
 # the drawing asks for it to be broken.
 # The seam's two chamfers make a 0.6 mm groove that hides any step between the
@@ -117,15 +130,23 @@ BOSS_TOP = ST.pcb_bottom - 1.0
 # 1.1 mm in from the outside (and it takes up a print's elephant foot).
 EDGE_SEAM = 0.3
 EDGE_BOTTOM = 0.5
+# How gently the chamfer mill's path bends away from the edge (radius). Where the
+# chamfer narrows to nothing it only grazes the round, and OpenCascade gets some
+# radii wrong there without a word (45 and 60 here): sound() catches it.
+PALM_RUNOUT = 80.0
+PALM_AHEAD = 10.0               # ...and how far ahead it looks for the edge's own bend
 BUILDS = (TAPPED, INSERTS)
 SCREW = "M2.5 x 12 ISO 7380"
 SCREW_EDGE = 1.0                # material between the counterbore and the cavity (and the outside)
 SCREW_KEEP = 2.0                # from gasket pockets, ports and the trackpad
 
-LEDGE_EXTRA = 1.0               # under the trackpad's ledge: a 1.5 mm lip, not 0.5
+LEDGE = 1.5                     # under the trackpad's counterbore, where the roof alone leaves 0.35
+LIP_Z = ST.plate_top + mech.LIP_GAP  # underside of the edge round the keys
 DB_HEIGHT = 13.0                # pcb.LINK_H: the daughterboard stands on edge, the DE-15 at its centre
 ENCODER_BODY = (12.4, 13.4)
 ENCODER_COLLAR_D = 7.0
+CAP_GAP = 1.05                  # between keycaps 1u apart: 18.0 mm caps
+CAP_WOBBLE = 0.5                # how far a cap may sit or lean off its key's centre
 
 # Curves come from shapely as polylines, sampled ever finer by repeated
 # buffering. _wire turns them back into the fewest lines and true arcs that
@@ -299,6 +320,7 @@ class Half:
         self.outer = self.layers["OUTER_WALL"][0]
         self.inner = self.layers["INNER_WALL"][0]
         self.roof = unary_union(self.layers["ROOF"])
+        self.lip = unary_union(self.layers["LIP"])
         self.pockets = self.layers["GASKET_POCKETS"]
         db = self.layers["DAUGHTERBOARD"][0]
         self.db = db
@@ -357,6 +379,64 @@ class Half:
             cut.append(_through_back(ux, mech.USB_Z, *mech.USB_OPENING, 1.0, y0, y1))
         return cut
 
+    # -- the palms' edge -----------------------------------------------------
+
+    def palm_line(self) -> Polygon:
+        """What the palm chamfer is cut round. The outline is the case's own along
+        the front and the thumb cluster; at each end it bends away outwards, so
+        the chamfer narrows to nothing, and everywhere else it stays well outside."""
+        clear = 6.0
+        ring = self.outer.exterior
+        length = ring.length
+        # In the left half's frame: just past the outer front corner, and the end
+        # of the thumb cluster's straight inner side.
+        starts = [(3.4, 98.0), (150.5, 111.8)]
+        if self.side == "right":
+            starts = [geo.mirror_point(*p) for p in starts]
+        at = [ring.project(Point(p)) for p in starts]
+        front = max(ring.coords, key=lambda p: p[1])        # the thumb cluster's tip
+        run = (ring.project(Point(front)) - at[0]) % length  # the way round from the first start, if ``forward``
+        forward = run < (at[1] - at[0]) % length
+        parts, back = [self.outer], []
+        for i, s in enumerate(at):
+            sign = -1 if forward == (i == 0) else 1         # along the ring, away from the front
+
+            def point(d):
+                q = ring.interpolate((s + sign * d) % length)
+                return q.x, q.y
+
+            (px, py), (qx, qy), (ox, oy) = point(0), point(0.5), point(-0.5)
+            n = math.dist((qx, qy), (ox, oy))
+            tx, ty = (qx - ox) / n, (qy - oy) / n
+            nx, ny = ty, -tx
+            if self.outer.contains(Point(px + nx, py + ny)):
+                nx, ny = -nx, -ny
+            # Where the outline itself bends outwards from here (the main half's,
+            # round to the trackpad), the mill has to bend that much faster.
+            x, y = point(PALM_AHEAD)
+            gone = max((x - px) * nx + (y - py) * ny, 0.0)
+            r = 1 / (1 / PALM_RUNOUT + 2 * gone / PALM_AHEAD ** 2)
+            far = math.sqrt(2 * r * clear - clear ** 2)
+
+            def local(u, v):  # along the edge, outwards
+                return px + tx * u + nx * v, py + ty * u + ny * v
+
+            beside = Polygon([local(0, -clear), local(far, -clear), local(far, clear), local(0, clear)])
+            parts.append(beside.difference(Point(local(0, r)).buffer(r, 128)))
+            back.append((s + sign * far * 0.8) % length)
+        a, z = back if not forward else back[::-1]
+        rest = substring(ring, a, z) if a < z else unary_union([substring(ring, a, length), substring(ring, 0, z)])
+        parts.append(rest.buffer(clear))
+        shape = unary_union(parts).buffer(clear, 32).buffer(-2 * clear, 32).buffer(clear, 32)
+        return Polygon(shape.exterior)
+
+    def _palm_cutter(self) -> Part:
+        """The frame's inside of the palm chamfer: a block with that chamfer all
+        round, 1 mm bigger every way so none of its faces lies in one of the frame's."""
+        w, over = self.build.palm_edge, 1.0
+        block = prism(self.palm_line().buffer(over, 32), SEAM - 1, TOP + over)
+        return chamfer(_edges_at(block, TOP + over), w + 2 * over)
+
     # -- parts ---------------------------------------------------------------
 
     def tray(self) -> Part:
@@ -379,32 +459,34 @@ class Half:
 
     def frame(self) -> Part:
         # The outside is shaped first, while it is one smooth loop. Then the
-        # wall ring, plus the roof grown 0.05 mm so it overlaps the walls
+        # cavity is cut from below, up to the roof, and the edge round the keys
+        # is put back under it, grown 0.05 mm so it overlaps the walls and roof
         # rather than meeting them face to face (near-coincident faces break
-        # OpenCascade's booleans).
+        # OpenCascade's booleans). The opening goes through both in one cut.
         b = self.build
         ease = fillet if b.rounded else chamfer
         part = prism(self.outer, SEAM, TOP)
         part = ease(_edges_at(part, TOP), b.top_edge)
+        part = part & self._palm_cutter()
         part = chamfer(_edges_at(part, SEAM), EDGE_SEAM)
-        part = part - prism(self.inner, SEAM - 1, TOP + 1)
-        # ...into the walls only: grown at its free edge too, it would leave a
-        # 0.05 mm step where that edge runs into a wall.
+        part = part - prism(self.inner, SEAM - 1, TOP - ST.roof)
         hole = self.inner.difference(self.roof)
-        part = part + prism(self.roof.buffer(0.05, join_style="mitre").difference(hole), TOP - ST.roof, TOP)
-        # Under the trackpad counterbore's rim the roof keeps only 0.5 mm below
-        # the 1.0 mm counterbore where it spans the cavity: thicken it there.
+        part = part + prism(self.lip.union(hole).buffer(0.05, join_style="mitre"), LIP_Z, TOP - ST.roof + 0.05)
+        # Under the trackpad's counterbore the roof keeps only 0.35 mm where it
+        # spans the cavity: thicken it there.
         for pad in self.layers.get("TRACKPAD", []):
-            lip = pad.intersection(self.inner.buffer(0.05, join_style="mitre"))
-            part = part + prism(lip, TOP - ST.roof - LEDGE_EXTRA, TOP - ST.roof + 0.05)
+            under = pad.intersection(self.inner.buffer(0.05, join_style="mitre"))
+            part = part + prism(under, TOP - PAD.recess - LEDGE, TOP - ST.roof + 0.05)
+        part = part - prism(hole, SEAM - 1, TOP + 1)
         cutters = [prism(self.pockets, SEAM - 1, ST.plate_top + GASKET_SET), *self._ports(slots=False)]
         for pad in self.layers.get("TRACKPAD", []):
-            cutters.append(prism(pad, TOP - PAD.board_t, TOP + 1))
+            cutters.append(prism(pad, TOP - PAD.recess, TOP + 1))
         # The well goes right down to the seam: stopping at the module's depth
         # would leave a 0.8 mm web over the tray outside the cavity (and a 45 mm
         # bridge in a print). The overlay still sits on the counterbore's ledge.
         for well in self.layers.get("TRACKPAD_WELL", []):
-            cutters.append(prism(well, SEAM - 1, TOP - PAD.board_t + 0.01))
+            cutters.append(prism(well, SEAM - 1, TOP - PAD.recess + 0.01))
+        cutters.append(prism(self.layers.get("WORDMARK", []), TOP - mech.WORDMARK_DEPTH, TOP + 1))
         for x, y in self.screws:
             cutters.append(_hole(x, y, self.build.hole[0], SEAM - 1, SEAM + self.build.hole[1]))
         return _cut(part, cutters)
@@ -432,6 +514,9 @@ def contents(side: str) -> dict[str, Part]:
         "PCB": body(geo.pcb_outline(side), ST.pcb_bottom, pcb_top),
         "plate": body(mech.plate(side)[0], ST.plate_bottom, ST.plate_top),
         "daughterboard": body(db, mech.VGA_Z - DB_HEIGHT / 2, mech.VGA_Z + DB_HEIGHT / 2),
+        "keycaps (pressed, 0.5 mm off centre)": body(
+            unary_union([k.cell(-CAP_GAP / 2).buffer(CAP_WOBBLE, 16) for k in geo.keys_for(side)]),
+            ST.plate_top + mech.KEYCAP_SKIRT - mech.KEY_TRAVEL, TOP + 5.0),
     }
     for depth in sorted({d for _, d in under}):
         out[f"parts under the PCB ({depth:g} mm)"] = body(
@@ -471,6 +556,33 @@ def fit_check(half: Half, tray: Part, frame: Part, tolerance: float = 1e-3) -> l
     v = (tray & frame).volume
     if v > tolerance:
         problems.append(f"{half.side} tray and frame overlap ({v:.2f} mm^3)")
+    return problems
+
+
+def sound(part: Part, name: str) -> list[str]:
+    """Signs that OpenCascade built ``part`` wrong, which its own validity check
+    misses: faces turned inside out, a mesh with gaps, or a mesh that holds a
+    different volume than the solid. Call it last: meshing a part changes the
+    bounding boxes that _edges_at() goes by."""
+    problems = []
+    flipped = [f for f in part.faces() if f.area <= 0]
+    if flipped:
+        problems.append(f"{name}: {len(flipped)} faces are inside out")
+    points, triangles = part.tessellate(0.01, 0.1)
+    pts = [(p.X, p.Y, p.Z) for p in points]
+    keys = [tuple(round(v, 5) for v in p) for p in pts]
+    edges, volume = Counter(), 0.0
+    for a, b, c in triangles:
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = pts[a], pts[b], pts[c]
+        volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6
+        for i, j in ((a, b), (b, c), (c, a)):
+            if keys[i] != keys[j]:
+                edges[keys[i], keys[j]] += 1
+    gaps = sum(n != edges.get((j, i), 0) for (i, j), n in edges.items())
+    if gaps:
+        problems.append(f"{name}: its mesh has {gaps} open edges")
+    if abs(volume - part.volume) > 0.003 * part.volume:
+        problems.append(f"{name}: solid {part.volume:.0f} mm^3, but its mesh holds {volume:.0f}")
     return problems
 
 
@@ -518,9 +630,11 @@ DRAWING_NOTES = [
     "Mask all tapped holes when anodising.",
     f"Back face behind the ports: {mech.PORT_WALL:g} +0/-0.1 thick (the plugs only mate fully through it).",
     f"Gasket pockets: depth +/-0.05 (tray {GASKET_SET:.2f} below the seam; frame to {ST.plate_top + GASKET_SET - SEAM:.2f} above it).",
-    f"Trackpad counterbore (frame, right): {PAD.board_t:.1f} +0.1/-0 deep.",
+    f"Trackpad counterbore (frame, right): {PAD.recess:g} +0.1/-0 deep.",
+    f"WORDMARK layer (frame, left): engrave {mech.WORDMARK_DEPTH:g} deep with a {mech.WORDMARK_STROKE:g} cutter, after anodising (bright letters).",
     "Inside corners r >= 1.5 except the port cutouts (r 1.0, through the 1.6 back face).",
-    f"Outside edges as modelled: R{TAPPED.top_edge:g} round the frame's top, {EDGE_SEAM:g} x 45 deg on both parts at the seam,",
+    f"Outside edges as modelled: {TAPPED.palm_edge:g} x 45 deg along the frame's front and thumb edge, running out at both ends;",
+    f"R{TAPPED.top_edge:g} round the rest of its top; {EDGE_SEAM:g} x 45 deg on both parts at the seam;",
     f"{EDGE_BOTTOM:g} x 45 deg round the underside (no more: the counterbores are 1.1 in).",
     "Break all other sharp edges 0.2-0.5, the opening round the keys included. Leave the trackpad counterbore's rim sharp.",
     "Bead blast, then anodise.",
@@ -596,8 +710,11 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.MM
     msp = doc.modelspace()
-    for name in ("OUTLINE", "HOLES", "BARE", "TEXT"):
+    for name in ("OUTLINE", "HOLES", "BARE", "WORDMARK", "TEXT"):
         doc.layers.add(name)
+    for letter in half.layers.get("WORDMARK", []) if part == "frame" else []:
+        for ring in [letter.exterior, *letter.interiors]:
+            msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "WORDMARK"})
     for ring in [half.outer.exterior]:
         msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "OUTLINE"})
     for poly in bare:
@@ -682,6 +799,8 @@ def write(side: str, out: Path) -> tuple[list[Path], list[str]]:
             written += [p for p in [preview(tray, frame, side, out / f"case-{side}.svg"),
                                     drawing(half, "tray", folder / f"case-{side}-tray.dxf"),
                                     drawing(half, "frame", folder / f"case-{side}-frame.dxf")] if p]
+        for name, part in (("tray", tray), ("frame", frame)):
+            problems += sound(part, f"{build.name} {side} {name}")
     return written, problems
 
 
@@ -701,4 +820,5 @@ def check() -> list[str]:
                 if _step_body(tmp) != _step_body(path):
                     problems.append(f"{path.name} is out of date: run generate.py case")
                 tmp.unlink()
+                problems += sound(part, f"{build.name} {side} {name}")
     return problems

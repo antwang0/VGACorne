@@ -55,7 +55,7 @@ What it comes to: [cost.md](cost.md).
 | Azoteq TPS65-201A-S trackpad (optional) | 1 | end-of-life at Azoteq and out of stock at LCSC; Keycapsss still sells it. GR-Trackpad65 is an open clone |
 | Trackpad overlay, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | non-metal, matte/etched top; laser-cut black acrylic works |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
-| PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
+| PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm and 2 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 
 BOMs: `hardware/bom/*.csv`. R11–R13 are fitted and R14–R16 are not, whichever
 sensor you use.

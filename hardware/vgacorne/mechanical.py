@@ -20,7 +20,7 @@ from pathlib import Path
 
 import ezdxf
 from shapely import affinity
-from shapely.geometry import MultiPoint, MultiPolygon, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
@@ -35,7 +35,7 @@ class Stack:
     """Z stack-up in mm, measured up from the outside of the case floor."""
     floor: float = 3.5            # bottom tray floor: room for the tripod sockets' bosses 1 mm under the PCB
     case_foam: float = 1.5        # PORON 1.57 mm: thicker leaves too little air once tolerance and adhesive add up
-    foam_gap: float = 1.0         # air between the foam and the lowest parts over it (corner keys flex ~0.4 mm)
+    foam_gap: float = 1.0         # air between the foam and the lowest parts over it (edge keys flex up to ~0.6 mm)
     bottom_parts: float = 1.5     # B-side parts over the foam: SOT-23-5/6 1.45 mm max, sensors 1.12 mm
     component_max: float = 3.3    # tallest B-side part (USB-C receptacle, 3.26 mm), over a foam relief
     pcb: float = 1.6
@@ -100,7 +100,18 @@ SWITCH_CUTOUT_R = 0.3
 STANDOFF_HOLE = 2.2
 PLATE_FOAM_SWITCH = 15.0
 TAB_W, TAB_L, TAB_R = 10.0, 4.5, 1.0
+LEDGE_TAB_L = 3.7      # the short tab behind Y: the VGA bay starts 5.0 mm behind the plate there
+KEYCAP_SKIRT = 7.0     # keycap skirts above the plate, MX stems at rest...
+KEY_TRAVEL = 4.0       # ...and how far they come down
 WALL_CLEARANCE = 0.75  # plate/PCB edge to inner wall
+# The frame's edge round the keys overhangs that gap, so none of it shows from
+# above: 0.15 mm past the plate's edge, 0.87 from the keycaps. It comes down to
+# 1.0 mm over the plate (the bottom strips, squeezed 0.8 mm, can't push the
+# plate up further than that). Where the cavity runs on behind it, under the
+# roof, it is a rib LIP_RIB wider.
+LIP = 0.9
+LIP_GAP = 1.0
+LIP_RIB = 1.5
 MIN_WALL = 3.0         # thinnest wall: behind the gasket pockets
 WALL = TAB_L + 0.5 - WALL_CLEARANCE + MIN_WALL  # walls thick enough to hold the gasket pockets
 PORT_WALL = 1.6        # flat back face at the connectors: plugs only mate fully through a thin panel
@@ -118,12 +129,18 @@ TOOL_R = 1.5           # smallest radius inside the cavity (3 mm end mill)
 # Gasket tab anchors (Corne frame): a point near the edge; the tab is placed at
 # the closest outline point, pointing outward. The inner side differs: the main
 # half's is on the thumb key's inner edge, below the trackpad; the satellite's on
-# the mouse column, beside M1.
+# the mouse column, beside M1 (beside the knob it left M1 and T hanging: 0.81 mm
+# under a 5 N press, against 0.57 here).
 _TAB_ANCHORS = [
     (-140.0, 11.9), (-119.0, -19.0), (-71.4, -26.0),
     (-119.0, 43.0), (-61.9, 59.0), (-41.0, 61.5), (-9.0, 56.5),
 ]
-_INNER_TAB_ANCHOR = {geo.MAIN_SIDE: (-3.0, 45.0), geo.SATELLITE_SIDE: (-2.0, 23.0)}
+_INNER_TAB_ANCHOR = {geo.MAIN_SIDE: (-3.0, 45.0), geo.SATELLITE_SIDE: (-2.0, -9.5)}
+# The main half has nothing to hold the plate on the trackpad's side, so a ninth,
+# shorter tab stands behind Y, on the ledge between the plate and the VGA bay. Its
+# pocket runs right through the 3.5 mm ledge: the web left behind it would be
+# 0.5 mm thick.
+_LEDGE_TAB_ANCHOR = {geo.MAIN_SIDE: (-33.3375, -22.0)}
 
 
 def _rounded_square(k: geo.Key, size: float, r: float) -> Polygon:
@@ -134,26 +151,30 @@ def plate_outline(side: str) -> Polygon:
     return geo.plate_outline(side)
 
 
-def gasket_tabs(side: str) -> list[Polygon]:
+def _tab(side: str, anchor: tuple[float, float], length: float) -> Polygon:
+    """A gasket tab reaching ``length`` out from the plate's edge at the point nearest ``anchor``."""
     base = geo.frame_outline(side, with_tab=False)
     ring = base.exterior
-    tabs = []
-    for ax, ay in _TAB_ANCHORS + [_INNER_TAB_ANCHOR[side]]:
-        p = Point(*geo.corne(ax, ay))
-        on = nearest_points(ring, p)[0]
-        d = ring.project(on)
-        a, b = ring.interpolate(max(d - 1, 0)), ring.interpolate(d + 1)
-        tx, ty = b.x - a.x, b.y - a.y
-        n = math.hypot(tx, ty)
-        nx, ny = ty / n, -tx / n
-        if base.contains(Point(on.x + nx, on.y + ny)):
-            nx, ny = -nx, -ny
-        ang = math.degrees(math.atan2(ny, nx))
-        tab = box(-1.0, -TAB_W / 2, TAB_L, TAB_W / 2)
-        tab = affinity.rotate(tab, ang, origin=(0, 0))
-        tab = affinity.translate(tab, on.x, on.y)
-        tabs.append(tab.buffer(-TAB_R).buffer(TAB_R))
-    return [geo.mirror(t) for t in tabs] if side == "right" else tabs
+    on = nearest_points(ring, Point(*geo.corne(*anchor)))[0]
+    d = ring.project(on)
+    a, b = ring.interpolate(max(d - 1, 0)), ring.interpolate(d + 1)
+    tx, ty = b.x - a.x, b.y - a.y
+    n = math.hypot(tx, ty)
+    nx, ny = ty / n, -tx / n
+    if base.contains(Point(on.x + nx, on.y + ny)):
+        nx, ny = -nx, -ny
+    tab = box(-1.0, -TAB_W / 2, length, TAB_W / 2)
+    tab = affinity.rotate(tab, math.degrees(math.atan2(ny, nx)), origin=(0, 0))
+    tab = affinity.translate(tab, on.x, on.y).buffer(-TAB_R).buffer(TAB_R)
+    return geo.mirror(tab) if side == "right" else tab
+
+
+def gasket_tabs(side: str, through: float = 0.0) -> list[Polygon]:
+    """The plate's gasket tabs; ``through`` lengthens the one on the ledge, for its pocket."""
+    tabs = [_tab(side, anchor, TAB_L) for anchor in _TAB_ANCHORS + [_INNER_TAB_ANCHOR[side]]]
+    if side in _LEDGE_TAB_ANCHOR:
+        tabs.append(_tab(side, _LEDGE_TAB_ANCHOR[side], LEDGE_TAB_L + through))
+    return tabs
 
 
 def encoder_square(side: str, size: float) -> Polygon | None:
@@ -395,6 +416,64 @@ def feet(side: str, outer: Polygon, avoid: list[Polygon]) -> list[Polygon]:
     return [p.buffer(FOOT_D / 2, 32) for p in pts]
 
 
+def _straight_back(outer: Polygon, side: str) -> Polygon:
+    """The main half's back edge as one straight run from the flat port face to
+    the outer corner. Following the columns' stagger behind the USB ear took nine
+    changes of direction, against the satellite's three."""
+    ux, _ = geo.anchor("USB", side)
+    x0, y0, x1, y1 = outer.bounds
+    back = box(ux, y0, x1, y0 + 40.0) if side == "right" else box(x0, y0, ux, y0 + 40.0)
+    outer = unary_union([outer, outer.intersection(back).convex_hull])
+    return outer.buffer(OUTSIDE_R, join_style="round").buffer(-OUTSIDE_R, join_style="round")
+
+
+# Wordmark, engraved in the satellite's roof over the VGA bay. Each letter is
+# drawn as the path of a round cutter, in units of the cap height with y down:
+# straight-sided capitals on half-round ends, like the case's own corners.
+WORDMARK = "VGACORNE"
+WORDMARK_H = 3.5       # cap height, to the outside of the strokes
+WORDMARK_STROKE = 0.6  # the cutter's diameter
+WORDMARK_GAP = 1.3     # between letters
+WORDMARK_DEPTH = 0.4   # two 0.2 mm layers of a print; leaves 1.1 mm of roof
+
+
+def _arc(cx: float, cy: float, r: float, a0: float, a1: float) -> list[tuple[float, float]]:
+    """Points along an arc, in degrees clockwise from three o'clock (y down)."""
+    n = max(2, math.ceil(abs(a1 - a0) / 5))
+    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+_R = 0.35  # the round letters' ends: they are 2 _R wide
+_GLYPHS: dict[str, tuple[float, list[list[tuple[float, float]]]]] = {  # width, strokes
+    "V": (0.80, [[(0, 0), (0.40, 1), (0.80, 0)]]),
+    "A": (0.80, [[(0, 1), (0.40, 0), (0.80, 1)], [(0.14, 0.65), (0.66, 0.65)]]),
+    "O": (2 * _R, [_arc(_R, _R, _R, 180, 360) + _arc(_R, 1 - _R, _R, 0, 180) + [(0, _R)]]),
+    "C": (2 * _R, [_arc(_R, _R, _R, 345, 180) + _arc(_R, 1 - _R, _R, 180, 15)]),
+    "G": (2 * _R, [_arc(_R, _R, _R, 345, 180) + _arc(_R, 1 - _R, _R, 180, 0) + [(2 * _R, 0.54), (0.42, 0.54)]]),
+    "R": (0.68, [[(0, 1), (0, 0)] + _arc(0.40, 0.27, 0.27, -90, 90) + [(0, 0.54)], [(0.36, 0.54), (0.68, 1)]]),
+    "N": (0.70, [[(0, 1), (0, 0), (0.70, 1), (0.70, 0)]]),
+    "E": (0.58, [[(0.58, 0), (0, 0), (0, 1), (0.58, 1)], [(0, 0.5), (0.50, 0.5)]]),
+}
+
+
+def wordmark(side: str) -> list[Polygon]:
+    """The wordmark's letters on the roof, centred over the VGA bay between the port face and the bay's front."""
+    x0, y0, x1, _ = daughterboard_footprint(side).bounds
+    _, front = geo.corne(0, geo.INNER_TOP)
+    scale = WORDMARK_H - WORDMARK_STROKE
+    step = WORDMARK_GAP + WORDMARK_STROKE
+    width = sum(_GLYPHS[c][0] * scale for c in WORDMARK) + step * (len(WORDMARK) - 1)
+    x, y = (x0 + x1 - width) / 2, (y0 - PORT_WALL + front - scale) / 2
+    letters = []
+    for c in WORDMARK:
+        w, strokes = _GLYPHS[c]
+        letters.append(unary_union([LineString([(x + u * scale, y + v * scale) for u, v in path])
+                                    .buffer(WORDMARK_STROKE / 2, 16) for path in strokes]))
+        x += w * scale + step
+    return letters
+
+
 def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     """Case-plan layers. ``floor_access`` reads the button positions from the PCB (needs pcbnew)."""
     outline, _, _ = plate(side)
@@ -403,7 +482,7 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     inner_wall = unary_union([geo.pcb_outline(side).buffer(WALL_CLEARANCE, join_style="round"),
                               geo.bay(side).buffer(WALL_CLEARANCE, join_style="mitre")])
     inner_wall = inner_wall.buffer(-TOOL_R, join_style="round").buffer(TOOL_R, join_style="round")
-    gasket_pockets = [t.buffer(0.5, join_style="round") for t in gasket_tabs(side)]
+    gasket_pockets = [t.buffer(0.5, join_style="round") for t in gasket_tabs(side, through=2.0)]
     # Outside: a uniform wall that swallows the gasket pockets, then one smooth
     # profile (no concave radius under OUTSIDE_R) instead of following every pocket.
     trackpad = []
@@ -424,6 +503,8 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     face = miny - PORT_WALL
     ox0, _, ox1, oy1 = outer.bounds
     outer = outer.intersection(box(ox0 - 1, face, ox1 + 1, oy1 + 1))
+    if main:
+        outer = _straight_back(outer, side)
     outer = outer.buffer(-CORNER_R, join_style="round").buffer(CORNER_R, join_style="round")
     # Ports through the back face: DE-15 shell cutout, 4-40 screwlocks 24.99 mm
     # apart, and the USB-C opening on the main half.
@@ -436,16 +517,19 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         ux, _ = geo.anchor("USB", side)
         ports.append(box(ux - USB_OPENING[0] / 2, through[0], ux + USB_OPENING[0] / 2, through[1]))
     # The top frame is a thin roof wherever the cavity isn't under the plate
-    # opening: over the MCU module, the bay and the USB ear.
-    opening = plate_outline(side).buffer(WALL_CLEARANCE, join_style="round")
-    roof = inner_wall.difference(opening).buffer(-0.5).buffer(0.5)
-    # Where the roof's rounded edge runs into a wall it leaves a notch a cutter
-    # can't enter (and no edge break can follow): open the hole out to TOOL_R.
-    hole = inner_wall.difference(roof).buffer(-TOOL_R, join_style="round").buffer(TOOL_R, join_style="round")
+    # opening: over the MCU module, the bay and the USB ear, and LIP wide all
+    # round the keys. No corner of the opening is tighter than TOOL_R.
+    opening = plate_outline(side)
+    hole = _tool_round(opening.buffer(WALL_CLEARANCE - LIP, join_style="round"))
     roof = inner_wall.difference(hole)
-    roof = unary_union([p for p in getattr(roof, "geoms", [roof]) if p.area > 0.5])
+    # Under the roof, the edge round the keys comes down to LIP_GAP over the
+    # plate, up to the walls or LIP_RIB wider; what's left of the cavity behind
+    # it has no corner tighter than TOOL_R either.
+    behind = _tool_round(inner_wall.difference(opening.buffer(WALL_CLEARANCE + LIP_RIB, join_style="round")))
+    lip = inner_wall.difference(behind).difference(hole)
+    lip = unary_union([p for p in getattr(lip, "geoms", [lip]) if p.area > 0.5])  # without the slivers
     layers = {"OUTER_WALL": [outer], "INNER_WALL": [inner_wall], "GASKET_POCKETS": gasket_pockets,
-              "PLATE": [outline], "ROOF": list(getattr(roof, "geoms", [roof])), "DAUGHTERBOARD": [db],
+              "PLATE": [outline], "ROOF": [roof], "LIP": [lip], "DAUGHTERBOARD": [db],
               "PORTS": ports, "JACKSCREWS": jackscrews}
     if main:
         layers["MCU_MODULE"] = [geo.module_rect(side)]
@@ -473,6 +557,8 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
             layers["FLOOR_ACCESS"] = access_holes(pcb_path)
         layers["FLOOR_POCKETS"] = [_tool_round(p.intersection(inner_wall)) for p in floor_pockets(pcb_path)]
         layers["BARE_FLOOR"] = ground_pads(pcb_path)   # under the spring fingers
+    if not main:
+        layers["WORDMARK"] = wordmark(side)
     layers["FEET"] = feet(side, outer, layers.get("FLOOR_ACCESS", []))
     return layers
 
@@ -543,8 +629,9 @@ def write_plate_pcb(side: str) -> Path:
     board = pcbnew.NewBoard(str(path))
     board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.5))
     for ring in [outline.exterior, *[c.exterior for c in cutouts], *[h.exterior for h in holes]]:
-        pts = list(ring.coords)
-        for a, b in zip(pts, pts[1:]):
+        # Without points under 1 um apart: a segment of no length makes the outline malformed.
+        pts = [q for i, q in enumerate(ring.coords[:-1]) if math.dist(q, ring.coords[i - 1 if i else -2]) > 1e-3]
+        for a, b in zip(pts, pts[1:] + pts[:1]):
             s = pcbnew.PCB_SHAPE(board)
             s.SetShape(pcbnew.SHAPE_T_SEGMENT)
             s.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))

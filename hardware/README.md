@@ -6,7 +6,7 @@ from one Python description of the keyboard.
 ```sh
 # once: a venv that can see KiCad's pcbnew module
 uv venv --system-site-packages --python /usr/bin/python3 ../.venv
-uv pip install --python ../.venv/bin/python shapely ezdxf pydantic build123d
+uv pip install --python ../.venv/bin/python shapely ezdxf pydantic build123d==0.14.0
 
 ../.venv/bin/python generate.py              # every step
 ../.venv/bin/python generate.py check        # verify only
@@ -47,7 +47,9 @@ because they're read back from the schematics.
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
-- the 3D case's fit check, and that its STEP files are current (needs build123d)
+- the 3D case's fit check, that the CAD kernel built each part soundly, and that
+  the STEP files are current (needs build123d 0.14.0: 0.15.0 fails on the left
+  frame's 1.5 mm round)
 
 A check that can't run here is listed as skipped in the final line, not
 counted as a pass. `generate.py firmware` also stops if a mux channel's net

@@ -28,8 +28,8 @@ class Pad:
     size: tuple[float, float]       # (d, d) or (width, height) as mounted, mm
     corner_r: float
     centre: tuple[float, float]     # left-half Corne frame
-    board_t: float                  # what sits in the counterbore, flush with the case top
-    parts: float                    # depth the well must clear below the counterbore
+    board_t: float                  # what sits in the counterbore, flush with the case top...
+    parts: float                    # depth the well must clear below the top's underside
     well_grow: float                # well outline vs the module: < 0 leaves a ledge for its rim
     fpc: tuple[float, float]        # FFC connector on top of the main PCB (tab or pad tongue)
     fpc_mouth: tuple[float, float]  # which way the connector opens
@@ -41,8 +41,14 @@ class Pad:
     qmk_driver: str
     qmk_defines: list[str] = field(default_factory=list)
     overlay_margin: float = 0.0     # overlay beyond the module on every side (0: the module is the top)
+    bond: float = 0.15              # ...on this much tape or adhesive, on the counterbore's ledge
     gap: float = 0.2                # pocket clearance round the top
     gloss: bool = False             # render: etched glass overlay rather than textured plastic
+
+    @property
+    def recess(self) -> float:
+        """Depth of the counterbore."""
+        return self.board_t + self.bond
 
     def top(self, side: str = geo.MAIN_SIDE, grow: float = 0.0) -> Polygon:
         """What's flush with the case top."""

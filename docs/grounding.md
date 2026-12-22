@@ -68,8 +68,10 @@ floor: **Würth WE-SECF 331236362553** (G1, G2 on each half; `vgacorne:
 EMI_Finger_WE-SECF_3.6x2.5mm`). Phosphor bronze, Ni/Sn, 3.6 × 2.5 mm, 5.3 mm
 free height, recommended working height 3.4–5.0 mm. The floor top is at
 3.5 mm and the PCB underside at 7.5 mm, so it works at **4.0 mm at rest and
-3.56 mm under a hard press** (0.44 mm of gasket travel), inside its range with
-±0.2 mm of tolerance to spare either way, so the floor pads stay flat. Würth
+3.49 mm under a hard press** (0.51 mm of gasket travel at the worst finger, the
+one nearest right-click, for 5 N there). That is inside its range, so the floor
+pads stay flat, but only 0.09 mm from its short end: a harder press or a thick
+board can squeeze that finger past what Würth recommends. Würth
 gives no force figure; two fingers against the gaskets' ~13 N preload per half
 is a small fraction. No LCSC number: order five from Farnell, RS or Mouser and
 fit them by hand (or leave them off for a printed case). Other candidates
@@ -130,7 +132,7 @@ plan, the pair farthest apart) the strip under the tab is **conductive
 fabric-over-foam** (EMI gasket stock, cut to 10 × 4.5 mm, about the PORON's
 3.2 mm and no stiffer) instead of PORON, on a bare pocket floor in the tray.
 The tab above it must be bare too: leave the plate unanodised, or mask both
-of those tabs' undersides. Two soft strips out of 16 barely change the feel.
+of those tabs' undersides. Two soft strips out of 16 or 18 barely change the feel.
 
 **Printed case.** There is no case to bond to; the plate's standoff bond
 above is what matters. The one metal part outside a printed half besides the

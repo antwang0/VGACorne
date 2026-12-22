@@ -167,6 +167,19 @@ Done 2026-12-11, by script on each routed board (stage scripts kept in
 
 ### Before ordering: case
 
+Done 2026-12-22 (`generate.py mechanical case`: no fit problems, every solid
+sound):
+
+- [x] Gaskets: the left half's side tab is beside M1 again and the right half
+      has a ninth, short tab behind Y. The softest keys flex 0.56 mm (M1) and
+      0.49 mm (Y) under 5 N; both were at about 0.8.
+- [x] Trackpad counterbore 1.15 mm deep: `Pad.board_t` + `Pad.bond`.
+- [x] Right half's back edge: one straight run.
+- [x] The frame overhangs the gap round the plate (`mechanical.LIP`).
+- [x] Wordmark engraved in the model, not only in the renders.
+- [x] 2.5 mm chamfer along the front and thumb edge (2.0 printed).
+- [x] `case3d.sound()` fails the build when the CAD kernel makes a bad solid.
+
 Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
 
 - [x] Frame drawing: the tapped holes A1-A8 are marked `*`, "from the seam
@@ -176,7 +189,7 @@ Done 2026-12-11 (`generate.py mechanical case`: no fit problems):
       T2; T0/T1 come within 1.2 mm of the line to it. The feet stay 12 mm in
       from the outside, clear of the screw counterbores.
 - [x] Trackpad ledge: 1.5 mm thick where it spans the cavity
-      (`case3d.LEDGE_EXTRA`); mechanical.md says the printed frame needs
+      (`case3d.LEDGE`); mechanical.md says the printed frame needs
       supports there.
 - [x] Plate to case: conductive fabric-over-foam in two gasket pockets per
       half (`BARE_POCKETS`: bare floors, on the drawing), bare tabs above;
@@ -366,6 +379,9 @@ on the old code and pass on the new, with either sensor polarity:
       including the older DRV5055 estimate of 550 mA worst case. Evaluate
       switchable satellite power and a low-power sensor mode for the next
       revision, including wake and recalibration behaviour.
+- [ ] On the printed case, check that no keycap rubs on the frame's edge round
+      the keys (0.87 mm away; `mechanical.LIP`), and how the front chamfer feels
+      under the palms (2.0 mm printed, 2.5 in aluminium).
 - [ ] Check recessed boot/reset access, engraved keyboard-link labels on both
       VGA ports and an interchangeable trackpad blank in the printed case.
       Consider a replaceable USB-C daughterboard for a future revision.

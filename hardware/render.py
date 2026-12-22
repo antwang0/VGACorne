@@ -48,7 +48,7 @@ ST = mech.STACK
 
 GAP = 100.0     # between the two inner walls
 SPLAY = 8.0     # each half turned this many degrees, tops inward
-KEYCAP_Z = ST.plate_top + 7.0  # keycap skirt above the plate, MX stem at rest
+KEYCAP_Z = ST.plate_top + mech.KEYCAP_SKIRT
 VGA_Z = mech.VGA_Z            # DE-15 shell centre
 USB_Z = mech.USB_Z             # USB-C centre above the case underside
 CASE_DIR: Path | None = None   # the case parts as STLs (main() sets it)
@@ -411,17 +411,10 @@ class Half:
             self._usb_plug()
 
     def _logo(self) -> None:
-        """Etched wordmark on the roof over the VGA bay, between the keys and the ports."""
-        x = self.vga_x()
-        y = (self.port_face() + geo.corne(0, geo.INNER_TOP)[1]) / 2 - 0.5
-        cu = bpy.data.curves.new("logo", "FONT")
-        cu.body = "VGACORNE"
-        cu.size = 3.6 * MM
-        cu.space_character = 1.25
-        cu.align_x, cu.align_y = "CENTER", "CENTER"
-        obj = link(bpy.data.objects.new("logo", cu), self.root)
-        obj.location = (*self.xy(x, y), ST.case_height * MM + 1e-5)
-        obj.active_material = self.mats["etch"]
+        """The floor of the engraved wordmark: bare aluminium, as it is cut after anodising."""
+        floor = ST.case_height - mech.WORDMARK_DEPTH
+        for i, letter in enumerate(mech.wordmark(self.side)):
+            slab(f"logo_{i}", letter.buffer(-0.01), floor - 0.05, floor + 0.02, 0.0, self.xy, self.mats["etch"], self.root)
 
     def _knob(self) -> None:
         """Aluminium knob on the rotary encoder's shaft (PEC12R-4220F: shaft top 20 mm above the PCB),

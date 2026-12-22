@@ -23,7 +23,7 @@ So the build is two assemblies:
    (`geometry._STANDOFFS`). Each takes two M2 × 3 screws, 30 in all; see
    [Plate](#plate) for the head size limit on the plate side.
 2. **Case:** CNC aluminium top frame + bottom tray. The sandwich floats between
-   them on **gaskets** around eight plate tabs.
+   them on **gaskets** around eight plate tabs (nine on the right half).
 
 Flexing the gaskets moves the whole sandwich, not the magnet-to-sensor
 distance, so you get gasket feel without the actuation point wandering.
@@ -48,8 +48,9 @@ Heights are from the underside of the case.
 | 9.1 – 11.8 | MCU module (under the trackpad): soldered flat, 1.0 mm board, 1.6 mm LQFP |
 | 14.2 – 19.2 | encoder body top (flush with the plate) and the ~7 mm collar round its shaft (left half) |
 | 19.6 – 31.1 | encoder knob (left half): clears the collar, top about 2 mm above the keycaps |
+| 15.1 | underside of the frame's edge round the keys: 1.0 mm over the plate |
 | 17.6 | underside of the 1.5 mm roof over the VGA bay and USB-C ear |
-| 18.1 – 19.1 | trackpad overlay, flush with the top (right half); its well below opens down to the seam |
+| 17.95 – 19.1 | 0.15 mm of tape and the 1 mm trackpad overlay, flush with the top (right half); its well below opens down to the seam |
 | 19.1 | top of case (frame 5 mm above the plate) |
 
 The frame height is set by the parts under the roof: the VGA bay needs more
@@ -65,22 +66,26 @@ polyurethane foam) for all three layers.
 
 | Layer | File | Use | Thickness | Alternatives | Avoid |
 |---|---|---|---|---|---|
-| **Gaskets:** a strip above and below each plate tab, 10 × 4.5 mm, 16 per half | tabs in `plate-*.dxf`, pockets in `case-plan-*.dxf` | **PORON 4701-30** (Very Soft, 320 kg/m³; 25 % CFD about 35 kPa) | 3.18 mm (Rogers' standard 0.125") | Softer: Rogers Inoac **LE-20**, 3.0 mm. Firmer: **PORON 4701-40**, 3.18 mm, or BISCO HT-800 silicone foam. | Solid silicone: 10–30× stiffer (table below). Silicone "socks" would need different tabs and cast 20A parts. |
+| **Gaskets:** a strip above and below each plate tab, 10 × 4.5 mm: 16 per half, plus two of 10 × 3.7 mm behind Y on the right | tabs in `plate-*.dxf`, pockets in `case-plan-*.dxf` | **PORON 4701-30** (Very Soft, 320 kg/m³; 25 % CFD about 35 kPa) | 3.18 mm (Rogers' standard 0.125") | Softer: Rogers Inoac **LE-20**, 3.0 mm. Firmer: **PORON 4701-40**, 3.18 mm, or BISCO HT-800 silicone foam. | Solid silicone: 10–30× stiffer (table below). Silicone "socks" would need different tabs and cast 20A parts. |
 | **Case foam:** on the floor under the PCB | `foam-case-*.dxf` | **PORON** 4701-30 or -40 at 1.57 mm, or LE-20 sheet, adhesive on one side | 1.5 mm | 2 mm EVA, which is cheap | Anything that reaches the parts: a 2 mm sheet plus tolerance and adhesive leaves only about 0.3 mm of air. A solid silicone pad: heavy, overkill. |
 | **Plate foam** (optional): between plate and PCB | `foam-plate-*.dxf` | **PORON LE-20** 3.5 mm plate-foam sheet, or 4701-30 at 3.18 mm, which leaves 0.3 mm | ≤ 3.5 mm | 3.5 mm EVA cut from the DXF by a service | Anything thicker than the 3.5 mm gap: 10 % oversize pushes plate and PCB apart with roughly 50–90 N per half, which can bow the PCB and shift the Hall readings. Firm EVA. |
 | **Switch pads** | – | **None** | – | – | IXPE/PE pads: the switches aren't soldered, so a pad pushes each one up against its plate clips, and the rest heights vary key to key. |
 | **Feet** | `FEET` in `case-plan-*.dxf` | stick-on rubber or silicone bumpers, about 10 mm across | – | – | – |
 
-**Gasket options.** The figures are for 16 strips of 45 mm² squeezed 25 %.
+**Gasket options.** The figures are for 16 strips of 45 mm² squeezed 25 %;
+the right half's two extra ones add about 1 N of clamp.
 - **Case clamp:** the force on the case screws. The strips above and below each
   tab work in series through the tab, so it's half the sum of all 16.
-- **Flex:** for a 5 N bottom-out in the middle of the keys, and on a corner key.
+- **Flex:** for a 5 N bottom-out in the middle of the keys, and on the softest
+  key, right-click (M1). The next softest are Y at 0.49 mm and the pinky corners
+  at 0.4–0.5 mm. M1 and Y were at 0.8 mm before the left half's side tab moved
+  up beside M1 and the right half got its short tab behind Y.
 
-| Option | Grade | 25 % CFD | Per strip | Case clamp per half | Flex, middle / corner |
+| Option | Grade | 25 % CFD | Per strip | Case clamp per half | Flex, middle / M1 |
 |---|---|---|---|---|---|
-| **Use** | PORON 4701-30-20125-04 (3.18 mm) | 35 kPa (21–55) | 1.6 N | about 13 N | 0.15 / 0.44 mm |
-| Softer | Rogers Inoac LE-20 (3.0 mm) | 20 kPa | 0.9 N | about 7 N | 0.26 / 0.77 mm; a hard corner press lets the top strip go slack |
-| Firmer | PORON 4701-40-20125-04 (3.18 mm) | about 80 kPa | 3.6 N | about 29 N | 0.07 / 0.19 mm |
+| **Use** | PORON 4701-30-20125-04 (3.18 mm) | 35 kPa (21–55) | 1.6 N | about 13 N | 0.15 / 0.56 mm |
+| Softer | Rogers Inoac LE-20 (3.0 mm) | 20 kPa | 0.9 N | about 7 N | 0.26 / 0.98 mm; a hard press on an edge key lets the top strip go slack, and on M1 it uses up the 1 mm of air over the case foam |
+| Firmer | PORON 4701-40-20125-04 (3.18 mm) | about 80 kPa | 3.6 N | about 29 N | 0.07 / 0.24 mm |
 | Don't | solid silicone, Shore 30–40A, 3 mm | – | 18–46 N | 140–370 N | almost none; loads a printed case heavily |
 
 - **Squeeze:** the pockets are drawn for 3.18 mm strips at 25 %. A 3.0 mm LE-20
@@ -107,7 +112,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 
 | Layer | How |
 |---|---|
-| Gaskets | By hand: 10 × 4.5 mm pieces from strips or sheet, with a printed stop jig. No DXF needed. |
+| Gaskets | By hand: 32 pieces of 10 × 4.5 mm and two of 10 × 3.7 mm, from strips or sheet, with a printed stop jig. No DXF needed. |
 | Case foam | Print `foam-case-*.dxf` at 1:1 (check a 50 mm square first), tape it to the release liner and cut with a fresh blade and a steel rule, in several light passes. A Cricut Maker (up to 2.4 mm) or Silhouette Cameo 5 (up to 3 mm) cuts it from the DXF. |
 | Plate foam | PORON: a Cameo, or by hand with a printed 14 mm jig for the switch holes and leather punches for the standoffs. EVA: send the DXF to CustomKBD, Upgrade Keyboards or Ponoko. |
 
@@ -138,7 +143,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 ## Plate
 
 - `plate-left.dxf` / `plate-right.dxf`: 14.0 mm switch cutouts (0.3 mm
-  corner radius), 2.2 mm standoff holes, eight 10 × 4.5 mm gasket tabs. The
+  corner radius), 2.2 mm standoff holes, eight 10 × 4.5 mm gasket tabs,
+  and on the right half a ninth, 3.7 mm long, behind Y. The
   standoffs are grounded on the PCB, so an aluminium plate is grounded through
   them ([grounding.md](grounding.md)). On the
   right half the plate stops at the keys: the trackpad sits over the inner
@@ -172,17 +178,19 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 |---|---|
 | `OUTER_WALL` | outside of the case: one smooth profile, with a flat back face at the ports |
 | `INNER_WALL` | cavity: PCB outline + 0.75 mm, plus the VGA bay |
-| `GASKET_POCKETS` | tab pockets (tab + 0.5 mm): gasket seat in the tray below, frame above |
+| `GASKET_POCKETS` | tab pockets (tab + 0.5 mm): gasket seat in the tray below, frame above. The one behind Y (right half) runs on into the VGA bay |
 | `PLATE` | plate outline with tabs, for reference |
-| `ROOF` | where the top frame is a 1.5 mm roof: over the tab, the VGA bay and the USB-C ear |
+| `ROOF` | where the frame's top covers the cavity, 1.5 mm thick: over the tab, the VGA bay and the USB-C ear, and 0.9 mm wide round the keys. What it leaves open is the keys' opening |
+| `LIP` | where that edge round the keys comes down to 1.0 mm over the plate |
 | `DAUGHTERBOARD` | plan-view envelope of the vertical VGA board |
 | `MCU_MODULE` | the soldered MCU module on the tab, under the trackpad |
 | `PORTS` | DE-15 D cutout (plan: its 19.74 mm top width) and USB-C opening (right half), through the back face |
 | `JACKSCREWS` | the two Ø3.2 mm 4-40 jackscrew holes, 24.99 mm apart: U-slots in the tray, open to the seam |
 | `FLOOR_ACCESS` | Ø3 mm floor holes under the BOOT and RESET buttons (right half) |
 | `FLOOR_POCKETS` | 1 mm pockets in the floor top under the USB-C (right half: its courtyard + 1.0 mm) and the encoder's pins (left half: pads + 1.5 mm), corners r ≥ 1.5 |
-| `TRACKPAD` | counterbore for the trackpad's overlay, 1.0 mm deep (right half; TPS65: 55.4 × 71.4 mm) |
+| `TRACKPAD` | counterbore for the trackpad's overlay, 1.15 mm deep (right half; TPS65: 55.4 × 71.4 mm) |
 | `TRACKPAD_WELL` | well under it for the pad module and FFC, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
+| `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
 | `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
 | `BARE_POCKETS` | the two gasket pockets, farthest apart, whose tray floor stays bare for a conductive gasket under the plate tab ([grounding.md](grounding.md#3-plate)) |
@@ -190,7 +198,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 Each half is a **bottom tray** and a **top frame**, split at the plate's
 underside (see [3D case](#3d-case) below). Grounding the aluminium parts, the plate and the
 knob is planned in [grounding.md](grounding.md). The tray carries the floor, the walls
-and the lower tab pockets. The frame carries the bezel around the keys, the
+and the lower tab pockets. The frame carries the edge around the keys, the
 upper tab pockets and the **1.5 mm roof** (`ROOF`), which covers the VGA bay,
 the tab and the USB-C ear. Eight M2.5 screws per half come up from below through
 the wall thickness, clear of the gasket pockets. The left half is about
@@ -202,7 +210,9 @@ Milling:
 - **Outside:** one continuous profile. No concave radius is under 25 mm, and
   the convex corners are at least 6 mm, so a large cutter can finish it in a
   single pass. The walls are 7.25 mm thick, with at least 3 mm behind every
-  gasket pocket. They don't bulge around each pocket.
+  gasket pocket. They don't bulge around each pocket. The right half's back
+  edge is one straight run from the port face to the outer corner, like the
+  left's, rather than following the columns' stagger behind it.
 - **Back face:** flat and 1.6 mm thick behind the VGA bay and USB-C, so both
   plugs mate fully. The ports are plain through-cuts from one side setup; no
   counterbores are needed.
@@ -210,7 +220,10 @@ Milling:
   included. The only exceptions are the port cutouts through the 1.6 mm back
   face (r 1.0). The inner side's gasket pocket is on the 1.5u thumb key's inner
   edge on the right half (below the trackpad) and on the mouse column beside M1
-  on the left.
+  on the left. The pocket behind Y goes right through the 3.5 mm ledge between
+  the plate and the VGA bay: a web behind it would be 0.5 mm thick. The tab in
+  it stops 1.3 mm short of the daughterboard's envelope, so keep the pigtail's
+  bend inside that.
 - **Webs:** at least 1.5 mm everywhere in the back face: 1.6 mm between each
   jackscrew slot and the D cutout, 1.76 mm under the USB-C opening.
 
@@ -276,18 +289,16 @@ principle.
   index finger slides straight onto it. It spans the three rows: the moved VGA
   bay sets how far back it can go and the tilted 1.5u thumb key how low, which
   puts its middle about 3 mm behind the H row. It keeps 3 mm of aluminium to
-  the keys, the VGA bay and the outside edge. The MCU module sits partly under
+  the VGA bay and the outside edge, and 3.9 mm to the keys' opening. The MCU module sits partly under
   its well, 1.6 mm below it.
 - **Stack:**
   - The top is a 1 mm glass or acrylic overlay, 71 × 55 mm (the module plus
     3 mm all round) with about 7 mm corner radii. It sits flush in the
     `TRACKPAD` counterbore.
-  - That counterbore is 1.0 mm deep (drawn +0.1/−0) for a 1.0 mm overlay, so
-    it has no allowance for the tape or adhesive that holds the overlay on its
-    ledge: with 0.1–0.2 mm of tape the overlay stands proud by that much. Either
-    bond it with a thin liquid adhesive, use a 0.8–0.9 mm overlay, or make the
-    counterbore 1.1–1.2 mm deep (`Pad.board_t` in `trackpad.py`) before
-    ordering.
+  - That counterbore is 1.15 mm deep (drawn +0.1/−0): the 1.0 mm overlay on
+    0.15 mm of tape or adhesive, under its rim on the ledge. If yours come out
+    different, change `Pad.board_t` and `Pad.bond` in `trackpad.py` before
+    ordering: an overlay that stands proud catches the finger.
   - The 2 mm module is bonded to it with its own adhesive, centred.
   - The module hangs in `TRACKPAD_WELL` (module + 0.3 mm), so there is no
     aluminium under or right beside its electrodes.
@@ -388,7 +399,7 @@ of the 2D plan.
 | Part | Height | Contents |
 |---|---|---|
 | Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; two 1/4"-20 mounts in bosses; the lower part of the ports and both jackscrew U-slots |
-| Frame | 12.6 – 19.1 mm | walls; upper tab pockets up to 16.5 mm; 1.5 mm roof over `ROOF`; the bezel opening round the plate; trackpad counterbore and well, right through (right half); the upper part of the DE-15 cutout, closing the jackscrew slots |
+| Frame | 12.6 – 19.1 mm | walls; upper tab pockets up to 16.5 mm; 1.5 mm roof over `ROOF`; the edge round the keys, down to 15.1 mm; the wordmark (left half); trackpad counterbore and well, right through (right half); the upper part of the DE-15 cutout, closing the jackscrew slots |
 
 - **Seam:** at the plate's underside, so the tab sits in the frame's pocket and
   the lower gasket strip in the tray's.
@@ -402,8 +413,23 @@ of the 2D plan.
   (1.0 printed) in the 7.25 mm wall. M3 heads needed Ø6.0 and left 0.6 mm,
   which an edge break would cut through. Each screw reaches 3.9 mm into the
   frame.
+- **Edge round the keys:** it overhangs the 0.75 mm gap round the plate and
+  0.15 mm of the plate itself, so no gap shows from above. It ends 1.0 mm over
+  the plate, more than the squeezed gaskets can push the plate up, and
+  0.87 mm from the keycaps (it was 1.77 mm without the overhang). The caps dip
+  2 mm into the opening when pressed. **Check on the printed case** that no
+  cap rubs, above all wide or tall-skirted ones: the fit check allows for
+  18.0 mm caps sitting 0.5 mm off centre. `mechanical.LIP` sets the overhang.
+- **Wordmark:** 3.5 mm capitals over the VGA bay on the left half, cut 0.4 mm
+  deep with a 0.6 mm cutter (`mechanical.wordmark`). The drawing asks for it
+  after anodising, which leaves bright letters as in the renders. Cut before
+  anodising, they come out in the case's colour, which may save a setup.
 - **Outside edges:** modelled, so the STEP files and the renders show them.
-  - *Top:* a 1.5 mm round on the frame. That is the most that keeps the
+  - *Front and thumb edge:* a 2.5 mm chamfer where the palms rest, 2.0 mm on
+    the print (its wider insert holes would leave 0.4 mm of skin beside a
+    2.5 mm one; this leaves 0.7). It runs out just round the outer front corner
+    and on the thumb cluster's inner side.
+  - *Rest of the top:* a 1.5 mm round on the frame. That is the most that keeps the
     1.6 mm back face and the 1.5 mm roof behind it at full thickness, and it
     leaves 1.5 mm of flat top beside the trackpad.
   - *Seam:* a 0.3 mm chamfer on each part, a 0.6 mm groove that hides any
@@ -416,7 +442,7 @@ of the 2D plan.
   spot its underside leaves clear (`geometry.mounts`). The PCB generator keeps
   parts out of these spots, the case foam has a relief round each, and the fit
   check fails if a part on the PCB moves onto one.
-- **Weight**, in 6061: about 275 g for the left half and 400 g for the right
+- **Weight**, in 6061: about 280 g for the left half and 415 g for the right
   (the `tapped` build).
 - **Fit check:** `generate.py case` and `check` build what goes inside as solids
   and fail if any runs into the tray or frame:
@@ -425,10 +451,14 @@ of the 2D plan.
   - the daughterboard;
   - the MCU module;
   - the trackpad overlay and module;
-  - the encoder, its collar and the knob.
+  - the encoder, its collar and the knob;
+  - the keycaps, pressed, up to 0.5 mm off centre.
 
   The bodies are inset 0.05 mm, so parts that touch by design pass: the DE-15
-  flange against the back wall, the plate on the seam.
+  flange against the back wall, the plate on the seam. Both commands also fail
+  if the CAD kernel built a part wrong without saying so (`case3d.sound`: faces
+  inside out, a mesh with gaps or the wrong volume). It did at some radii of
+  the front chamfer's run-out.
 
 ### The two builds
 
@@ -454,11 +484,13 @@ would overhang the print bed.
 **Printing** (`inserts`):
 - **Orientation:** print the tray floor-down and the frame upside down (top on
   the bed). The tray needs no supports. The frame needs them in one place:
-  the trackpad counterbore's ledge, a 2.9 mm cantilever 1.0 mm above the bed
+  the trackpad counterbore's ledge, a 2.9 mm cantilever 1.15 mm above the bed
   (the well under it is open right through). Use supports touching the build
   plate only, and check the ledge is flat after removing them, since the
   overlay sits on it. The ledge is 1.5 mm thick where it spans the cavity
-  (`case3d.LEDGE_EXTRA`; the roof alone left 0.5 mm under the counterbore).
+  (`case3d.LEDGE`; the roof alone would leave 0.35 mm under the counterbore).
+  The wordmark prints on the bed as two 0.2 mm layers; its 0.6 mm strokes may
+  partly close up.
 - **Calibrate the holes first:** print a coupon with 4.0–4.3 mm and 8.0–8.4 mm
   holes. Printed holes come out about 0.2 mm under their CAD size.
 - **Installing the inserts:** use an iron at about 225 °C for PLA and 265 °C for
@@ -469,6 +501,7 @@ would overhang the print bed.
   weakens when it absorbs water.
 - **Edges:** the printed parts have chamfers where the aluminium ones have a
   round: 1.0 mm round the frame's top (a round on the bed comes out rough),
+  2.0 mm along the front and thumb edge,
   0.3 mm each side of the seam and 0.5 mm round the underside, which takes up
   most of an elephant foot.
 
@@ -490,7 +523,6 @@ Not modelled; tell the machinist or add them later:
 - The break on the edge round the keys and on the inside edges (0.2–0.5 mm,
   a note on the drawing). Leave the trackpad counterbore's rim sharp so the
   overlay's gap stays a hairline.
-- The wordmark on the roof.
 - Rubber feet. `FEET` in the case plan marks a spot near each corner, outside the
   mount zone and clear of the screw counterbores, and more until every key's
   centre lies within the feet (`mechanical.feet`): the right half gets a fifth
