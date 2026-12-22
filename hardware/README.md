@@ -12,8 +12,8 @@ uv pip install --python ../.venv/bin/python shapely ezdxf pydantic build123d
 ../.venv/bin/python generate.py check        # verify only
 ```
 
-Needs KiCad 10 (`kicad-cli` and the `pcbnew` Python module) and its stock
-symbol/footprint libraries (override the paths with `KICAD10_SYMBOL_DIR` /
+Needs KiCad 10.0.9 (`kicad-cli` and the `pcbnew` Python module) and its stock
+symbol/footprint libraries; an older 10.0 reports satellite U5 as a mismatch (override the paths with `KICAD10_SYMBOL_DIR` /
 `KICAD10_FOOTPRINT_DIR`).
 
 ## Steps

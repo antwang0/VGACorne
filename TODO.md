@@ -41,11 +41,12 @@ and holding a left half that is plugged in but has no power.
       has to be re-derived, and the strongest switches (~90 mT) would pass the
       DRV5055A3's ±88 mT near the bottom. Measure the real travel at bring-up
       before reconsidering it for rev 0.2.
-- [ ] **Satellite U5 on KiCad 10.0.9:** `check` reports one
-      `lib_footprint_mismatch`, and `fab` refuses because of it. KiCad's own
-      TSSOP-14 footprint now has 1.55 mm pads, the board has the earlier
-      1.475 mm. The board isn't wrong: update U5 from the library, or export
-      with the KiCad version the board was made with.
+- [x] **Satellite U5 on KiCad 10.0.9** (2026-12-22): that release lengthened
+      its TSSOP-14 footprint's pads from 1.475 to 1.55 mm, so `check` reported
+      a mismatch and `fab` refused. U5 now matches, and the +3.3VA track beside
+      pin 5 moved 0.05 mm to keep its clearance. `fab` writes every board
+      again. With KiCad 10.0.8 or older the mismatch shows up the other way
+      round: use 10.0.9.
 - [ ] Run `hardware/generate.py fab` and order (see
       [bring-up](docs/bring-up.md#before-ordering)). Check the sensors, LQFPs,
       USB-C, FFC, encoder and the modules' LED in JLC's placement preview.
