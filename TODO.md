@@ -167,6 +167,16 @@ Done 2026-12-11, by script on each routed board (stage scripts kept in
 
 ### Before ordering: case
 
+Done 2026-12-22, second round:
+
+- [x] Left half: a ninth, short gasket tab behind T, like the one behind Y.
+      Right-click flexes 0.42 mm under 5 N (was 0.56). Y is at 0.44: the 0.49
+      below was scaled to the wrong tab.
+- [x] Pocket in the right tray under the trackpad (`mechanical.pad_pocket`):
+      71 g lighter, about 345 g. Optional foam for it: `foam-trackpad-right.dxf`.
+- [x] FR4 plates: 1.6 mm, since JLC has no 1.5, and `generate.py fab` writes
+      their Gerbers.
+
 Done 2026-12-22 (`generate.py mechanical case`: no fit problems, every solid
 sound):
 
@@ -246,14 +256,10 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 
 ### Docs
 
-- [ ] **Assembly procedure** in bring-up.md: module onto J4 before the plate,
-      fingers, foams and gaskets, standoffs, **pigtail into J3 before the
-      sandwich goes into the tray**, daughterboard and jackscrews, frame,
-      trackpad FFC, keycaps, knob; check sensors before the plate goes on;
-      service notes (module swap needs the plate off).
-- [ ] **Cable spec** in architecture.md and bring-up.md: passive male-male
-      HD-15, pins 1-3, 6-8, 9, 12-15 wired 1:1, no 3C+2, no CCA over 3 m,
-      ≤ 5 m copper; meter test; bring-up check that `5VL` reads ≥ 3.5 V.
+- [x] **Assembly procedure** (2026-12-22): *Build order* in
+      [bring-up.md](docs/bring-up.md#build-order), with how to take it apart.
+- [x] **Cable spec** (2026-12-22): [which cable](docs/architecture.md#which-cable),
+      with a meter test and the `5VL` ≥ 3.5 V check.
 - [ ] Flashing: split libhmk and QMK, add `pip install platformio
       "pydantic~=2.11"`, QMK's Python setup, `dfu-util` and udev, and what
       `dfu-util -l` should show; drop `dfu-suffix`.
@@ -267,26 +273,25 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       line on Standard (fix fab.py's comment too); satellite may be one-sided
       (Economic if ENC1 is hand-fitted); shipping, duties; 10 daughterboards
       for five sets; F446 module line; the module line for the 2 × 2 panel.
-- [ ] TPS65 trackpad isn't end-of-life per Azoteq's September 2026 list
-      (Mouser ~$6): correct trackpad.py, bring-up.md and cost.md after
-      checking.
+- [ ] TPS65 trackpad: the audit found it isn't on Azoteq's September 2026
+      end-of-life list (Mouser ~$6), but Azoteq's notice of May 2024 does list
+      the TPS65-201X, and Mouser showed stock in 2026. The docs say so. Check
+      Azoteq's current list before relying on a later purchase.
 - [x] ✓ "The right half's analog muxes" in the three keyboard READMEs: it's
       the left half.
-- [ ] Electrical doc fixes: bring-up.md 7628 stack-up (raises impedance, ~121 Ω),
-      LA-LC rest voltage (~1.4-1.55 V), RA-RC level with the MT9102ET (0 V);
-      sensors.md "three 0402s" (six); architecture.md unpowered-satellite
+- [ ] Electrical doc fixes: LA-LC rest voltage (~1.4-1.55 V), RA-RC level with
+      the MT9102ET (0 V); sensors.md "three 0402s" (six); architecture.md unpowered-satellite
       explanation and the PC-plug explanation; circuits.py:142 "1 nF" (C5 is
       100 pF).
-- [ ] Mechanical doc fixes: grounding.md tab gap (0.5, not 0.25), the hex
-      "sits on the pad", the trackpad well wall (0.3 mm, not 3-4 mm);
-      mechanical.md jackscrew gap (1.44), case-plan layer table (MOUNTS,
-      MOUNT_ZONE, FEET), 400 vs 405 g; screw materials (stainless or brass).
-- [ ] Ordering table: keycaps, plate left/right differ, female-female
-      standoffs, encoder only if JLC can't place it, daughterboard spec, TC2030
-      cable and SWD probe; check the Keystone 7229 quantity (1 = 2 sets?); FR4
-      plate fab path and thickness (1.5 vs JLC's 1.6).
-- [ ] Bring-up: case grounding checks (grounding.md work item), a satellite
-      power-up test with pass figures, beep the pigtail through first.
+- [ ] Mechanical doc fixes: grounding.md's hex "sits on the pad", the trackpad
+      well wall (0.3 mm, not 3-4 mm); mechanical.md jackscrew gap (1.44),
+      case-plan layer table (MOUNTS, MOUNT_ZONE, FEET); screw materials
+      (stainless or brass).
+- [x] Ordering table (2026-12-22): keycaps, plates, standoffs, encoder,
+      daughterboard, debug cable, conductive gaskets, FR4 plate. Still to check
+      when ordering: how many screws one Keystone 7229 is ("1 = 2 sets").
+- [x] Bring-up (2026-12-22): case grounding checks, satellite power-up figures,
+      pigtail continuity table.
 - [ ] Minor: libhmk commit dates, encoder stock contradictions, historical
       DRV5055 stock in sensors.md, expansion-pad order, "reachable with the
       tray off" wording, unused and stale images in docs/img, README quick

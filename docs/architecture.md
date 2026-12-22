@@ -71,9 +71,25 @@ cable**. Both halves have female DE-15 ports, like a PC or a monitor.
 | 4, 11 | ID | — | unused (often not wired in cables) |
 | shell | | GND | through the socket's board locks; the case is grounded through the jackscrews |
 
-**Cable requirement:** pins 1–3, 5–10 and 12–15 must be wired. Most "full" or
-"3+6" cables are, but some cheap ones leave out pin 9. Check with a meter. If
-yours has no pin 9, re-jumper **both** daughterboards: cut JP1/JP2 and bridge
+### Which cable
+
+| | |
+|---|---|
+| **Type** | passive male–male VGA (HD-15) cable. No splitter, KVM or extender box |
+| **Pins wired straight through** | 1, 2, 3, 9, 12, 13, 14 and 15; the coax returns 6–8; and 5 or 10. Pins 4 and 11 don't matter |
+| **Length** | up to 3 m with any cable, up to 5 m if its wires are copper rather than copper-clad aluminium (CCA) |
+| **Sold as** | "fully wired" or "all 15 pins". "3+6" (three coaxes and six wires) usually has pin 9. "3+4" doesn't, and needs the jumpers below. "3+2" can't work |
+
+The length limit comes from the +5 V wire. The satellite draws up to 235 mA and
+its regulator needs about 3.45 V. At a weak USB port that leaves roughly 0.5 V
+to lose in the cable, and 5 m of 28 AWG copper loses about 0.3 V there and back.
+
+**Check it with a meter before first use.** Each pin in the table must connect to
+the same pin at the other end. Pin 9 must not connect to ground (5–8, 10 and
+the shell, which may all be joined). In a finished build, `5VL` on the satellite
+should read at least 3.5 V.
+
+**No pin 9?** Re-jumper **both** daughterboards: cut JP1/JP2 and bridge
 the other side. JP1 then puts +5 V on pin 15, and JP2 ties `LINK_DET` to GND,
 so the main half always sees a satellite attached. Cable detect is lost, and
 the firmware falls back on the readings: with the cable out the three lines
@@ -271,8 +287,9 @@ fitted, QMK's init fails once at boot and it stops polling.
   round. Azoteq warns that grounded metal within 5 mm of the electrodes costs
   sensitivity; the margin keeps the aluminium about 4 mm away. The case is
   grounded through the DE-15 shell, as Azoteq also asks.
-- **Availability:** Azoteq put the TPS65 on its end-of-life list in 2024, and
-  LCSC is out of stock. Keycapsss still sells it. GR-Trackpad65 is an
+- **Availability:** Azoteq's end-of-life notice of May 2024 lists the TPS65-201X,
+  and LCSC is out of stock. In 2026 Mouser still listed stock and Keycapsss
+  still sold it. GR-Trackpad65 is an
   open-source clone with the same pinout, but it needs Azoteq's programmer to
   load its settings.
 

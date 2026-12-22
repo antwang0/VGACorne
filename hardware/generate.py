@@ -195,6 +195,12 @@ def do_fab(_force: bool) -> None:
         unplaced = fab.write(sch, pcb_path, out, panel)
         print(f"  wrote {out.relative_to(HERE)}/" + (" (panel of {}x{})".format(*panel) if panel else "")
               + (f" (no LCSC number: {', '.join(unplaced)})" if unplaced else ""))
+    for side in ("left", "right"):  # the FR4 plates: an outline, nothing to assemble
+        plate = HERE / "mechanical" / f"plate-{side}" / f"vgacorne-plate-{side}.kicad_pcb"
+        out = HERE / "fab" / plate.stem
+        out.mkdir(parents=True, exist_ok=True)
+        fab.gerbers(plate, out / f"{plate.stem}-gerbers.zip")
+        print(f"  wrote {out.relative_to(HERE)}/ (FR4 plate: order it 1.6 mm thick)")
 
 
 def do_check(_force: bool) -> None:

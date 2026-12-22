@@ -134,6 +134,9 @@ it unrouted.
   and non-plated holes separate;
 - `-bom.csv` and `-cpl.csv`: the parts JLC places, with positions.
 
+It also writes Gerbers for the two FR4 plates (`fab/vgacorne-plate-<side>/`):
+bare outlines, ordered 1.6 mm thick, and not needed with aluminium plates.
+
 The castellated MCU modules (`fab.PANELS`) go as a 2 × 2 panel instead:
 `-panel-gerbers.zip`, `-panel-bom.csv` and `-panel-cpl.csv` (each part once per
 copy, `R1_1` to `R1_4`), and the panel's `.kicad_pcb` to look at. JLC
