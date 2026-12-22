@@ -86,7 +86,7 @@ class Build:
 EDGE_PALM = 2.5                 # see EDGE_SEAM below
 
 # The mounts sit in bosses that stop 1 mm under the PCB, which moves down
-# 0.15-0.56 mm under a hard press on the gaskets; the floor and boss give 6.5 mm.
+# 0.15-0.45 mm under a hard press on the gaskets; the floor and boss give 6.5 mm.
 # Tapped aluminium uses 6.0 of it, flat-bottomed (a drill point would break
 # through), leaving 0.5 mm under the PCB side. Tripod screws stand up to 4.5 mm
 # proud (ISO 1222), so the thread must be full for 4.5 mm: a plug tap's 3-5
@@ -332,7 +332,8 @@ class Half:
     def _keepout(self):
         keep = [p.buffer(SCREW_KEEP) for p in self.pockets]
         keep += [p.buffer(SCREW_KEEP) for p in self.layers["PORTS"] + self.layers["JACKSCREWS"]]
-        keep += [p.buffer(SCREW_KEEP) for p in self.layers.get("TRACKPAD", []) + self.layers.get("TRACKPAD_WELL", [])]
+        keep += [p.buffer(SCREW_KEEP) for name in ("TRACKPAD", "TRACKPAD_WELL", "TRACKPAD_POCKET")
+                 for p in self.layers.get(name, [])]
         return unary_union(keep)
 
     def _screw_positions(self) -> list[tuple[float, float]]:
@@ -448,6 +449,7 @@ class Half:
         part = part - prism(self.inner, ST.floor, SEAM + 1)
         part = part + prism(self.layers["MOUNTS"], ST.floor - 1.0, BOSS_TOP)  # overlaps the floor
         cutters = [prism(self.pockets, SEAM - GASKET_SET, SEAM + 1),
+                   prism(self.layers.get("TRACKPAD_POCKET", []), ST.floor, SEAM + 1),
                    prism(self.layers.get("FLOOR_ACCESS", []), under - 1, ST.floor + 1),
                    prism(self.layers.get("FLOOR_POCKETS", []), ST.floor - mech.FLOOR_POCKET, ST.floor + 1),
                    *self._ports()]
@@ -695,7 +697,10 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
 
     b = half.build
     holes = []
-    bare = [half.layers["BARE"][0]]                      # the seam face, on both parts
+    # The seam face: the wall ring, where neither part has an opening for the trackpad.
+    bare = [half.layers["BARE"][0]]
+    for opening in half.layers.get("TRACKPAD_WELL" if part == "frame" else "TRACKPAD_POCKET", []):
+        bare[0] = bare[0].difference(opening)
     if part == "frame":
         # Blind from the seam face, i.e. from below in the plan.
         holes += [("A", xy, f"{b.fastener}*, from the seam face") for xy in half.screws]

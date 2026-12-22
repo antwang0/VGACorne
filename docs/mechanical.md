@@ -23,7 +23,7 @@ So the build is two assemblies:
    (`geometry._STANDOFFS`). Each takes two M2 × 3 screws, 30 in all; see
    [Plate](#plate) for the head size limit on the plate side.
 2. **Case:** CNC aluminium top frame + bottom tray. The sandwich floats between
-   them on **gaskets** around eight plate tabs (nine on the right half).
+   them on **gaskets** around nine plate tabs per half.
 
 Flexing the gaskets moves the whole sandwich, not the magnet-to-sensor
 distance, so you get gasket feel without the actuation point wandering.
@@ -62,30 +62,31 @@ For a typing angle, keep these heights at the front and raise the back by
 ## Foam and gaskets
 
 Every soft layer has its own DXF. Use **PORON** (Rogers' open-cell
-polyurethane foam) for all three layers.
+polyurethane foam) for the gaskets, the case foam and the plate foam.
 
 | Layer | File | Use | Thickness | Alternatives | Avoid |
 |---|---|---|---|---|---|
-| **Gaskets:** a strip above and below each plate tab, 10 × 4.5 mm: 16 per half, plus two of 10 × 3.7 mm behind Y on the right | tabs in `plate-*.dxf`, pockets in `case-plan-*.dxf` | **PORON 4701-30** (Very Soft, 320 kg/m³; 25 % CFD about 35 kPa) | 3.18 mm (Rogers' standard 0.125") | Softer: Rogers Inoac **LE-20**, 3.0 mm. Firmer: **PORON 4701-40**, 3.18 mm, or BISCO HT-800 silicone foam. | Solid silicone: 10–30× stiffer (table below). Silicone "socks" would need different tabs and cast 20A parts. |
+| **Gaskets:** a strip above and below each plate tab, 10 × 4.5 mm: 16 per half, plus two of 10 × 3.7 mm behind T (left) or Y (right) | tabs in `plate-*.dxf`, pockets in `case-plan-*.dxf` | **PORON 4701-30** (Very Soft, 320 kg/m³; 25 % CFD about 35 kPa) | 3.18 mm (Rogers' standard 0.125") | Softer: Rogers Inoac **LE-20**, 3.0 mm. Firmer: **PORON 4701-40**, 3.18 mm, or BISCO HT-800 silicone foam. | Solid silicone: 10–30× stiffer (table below). Silicone "socks" would need different tabs and cast 20A parts. |
 | **Case foam:** on the floor under the PCB | `foam-case-*.dxf` | **PORON** 4701-30 or -40 at 1.57 mm, or LE-20 sheet, adhesive on one side | 1.5 mm | 2 mm EVA, which is cheap | Anything that reaches the parts: a 2 mm sheet plus tolerance and adhesive leaves only about 0.3 mm of air. A solid silicone pad: heavy, overkill. |
+| **Trackpad foam** (optional): in the tray's pocket under the trackpad | `foam-trackpad-right.dxf` | any soft open-cell foam; it only stops the pocket sounding hollow | 5–8 mm | offcuts of the other foams, stacked | More than 9 mm: the pocket is 9.1 mm deep, and the trackpad's cable folds just above it. |
 | **Plate foam** (optional): between plate and PCB | `foam-plate-*.dxf` | **PORON LE-20** 3.5 mm plate-foam sheet, or 4701-30 at 3.18 mm, which leaves 0.3 mm | ≤ 3.5 mm | 3.5 mm EVA cut from the DXF by a service | Anything thicker than the 3.5 mm gap: 10 % oversize pushes plate and PCB apart with roughly 50–90 N per half, which can bow the PCB and shift the Hall readings. Firm EVA. |
 | **Switch pads** | – | **None** | – | – | IXPE/PE pads: the switches aren't soldered, so a pad pushes each one up against its plate clips, and the rest heights vary key to key. |
 | **Feet** | `FEET` in `case-plan-*.dxf` | stick-on rubber or silicone bumpers, about 10 mm across | – | – | – |
 
 **Gasket options.** The figures are for 16 strips of 45 mm² squeezed 25 %;
-the right half's two extra ones add about 1 N of clamp.
+the two short ones add about 1 N of clamp.
 - **Case clamp:** the force on the case screws. The strips above and below each
   tab work in series through the tab, so it's half the sum of all 16.
 - **Flex:** for a 5 N bottom-out in the middle of the keys, and on the softest
-  key, right-click (M1). The next softest are Y at 0.49 mm and the pinky corners
-  at 0.4–0.5 mm. M1 and Y were at 0.8 mm before the left half's side tab moved
-  up beside M1 and the right half got its short tab behind Y.
+  key, Y. Right-click (M1) is at 0.42 mm and the pinky corners are at
+  0.35–0.45 mm. M1 and Y were at 0.7–0.8 mm before the left half's side tab moved up
+  beside M1 and both halves got their short tab behind T and Y.
 
-| Option | Grade | 25 % CFD | Per strip | Case clamp per half | Flex, middle / M1 |
+| Option | Grade | 25 % CFD | Per strip | Case clamp per half | Flex, middle / Y |
 |---|---|---|---|---|---|
-| **Use** | PORON 4701-30-20125-04 (3.18 mm) | 35 kPa (21–55) | 1.6 N | about 13 N | 0.15 / 0.56 mm |
-| Softer | Rogers Inoac LE-20 (3.0 mm) | 20 kPa | 0.9 N | about 7 N | 0.26 / 0.98 mm; a hard press on an edge key lets the top strip go slack, and on M1 it uses up the 1 mm of air over the case foam |
-| Firmer | PORON 4701-40-20125-04 (3.18 mm) | about 80 kPa | 3.6 N | about 29 N | 0.07 / 0.24 mm |
+| **Use** | PORON 4701-30-20125-04 (3.18 mm) | 35 kPa (21–55) | 1.6 N | about 13 N | 0.14 / 0.44 mm |
+| Softer | Rogers Inoac LE-20 (3.0 mm) | 20 kPa | 0.9 N | about 7 N | 0.25 / 0.77 mm; a hard press on an edge key lets the top strip go slack |
+| Firmer | PORON 4701-40-20125-04 (3.18 mm) | about 80 kPa | 3.6 N | about 29 N | 0.06 / 0.19 mm |
 | Don't | solid silicone, Shore 30–40A, 3 mm | – | 18–46 N | 140–370 N | almost none; loads a printed case heavily |
 
 - **Squeeze:** the pockets are drawn for 3.18 mm strips at 25 %. A 3.0 mm LE-20
@@ -112,7 +113,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 
 | Layer | How |
 |---|---|
-| Gaskets | By hand: 32 pieces of 10 × 4.5 mm and two of 10 × 3.7 mm, from strips or sheet, with a printed stop jig. No DXF needed. |
+| Gaskets | By hand: 32 pieces of 10 × 4.5 mm and four of 10 × 3.7 mm, from strips or sheet, with a printed stop jig. No DXF needed. |
 | Case foam | Print `foam-case-*.dxf` at 1:1 (check a 50 mm square first), tape it to the release liner and cut with a fresh blade and a steel rule, in several light passes. A Cricut Maker (up to 2.4 mm) or Silhouette Cameo 5 (up to 3 mm) cuts it from the DXF. |
 | Plate foam | PORON: a Cameo, or by hand with a printed 14 mm jig for the switch holes and leather punches for the standoffs. EVA: send the DXF to CustomKBD, Upgrade Keyboards or Ponoko. |
 
@@ -143,8 +144,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 ## Plate
 
 - `plate-left.dxf` / `plate-right.dxf`: 14.0 mm switch cutouts (0.3 mm
-  corner radius), 2.2 mm standoff holes, eight 10 × 4.5 mm gasket tabs,
-  and on the right half a ninth, 3.7 mm long, behind Y. The
+  corner radius), 2.2 mm standoff holes, eight 10 × 4.5 mm gasket tabs
+  and a ninth, 3.7 mm long, behind T (left) or Y (right). The
   standoffs are grounded on the PCB, so an aluminium plate is grounded through
   them ([grounding.md](grounding.md)). On the
   right half the plate stops at the keys: the trackpad sits over the inner
@@ -154,7 +155,10 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 - Aluminium 5052 or 6061 at 1.5 mm, waterjet/laser. POM or PC for a softer
   bottom-out.
 - **FR4:** `hardware/mechanical/plate-{left,right}/*.kicad_pcb` are
-  board-outline-only KiCad projects. Order them at 1.5 mm with the PCBs.
+  board-outline-only KiCad projects; `generate.py fab` writes their Gerbers.
+  Order them **1.6 mm** thick, since JLC has no 1.5 mm FR4. That is 1.44–1.76 mm
+  with its ±10 %, and the switch clips are made for 1.5 ± 0.1 mm: try a switch
+  in the plate before you build with it. An aluminium plate is the safer choice.
 - **Switch cutouts:** 14.0 +0.1/−0. Undersize cutouts crack switch housings
   or won't take them; ask the plate maker for that tolerance.
 - Like the Corne, the 1.5u thumb key needs no stabiliser.
@@ -178,7 +182,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 |---|---|
 | `OUTER_WALL` | outside of the case: one smooth profile, with a flat back face at the ports |
 | `INNER_WALL` | cavity: PCB outline + 0.75 mm, plus the VGA bay |
-| `GASKET_POCKETS` | tab pockets (tab + 0.5 mm): gasket seat in the tray below, frame above. The one behind Y (right half) runs on into the VGA bay |
+| `GASKET_POCKETS` | tab pockets (tab + 0.5 mm): gasket seat in the tray below, frame above. The one behind T (left) or Y (right) runs on into the VGA bay |
 | `PLATE` | plate outline with tabs, for reference |
 | `ROOF` | where the frame's top covers the cavity, 1.5 mm thick: over the tab, the VGA bay and the USB-C ear, and 0.9 mm wide round the keys. What it leaves open is the keys' opening |
 | `LIP` | where that edge round the keys comes down to 1.0 mm over the plate |
@@ -190,6 +194,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `FLOOR_POCKETS` | 1 mm pockets in the floor top under the USB-C (right half: its courtyard + 1.0 mm) and the encoder's pins (left half: pads + 1.5 mm), corners r ≥ 1.5 |
 | `TRACKPAD` | counterbore for the trackpad's overlay, 1.15 mm deep (right half; TPS65: 55.4 × 71.4 mm) |
 | `TRACKPAD_WELL` | well under it for the pad module and FFC, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
+| `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5): it only saves weight. 3 mm of wall all round, corners r 5 |
 | `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
 | `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
@@ -220,8 +225,8 @@ Milling:
   included. The only exceptions are the port cutouts through the 1.6 mm back
   face (r 1.0). The inner side's gasket pocket is on the 1.5u thumb key's inner
   edge on the right half (below the trackpad) and on the mouse column beside M1
-  on the left. The pocket behind Y goes right through the 3.5 mm ledge between
-  the plate and the VGA bay: a web behind it would be 0.5 mm thick. The tab in
+  on the left. The pocket behind T and Y goes right through the 3.5 mm ledge
+  between the plate and the VGA bay: a web behind it would be 0.5 mm thick. The tab in
   it stops 1.3 mm short of the daughterboard's envelope, so keep the pigtail's
   bend inside that.
 - **Webs:** at least 1.5 mm everywhere in the back face: 1.6 mm between each
@@ -398,7 +403,7 @@ of the 2D plan.
 
 | Part | Height | Contents |
 |---|---|---|
-| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; two 1/4"-20 mounts in bosses; the lower part of the ports and both jackscrew U-slots |
+| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; the pocket under the trackpad (right half); two 1/4"-20 mounts in bosses; the lower part of the ports and both jackscrew U-slots |
 | Frame | 12.6 – 19.1 mm | walls; upper tab pockets up to 16.5 mm; 1.5 mm roof over `ROOF`; the edge round the keys, down to 15.1 mm; the wordmark (left half); trackpad counterbore and well, right through (right half); the upper part of the DE-15 cutout, closing the jackscrew slots |
 
 - **Seam:** at the plate's underside, so the tab sits in the frame's pocket and
@@ -442,8 +447,8 @@ of the 2D plan.
   spot its underside leaves clear (`geometry.mounts`). The PCB generator keeps
   parts out of these spots, the case foam has a relief round each, and the fit
   check fails if a part on the PCB moves onto one.
-- **Weight**, in 6061: about 280 g for the left half and 415 g for the right
-  (the `tapped` build).
+- **Weight**, in 6061: about 280 g for the left half and 345 g for the right
+  (the `tapped` build). The tray's pocket under the trackpad saves 71 g there.
 - **Fit check:** `generate.py case` and `check` build what goes inside as solids
   and fail if any runs into the tray or frame:
   - the PCB, every part under it (from the board file) and the standoff screw heads;
@@ -530,8 +535,6 @@ Not modelled; tell the machinist or add them later:
   unsupported (pressing T2 tipped it forward). Use stick-on feet about 10 mm
   across.
 - A typing-angle wedge, brass weights.
-- Under the trackpad the tray is solid (the wall between the PCB and the
-  outline, about 125 g). A pocket from below would lighten it.
 
 ### Tenting and desk mounting
 
@@ -539,8 +542,9 @@ Every tenting and mounting option uses the two 1/4"-20 sockets under each
 half. It is the camera world's standard thread, shared by tripods, ball heads,
 Arca-Swiss quick-release plates, desk clamps and arms.
 
-- **Sockets:** front to back, in the column gap nearest the half's centre of
-  mass. They are 38.6 mm apart on the left half and 38.2 mm on the right.
+- **Sockets:** front to back, in a column gap near the half's centre of mass
+  (about 5 mm from it on the left half and 15 mm on the right, by estimate).
+  They are 38.6 mm apart on the left half and 38.2 mm on the right.
 - **One socket** takes any single-screw tripod head.
 - **Both sockets** take a two-screw Arca-Swiss plate, which stops the half
   twisting on the mount. That needs a slotted plate or rail, or Arca-Swiss's

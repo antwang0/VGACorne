@@ -31,7 +31,7 @@ The state with the changes below in the boards (rev 0.1 as ordered):
 **Why the jackscrew path alone isn't enough.** An 8 kV discharge peaks near
 30 A in about a nanosecond. The pigtail's two wires are roughly 30 nH in
 parallel, so the case lifts about a kilovolt above PCB ground for that
-nanosecond. Air breaks down at about 3 kV/mm, and the plate tabs sit 0.25 mm
+nanosecond. Air breaks down at about 3 kV/mm, and the plate tabs sit 0.5 mm
 from the frame in their pockets and the PCB edge 0.75 mm from the wall: a
 secondary arc into the sandwich is plausible. A direct bond of a few nH
 cuts that to a tenth, and a grounded plate makes an arc to the plate harmless.
@@ -68,10 +68,10 @@ floor: **Würth WE-SECF 331236362553** (G1, G2 on each half; `vgacorne:
 EMI_Finger_WE-SECF_3.6x2.5mm`). Phosphor bronze, Ni/Sn, 3.6 × 2.5 mm, 5.3 mm
 free height, recommended working height 3.4–5.0 mm. The floor top is at
 3.5 mm and the PCB underside at 7.5 mm, so it works at **4.0 mm at rest and
-3.49 mm under a hard press** (0.51 mm of gasket travel at the worst finger, the
-one nearest right-click, for 5 N there). That is inside its range, so the floor
-pads stay flat, but only 0.09 mm from its short end: a harder press or a thick
-board can squeeze that finger past what Würth recommends. Würth
+3.6 mm under a hard press** (0.4 mm of gasket travel at the worst finger, for
+5 N on the key nearest it). That is inside its range, so the floor
+pads stay flat, but only 0.2 mm from its short end: a much harder press or a thick
+board can squeeze a finger past what Würth recommends. Würth
 gives no force figure; two fingers against the gaskets' ~13 N preload per half
 is a small fraction. No LCSC number: order five from Farnell, RS or Mouser and
 fit them by hand (or leave them off for a printed case). Other candidates
@@ -125,14 +125,14 @@ This applies to the printed case too: with no shielding, the plate is the
 conductor nearest the fingers.
 
 **Plate to case (aluminium).** The standoffs tie the plate to the PCB and the
-spring fingers tie the PCB to the case, but the plate tabs sit 0.25 mm from
+spring fingers tie the PCB to the case, but the plate tabs sit 0.5 mm from
 the frame in their pockets: a direct bond keeps a discharge to the case from
 arcing across that gap. In two pockets per half (`BARE_POCKETS` in the case
 plan, the pair farthest apart) the strip under the tab is **conductive
 fabric-over-foam** (EMI gasket stock, cut to 10 × 4.5 mm, about the PORON's
 3.2 mm and no stiffer) instead of PORON, on a bare pocket floor in the tray.
 The tab above it must be bare too: leave the plate unanodised, or mask both
-of those tabs' undersides. Two soft strips out of 16 or 18 barely change the feel.
+of those tabs' undersides. Two soft strips out of 18 barely change the feel.
 
 **Printed case.** There is no case to bond to; the plate's standoff bond
 above is what matters. The one metal part outside a printed half besides the
@@ -173,10 +173,12 @@ The PCB side is done (2026-11-02), so the boards you order carry it:
 - [x] `mechanical.py` / `case3d.py`: `BARE` (seam face, flange seat) and
       `BARE_FLOOR` (Ø8 pads under G1/G2) in the case plan; the hole drawings
       outline them, list the pads as D1/D2 and carry the masking note.
-- [ ] `bring-up.md`: with a meter, case to USB shell under 1 Ω on the right
+- [x] `bring-up.md`: with a meter, case to USB shell under 1 Ω on the right
       half and under a few ohms on the left through the cable; plate and knob
-      to GND; trackpad sensitivity the same with the case on and off; an
-      ESD-gun test at ±4 kV contact if one is to hand, or a dry-day test.
+      to GND.
+- [ ] On the finished keyboard: trackpad sensitivity the same with the case on
+      and off; an ESD-gun test at ±4 kV contact if one is to hand, or a dry-day
+      test.
 
 Ordering boards **without** these changes is possible with an FR4 or POM
 plate, a plastic knob and the DE-15 flange seat masked: the case is then

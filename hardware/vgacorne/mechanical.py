@@ -35,7 +35,7 @@ class Stack:
     """Z stack-up in mm, measured up from the outside of the case floor."""
     floor: float = 3.5            # bottom tray floor: room for the tripod sockets' bosses 1 mm under the PCB
     case_foam: float = 1.5        # PORON 1.57 mm: thicker leaves too little air once tolerance and adhesive add up
-    foam_gap: float = 1.0         # air between the foam and the lowest parts over it (edge keys flex up to ~0.6 mm)
+    foam_gap: float = 1.0         # air between the foam and the lowest parts over it (edge keys flex up to ~0.45 mm)
     bottom_parts: float = 1.5     # B-side parts over the foam: SOT-23-5/6 1.45 mm max, sensors 1.12 mm
     component_max: float = 3.3    # tallest B-side part (USB-C receptacle, 3.26 mm), over a foam relief
     pcb: float = 1.6
@@ -100,7 +100,7 @@ SWITCH_CUTOUT_R = 0.3
 STANDOFF_HOLE = 2.2
 PLATE_FOAM_SWITCH = 15.0
 TAB_W, TAB_L, TAB_R = 10.0, 4.5, 1.0
-LEDGE_TAB_L = 3.7      # the short tab behind Y: the VGA bay starts 5.0 mm behind the plate there
+LEDGE_TAB_L = 3.7      # the short tabs behind T and Y: the VGA bay starts 5.0 mm behind the plate there
 KEYCAP_SKIRT = 7.0     # keycap skirts above the plate, MX stems at rest...
 KEY_TRAVEL = 4.0       # ...and how far they come down
 WALL_CLEARANCE = 0.75  # plate/PCB edge to inner wall
@@ -116,6 +116,7 @@ MIN_WALL = 3.0         # thinnest wall: behind the gasket pockets
 WALL = TAB_L + 0.5 - WALL_CLEARANCE + MIN_WALL  # walls thick enough to hold the gasket pockets
 PORT_WALL = 1.6        # flat back face at the connectors: plugs only mate fully through a thin panel
 FLOOR_POCKET = 1.0     # extra depth in the floor under the USB-C and the encoder's pins
+PAD_POCKET_R = 5.0     # inside corners of the pocket under the trackpad: a 10 mm cutter clears it
 # Underneath, the zone round the two 1/4"-20 mounts (geometry.mounts) stays
 # clear of feet, 40 mm wide, so a 38 mm Arca plate seats flat. Stick-on feet go
 # near the corners (FEET).
@@ -129,18 +130,18 @@ TOOL_R = 1.5           # smallest radius inside the cavity (3 mm end mill)
 # Gasket tab anchors (Corne frame): a point near the edge; the tab is placed at
 # the closest outline point, pointing outward. The inner side differs: the main
 # half's is on the thumb key's inner edge, below the trackpad; the satellite's on
-# the mouse column, beside M1 (beside the knob it left M1 and T hanging: 0.81 mm
-# under a 5 N press, against 0.57 here).
+# the mouse column, beside M1 (beside the knob it left M1 hanging: 0.78 mm under
+# a 5 N press, against 0.42 with this one and the short one behind T).
 _TAB_ANCHORS = [
     (-140.0, 11.9), (-119.0, -19.0), (-71.4, -26.0),
     (-119.0, 43.0), (-61.9, 59.0), (-41.0, 61.5), (-9.0, 56.5),
 ]
 _INNER_TAB_ANCHOR = {geo.MAIN_SIDE: (-3.0, 45.0), geo.SATELLITE_SIDE: (-2.0, -9.5)}
-# The main half has nothing to hold the plate on the trackpad's side, so a ninth,
-# shorter tab stands behind Y, on the ledge between the plate and the VGA bay. Its
-# pocket runs right through the 3.5 mm ledge: the web left behind it would be
-# 0.5 mm thick.
-_LEDGE_TAB_ANCHOR = {geo.MAIN_SIDE: (-33.3375, -22.0)}
+# A ninth, shorter tab stands behind T (behind Y on the main half, which has
+# nothing else to hold the plate on the trackpad's side), on the ledge between the
+# plate and the VGA bay. Its pocket runs right through the 3.5 mm ledge: the web
+# left behind it would be 0.5 mm thick.
+_LEDGE_TAB_ANCHOR = (-33.3375, -22.0)
 
 
 def _rounded_square(k: geo.Key, size: float, r: float) -> Polygon:
@@ -171,10 +172,8 @@ def _tab(side: str, anchor: tuple[float, float], length: float) -> Polygon:
 
 def gasket_tabs(side: str, through: float = 0.0) -> list[Polygon]:
     """The plate's gasket tabs; ``through`` lengthens the one on the ledge, for its pocket."""
-    tabs = [_tab(side, anchor, TAB_L) for anchor in _TAB_ANCHORS + [_INNER_TAB_ANCHOR[side]]]
-    if side in _LEDGE_TAB_ANCHOR:
-        tabs.append(_tab(side, _LEDGE_TAB_ANCHOR[side], LEDGE_TAB_L + through))
-    return tabs
+    return ([_tab(side, anchor, TAB_L) for anchor in _TAB_ANCHORS + [_INNER_TAB_ANCHOR[side]]]
+            + [_tab(side, _LEDGE_TAB_ANCHOR, LEDGE_TAB_L + through)])
 
 
 def encoder_square(side: str, size: float) -> Polygon | None:
@@ -372,6 +371,22 @@ def _tool_round(poly: Polygon) -> Polygon:
     return poly.buffer(-TOOL_R, join_style="round").buffer(TOOL_R, join_style="round")
 
 
+def pad_pocket(outer: Polygon, inner_wall: Polygon, gasket_pockets: list[Polygon]) -> Polygon:
+    """Main half: a pocket in the tray under the trackpad, from the seam down to the
+    floor, MIN_WALL inside the outline and MIN_WALL from the cavity. The tray was
+    solid there: 71 g of aluminium, where the other half weighs 280 in all."""
+    keep = unary_union([p.buffer(MIN_WALL, join_style="round") for p in [inner_wall, *gasket_pockets]])
+    room = outer.buffer(-MIN_WALL, join_style="round").difference(keep)
+    room = room.buffer(-PAD_POCKET_R, join_style="round").buffer(PAD_POCKET_R, join_style="round")
+    return max(getattr(room, "geoms", [room]), key=lambda p: p.area)
+
+
+def pad_foam(side: str) -> Polygon | None:
+    """Soft foam for that pocket, 0.5 mm smaller all round."""
+    pocket = case(side, floor_access=False).get("TRACKPAD_POCKET")
+    return pocket[0].buffer(-0.5) if pocket else None
+
+
 BARE_PAD_D = 8.0        # bare floor pad under each spring finger (docs/grounding.md)
 FLANGE_SEAT = (32.0, 13.0)  # DE-15 flange face, kept bare on the inside of the back wall
 
@@ -536,6 +551,7 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     if trackpad:
         layers["TRACKPAD"] = trackpad[:1]
         layers["TRACKPAD_WELL"] = trackpad[1:]
+        layers["TRACKPAD_POCKET"] = [pad_pocket(outer, inner_wall, gasket_pockets)]
     layers["MOUNTS"] = [Point(x, y).buffer(geo.MOUNT_BOSS / 2, 64) for x, y in geo.mounts(side)]
     layers["MOUNT_ZONE"] = [mount_zone(side)]
     # Left bare when anodising, so the case is one conductor and bonds to the
@@ -620,14 +636,15 @@ def _dxf(path: Path, layers: dict[str, list[Polygon]]) -> Path:
 
 
 def write_plate_pcb(side: str) -> Path:
-    """FR4 plate as a KiCad board (Edge.Cuts only) -- order it with the PCBs."""
+    """FR4 plate as a KiCad board (Edge.Cuts only) -- order it with the PCBs, 1.6 mm
+    thick: JLC has no 1.5 (STACK.plate, the aluminium one)."""
     import pcbnew
 
     outline, cutouts, holes = plate(side)
     path = OUT / f"plate-{side}" / f"vgacorne-plate-{side}.kicad_pcb"
     path.parent.mkdir(parents=True, exist_ok=True)
     board = pcbnew.NewBoard(str(path))
-    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.5))
+    board.GetDesignSettings().SetBoardThickness(pcbnew.FromMM(1.6))
     for ring in [outline.exterior, *[c.exterior for c in cutouts], *[h.exterior for h in holes]]:
         # Without points under 1 um apart: a segment of no length makes the outline malformed.
         pts = [q for i, q in enumerate(ring.coords[:-1]) if math.dist(q, ring.coords[i - 1 if i else -2]) > 1e-3]
@@ -654,6 +671,8 @@ def write_all() -> list[Path]:
         out.append(_dxf(OUT / f"foam-plate-{side}.dxf", {"OUTLINE": [fo], "CUTOUTS": fcut}))
         co, ccut = case_foam(side, kicad / board / f"vgacorne-{board}.kicad_pcb")
         out.append(_dxf(OUT / f"foam-case-{side}.dxf", {"OUTLINE": [co], "CUTOUTS": ccut}))
+        if (po := pad_foam(side)) is not None:
+            out.append(_dxf(OUT / f"foam-trackpad-{side}.dxf", {"OUTLINE": [po]}))
         out.append(_dxf(OUT / f"case-plan-{side}.dxf", case(side)))
         out.append(write_plate_pcb(side))
     return out
