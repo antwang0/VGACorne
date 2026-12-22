@@ -109,6 +109,10 @@
 #define HE_ENCODER_LEVELS { 0, 2608, 1226, 4095 }
 #define NUM_ENCODERS 1
 
+// The MCU module's status LED, lit when high. Not QMK's Caps Lock indicator: status_led.c
+// shows Caps Lock on it along with faults, calibration and profile changes.
+#define STATUS_LED_PIN C6
+
 // Trackpad: Azoteq TPS65 under a 1 mm overlay, on I2C1 with 4.7k pull-ups on the main PCB.
 #define I2C_DRIVER I2CD1
 #define I2C1_SCL_PIN B6
@@ -118,4 +122,4 @@
 #define I2C1_CLOCK_SPEED 400000
 #define I2C1_DUTY_CYCLE FAST_DUTY_CYCLE_2
 #define AZOTEQ_IQS5XX_TPS65 // landscape; if both axes come out reversed add AZOTEQ_IQS5XX_ROTATION_180
-#define TRACKPAD_RDY_PIN B8 // high while the pad has data to read; not used yet
+#define TRACKPAD_RDY_PIN B8 // high while the pad has data to read, see trackpad_thread.c

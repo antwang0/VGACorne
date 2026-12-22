@@ -359,8 +359,9 @@ on the old code and pass on the new, with either sensor polarity:
       checked.
 - [ ] Check Artery's bootloader note (FAQ0122 / UM0003) for PB8 on the
       AT32F405: it should not be one of the pins the ROM bootloader listens on.
-- [ ] Use RDY in the trackpad thread
-      ([pointing-devices.md](firmware/pointing-devices.md)).
+- [x] QMK reads the trackpad in its own thread, when RDY says so
+      ([pointing-devices.md](firmware/pointing-devices.md)). Not yet seen on a
+      real pad: RDY's level and rhythm, taps, key timing.
 
 ### P1 — Prototype and bring-up
 
@@ -371,14 +372,20 @@ on the old code and pass on the new, with either sensor polarity:
       (especially extending the innermost thumb key) with printed mock-ups.
       Keep plate-to-sensor spacing fixed. Try removable palm rests, low-profile
       tenting on the threaded mounts and a height-adjustable trackpad surround.
-- [ ] Test a light pipe from the module LED. Make calibration and cable faults
-      distinguishable from Caps Lock and profile changes. Flag individual
-      keys with poor calibration in the debug output.
+- [ ] Test a light pipe from the module LED: it sits under the trackpad, with no
+      window in the case.
+- [x] Calibration, cable faults, key problems and profile changes each have
+      their own rhythm on the LED, apart from Caps Lock, and `HE_DBG` names the
+      keys with a poor calibration ([status LED](firmware/README.md#status-led)).
+      At bring-up, check `HE_ODD_REST` against real rest values.
 
 ### P2 — Firmware, power and serviceability
 
-- [ ] Add per-key rapid trigger alongside per-key actuation and save typing
-      and gaming profiles. Test separate settings for modifiers and thumbs.
+- [x] QMK: per-key actuation and rapid trigger, in a typing and a gaming
+      profile ([README](firmware/README.md#profiles-and-per-key-settings)).
+      Modifiers, layer keys and mod-taps start without rapid trigger. libhmk has
+      its own.
+- [ ] Try the gaming profile's defaults (1.0 mm, 0.3 mm) on real switches.
 - [ ] Measure USB current during enumeration, typing, idle and suspend.
       Compare with the [power budget](docs/architecture.md#power-budget-usb-500-ma),
       including the older DRV5055 estimate of 550 mA worst case. Evaluate
@@ -409,9 +416,7 @@ Details are in the linked docs.
       the `BARE` areas.
       Not modelled yet: a typing angle, lightening under the trackpad.
 - [ ] **QMK:**
-  - Move the trackpad reads to their own thread
-    ([pointing-devices.md](firmware/pointing-devices.md)).
-  - Add VIA, per-key actuation and DKS/SOCD
+  - Add VIA and DKS/SOCD
     ([firmware/README.md](firmware/README.md)).
 - [ ] **libhmk:** add the rotary encoder and the trackpad
       ([pointing-devices.md](firmware/pointing-devices.md)).

@@ -34,12 +34,13 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
         _______, _______
     ),
     // Hold both layer keys (or raise and the key beside it). Left: hall-effect
-    // tuning. Right: media, Caps Lock (lights the module's LED), console output
-    // and a bootloader key of its own.
+    // tuning, the profile switch (HE_PROF) and picking single keys to tune
+    // (HE_KEY). Right: media, Caps Lock (lights the module's LED), the profile
+    // switch and console output again, and a bootloader key of its own.
     [_ADJUST] = LAYOUT(
         QK_BOOT, KC_F1,   KC_F2,   KC_F3,   KC_F4,   KC_F5,        KC_F6,   KC_F7,   KC_F8,   KC_F9,   KC_F10,  KC_F11,
         HE_CALB, HE_ACTD, HE_ACTU, HE_RTTG, HE_RTSD, HE_RTSU,      KC_MPRV, KC_VOLD, KC_VOLU, KC_MNXT, KC_CAPS, KC_F12,
-        HE_DBG,  XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX, XXXXXXX,      KC_MPLY, KC_MUTE, XXXXXXX, XXXXXXX, HE_DBG,  QK_BOOT,
+        HE_DBG,  HE_PROF, HE_KEY,  HE_DFLT, XXXXXXX, XXXXXXX,      KC_MPLY, KC_MUTE, XXXXXXX, HE_PROF, HE_DBG,  QK_BOOT,
                                    _______, _______, _______,      _______, _______, _______,
         _______, _______
     ),

@@ -1,12 +1,26 @@
 #!/bin/sh
-# Host test of the hall-effect matrix logic (no hardware or ARM toolchain needed).
+# Host tests of the keyboard's own code (no hardware or ARM toolchain needed).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 kb="$here/../keyboards/vgacorne"
 out=$(mktemp -d)
-cc -std=gnu11 -Wall -Wextra -O1 -I"$here/stubs" -I"$kb" \
-    "$here/test_he_matrix.c" "$kb/he_matrix.c" -o "$out/test_he_matrix" -lm
-"$out/test_he_matrix"
+trap 'rm -rf "$out"' EXIT
+
+# build_run <keyboard dir> <test> <sources...>
+build_run() {
+    dir=$1 name=$2 srcs=; shift 2
+    for f; do srcs="$srcs $dir/$f"; done
+    # shellcheck disable=SC2086
+    cc -std=gnu11 -Wall -Wextra -O1 -DQMK_KEYBOARD_H='"quantum.h"' -DPOINTING_DEVICE_ENABLE \
+        -I"$here/stubs" -I"$dir" "$here/$name.c" $srcs -o "$out/$name" -lm
+    "$out/$name"
+}
+
+echo "--- hall-effect matrix"; build_run "$kb" test_he_matrix he_matrix.c
+echo "--- settings and profiles"; build_run "$kb" test_he_config he_config.c he_matrix.c status_led.c
+echo "--- status LED"; build_run "$kb" test_status_led status_led.c
+echo "--- trackpad thread"; build_run "$kb" test_trackpad_thread trackpad_thread.c
+
 # The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored,
 # and its filter and setting floors (as circuits.SENSOR would generate them).
 mkdir "$out/kb" && cp "$kb"/*.c "$kb"/*.h "$out/kb/"  # a quoted include looks beside the .c first
@@ -19,8 +33,8 @@ sed -i -e "s/^#define HE_INVERT_ADC .*/#define HE_INVERT_ADC $1/" -e "s/^#define
     -e "s/^#define HE_MIN_ACTUATION .*/#define HE_MIN_ACTUATION $3/" \
     -e "s/^#define HE_MIN_RT_SENSITIVITY .*/#define HE_MIN_RT_SENSITIVITY $4/" "$out/kb/he_wiring.h"
 grep -q "^#define HE_FILTER_SHIFT $2" "$out/kb/he_wiring.h" || { echo "he_wiring.h has no HE_FILTER_SHIFT"; exit 1; }
-cc -std=gnu11 -Wall -Wextra -O1 -I"$here/stubs" -I"$out/kb" \
-    "$here/test_he_matrix.c" "$out/kb/he_matrix.c" -o "$out/test_he_matrix" -lm
-"$out/test_he_matrix" > "$out/log" || { cat "$out/log"; exit 1; }
-tail -1 "$out/log"
-rm -rf "$out"
+for t in "test_he_matrix he_matrix.c" "test_he_config he_config.c he_matrix.c status_led.c"; do
+    # shellcheck disable=SC2086
+    build_run "$out/kb" $t > "$out/log" || { cat "$out/log"; exit 1; }
+    tail -1 "$out/log"
+done

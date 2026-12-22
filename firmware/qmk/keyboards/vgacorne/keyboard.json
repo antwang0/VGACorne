@@ -30,9 +30,6 @@
     "custom_lite": true
   },
   "debounce": 0,
-  "indicators": {
-    "caps_lock": "C6"
-  },
   "eeprom": {
     "driver": "wear_leveling",
     "wear_leveling": {
@@ -69,6 +66,18 @@
     {
       "key": "HE_DBG",
       "label": "HE: toggle raw-value console output"
+    },
+    {
+      "key": "HE_PROF",
+      "label": "HE: switch between the typing and gaming profiles"
+    },
+    {
+      "key": "HE_KEY",
+      "label": "HE: hold and tap keys to tune just those"
+    },
+    {
+      "key": "HE_DFLT",
+      "label": "HE: back to the profile's defaults (all keys: hold for a second)"
     }
   ],
   "layouts": {

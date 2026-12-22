@@ -440,13 +440,14 @@ int main(void) {
     press_to(0, 0, 0.0);
 
     // --- Settings floors: nothing shallower than the sensor's noise allows. ---
-    s       = *he_get_settings();
+    s       = he_get_key_settings(0, 0);
     s.actuation      = 6;
     s.rt_sensitivity = 1;
     s.flags          = 0xFF;
     he_set_settings(&s);
-    CHECK(he_get_settings()->actuation == HE_MIN_ACTUATION && he_get_settings()->rt_sensitivity == HE_MIN_RT_SENSITIVITY
-              && he_get_settings()->flags == (HE_FLAG_RAPID_TRIGGER | HE_FLAG_RT_CONTINUOUS),
+    const he_settings_t floored = he_get_key_settings(4, 1);
+    CHECK(floored.actuation == HE_MIN_ACTUATION && floored.rt_sensitivity == HE_MIN_RT_SENSITIVITY
+              && floored.flags == (HE_FLAG_RAPID_TRIGGER | HE_FLAG_RT_CONTINUOUS),
           "settings below the floors (or unknown flags) are clamped");
     s = (he_settings_t)HE_DEFAULT_SETTINGS;
     s.actuation = HE_MIN_ACTUATION;
@@ -538,6 +539,128 @@ int main(void) {
     CHECK(down(0, 5), "held through calibration: the key works");
     press_to(0, 5, 0.0);
     CHECK(pressed_count() == 0, "and nothing is left pressed");
+
+    // --- Every key has settings of its own. ---
+    s                = (he_settings_t)HE_DEFAULT_SETTINGS;
+    s.actuation      = 160;
+    he_set_key_settings(1, 2, &s); // deeper than the others
+    s.actuation = 64;
+    s.flags     = HE_FLAG_RAPID_TRIGGER;
+    he_set_key_settings(1, 3, &s); // shallower, with rapid trigger
+    for (int c = 2; c <= 4; c++) { // teach all three their bottom-out
+        press_to(1, c, 1.0);
+        press_to(1, c, 0.0);
+    }
+    for (int c = 2; c <= 4; c++) travel[1][c] = 0.30;
+    scan_ms(15);
+    CHECK(!down(1, 2) && down(1, 3) && !down(1, 4), "per key: only the shallow one presses at 1.2 mm");
+    for (int c = 2; c <= 4; c++) travel[1][c] = 0.50;
+    scan_ms(15);
+    CHECK(!down(1, 2) && down(1, 3) && down(1, 4), "per key: then the default one, not the deep one");
+    for (int c = 2; c <= 4; c++) travel[1][c] = 0.80;
+    scan_ms(15);
+    CHECK(down(1, 2) && down(1, 3) && down(1, 4), "per key: then all three");
+    for (int c = 2; c <= 4; c++) travel[1][c] = 0.66;
+    scan_ms(15);
+    CHECK(down(1, 2) && !down(1, 3) && down(1, 4), "per key: a short lift releases the one with rapid trigger only");
+
+    // --- The settings change under held keys (a profile switch). ---
+    s = (he_settings_t)HE_DEFAULT_SETTINGS;
+    he_set_settings(&s);
+    scan_ms(15);
+    CHECK(!down(1, 3) && down(1, 4), "profile switch: a key that rapid trigger released isn't pressed again");
+    s.flags = HE_FLAG_RAPID_TRIGGER;
+    he_set_settings(&s);
+    scan_ms(15);
+    // Key 4 went to 0.80 and back to 0.66 with a fixed point: that lift is over.
+    CHECK(down(1, 4), "profile switch: a key held through it stays down when rapid trigger comes on");
+    for (int c = 2; c <= 4; c++) travel[1][c] = 0.0;
+    scan_ms(15);
+    press_to(1, 3, 0.60);
+    CHECK(down(1, 3) && pressed_count() == 1, "profile switch: the key released before works once it has been up");
+    press_to(1, 3, 0.0);
+    s.flags = 0;
+    he_set_settings(&s);
+
+    s.flags = HE_FLAG_RAPID_TRIGGER;
+    he_set_settings(&s);
+    press_to(1, 4, 1.0); // rapid trigger notes the deepest point ...
+    s.flags = 0;
+    he_set_settings(&s);
+    press_to(1, 4, 0.66); // ... the key eases off while its point is fixed ...
+    s.flags = HE_FLAG_RAPID_TRIGGER;
+    he_set_settings(&s);
+    scan_ms(15);
+    CHECK(down(1, 4), "profile switch: ... and that doesn't count as a lift afterwards");
+    press_to(1, 4, 0.0);
+    s.flags = 0;
+    he_set_settings(&s);
+
+    // --- What the status LED and HE_DBG report. ---
+    CHECK(he_problem_count() == 0 && !he_calibrating(), "sound keys: no problems reported");
+    const he_key_info_t sound = info(2, 1);
+    offset[2][1]              = HE_INVERT_ADC ? -200 : 200; // no magnet: nearer mid-supply; here, deeper
+    he_recalibrate(1u << 2);
+    CHECK(he_calibrating(), "calibrating is reported");
+    scan_ms(700);
+    CHECK(!he_calibrating() && info(2, 1).problem == HE_KEY_ODD_REST && he_problem_count() == 1,
+          "a rest value far from the others is reported, on that key alone");
+    offset[2][1] = HE_INVERT_ADC ? -2400 : 1500; // the sensor's output shorted to a rail
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    CHECK(info(2, 1).problem == HE_KEY_RAIL && he_problem_count() == 1, "a key at a supply rail is reported");
+    offset[2][1] = 0;
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    CHECK(info(2, 1).problem == HE_KEY_OK && abs((int)info(2, 1).rest - (int)sound.rest) <= 2, "repaired: no longer reported");
+    travel[2][1] = 1.0; // held down through calibration
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    CHECK(info(2, 1).problem == HE_KEY_ODD_REST, "held through calibration: reported");
+    travel[2][1] = 0.0;
+    scan_ms(200);
+    CHECK(he_problem_count() == 0, "held through calibration: no longer once it is let go");
+    // Never still: 3 s of trembling, then the calibration runs out of time and
+    // takes the least pressed reading. With the finger gone the key is back there.
+    he_recalibrate(1u << 2);
+    for (int i = 0; i < 320; i++) {
+        offset[2][1] = i % 2 ? -50 : 0; // deeper, whichever way the sensor reads
+        scan_ms(10);
+    }
+    offset[2][1] = 0;
+    scan_ms(300);
+    CHECK(!he_calibrating() && info(2, 1).problem == HE_KEY_UNSTEADY && he_problem_count() == 1, "a key that never kept still is reported");
+    scan_ms(3000);
+    CHECK(he_problem_count() == 0, "never kept still: no longer once it has kept near rest");
+    // The same, but that reading was no true rest: it stays reported until recalibrated.
+    he_recalibrate(1u << 2);
+    for (int i = 0; i < 320; i++) {
+        offset[2][1] = i % 2 ? 50 : 0;
+        scan_ms(10);
+    }
+    offset[2][1] = 0;
+    scan_ms(5000);
+    CHECK(info(2, 1).problem == HE_KEY_UNSTEADY, "never kept still, rest value off: reported for as long as it is");
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    CHECK(he_problem_count() == 0, "recalibrated: no longer");
+
+    // Why the other half is missing: right from the start, and as it changes.
+    cable_plugged = false;
+    matrix_init_custom();
+    scan_ms(20);
+    CHECK(!he_remote_connected() && he_link_fault() == HE_LINK_NO_CABLE, "started without the cable: says so");
+    scan_ms(700);
+    CHECK(!he_calibrating() && he_problem_count() == 0, "no cable: its keys are neither calibrating nor a problem");
+    satellite_powered = false;
+    cable_plugged     = true;
+    scan_ms(20);
+    CHECK(!he_remote_connected() && he_link_fault() == HE_LINK_SILENT, "cable in but no power: the reason follows");
+    satellite_powered = true;
+    scan_ms(20);
+    CHECK(he_remote_connected() && he_calibrating(), "power there: calibrating");
+    scan_ms(700);
+    CHECK(!he_calibrating() && he_problem_count() == 0 && pressed_count() == 0, "and done");
 
     printf("all passed\n");
     return 0;

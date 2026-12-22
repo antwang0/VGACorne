@@ -70,6 +70,11 @@ read by stock libhmk but never applied (it defines `ACTUATION_POINT`, the code
 uses `DEFAULT_ACTUATION_POINT`). The patch fixes that; we set 96 (1.5 mm), the
 same as QMK, instead of libhmk's 128.
 
+**Per-key settings and profiles** come with libhmk: each of its four profiles
+has an actuation point and rapid trigger per key, set in hmkconf and switched
+with `PF(0..3)` on the adjust layer. All four start with the same settings.
+libhmk doesn't drive the status LED.
+
 **Settings floor.** libhmk takes any actuation point or rapid-trigger step
 from hmkconf. Below about 0.3 mm (actuation) and 0.1 mm (rapid trigger) with the
 DRV5055, or 0.5 and 0.2 mm with the MT9102ET, keys fire on sensor noise.
@@ -121,16 +126,19 @@ QMK has no hall-effect support, so the keyboard brings its own analog matrix
 ```
 qmk/keyboards/vgacorne/
   he_matrix.c/.h     scan, filtering, calibration and rest tracking, travel curve,
-                     fixed actuation + rapid trigger, rotary encoder
-  vgacorne.c         HE settings and learned bottom-out spans in EEPROM, HE_* keycodes,
-                     early pin setup, bring-up console output
+                     fixed actuation + rapid trigger per key, rotary encoder
+  he_config.c/.h     the typing and gaming profiles, HE_* keycodes, and saving them and the
+                     learned bottom-out spans
+  trackpad_thread.c/.h  the trackpad, read in a thread of its own
+  status_led.c/.h    what the module's LED shows
+  vgacorne.c         glue: early pin setup, QMK's hooks, bring-up console output
   keyboard.json      generated: layout with matrix positions traced from the schematics
   he_wiring.h        generated: pins, ADC channels, remote rows, cable detect, the sensor's
                      filter and setting floors, curve table, rotary encoder channel and
-                     levels, trackpad settings
-  rules.mk           generated: matrix source + the trackpad's QMK driver
+                     levels, status LED, trackpad settings
+  rules.mk           generated: the sources + the trackpad's QMK driver
   config.h, halconf.h, mcuconf.h, keymaps/default (keymap.c, rules.mk)
-qmk/tests/           host test of he_matrix.c against simulated sensors (./run.sh)
+qmk/tests/           host tests against simulated sensors, storage, clock and trackpad (./run.sh)
 ```
 
 Matrix row = ADC input, column = mux channel. One scan steps all eight mux
@@ -160,7 +168,13 @@ Per key:
   grown), so strong switches actuate at the right depth from the first press
   after the next power-up.
 - **Actuation:** fixed point with 8 units of hysteresis (released halfway up
-  for points too shallow to leave that much), or rapid trigger.
+  for points too shallow to leave that much), or rapid trigger. Each key has its
+  own settings, in each of two [profiles](#profiles-and-per-key-settings).
+- **Problems:** a key that calibrated at a supply rail, whose rest value is more
+  than 120 counts (`HE_ODD_REST`) from the middle of the others, or that never
+  kept still is reported by the status LED and `HE_DBG`. It still works as well
+  as it can. The 120 is an estimate from the magnets' tolerance: check it
+  against real rest values at bring-up.
 
 It uses `DET` (PC4) to hold the satellite half released while the VGA cable is
 out and to recalibrate it when the cable comes back, as libhmk does with
@@ -177,9 +191,51 @@ file drives PA5 (its LED) low and gives PA2/PA3 to USART2. Those are mux
 outputs here, so `early_hardware_init_post()` makes PA0-PA5 analog right after
 the clocks start, before anything else runs.
 
-**Status LED.** The module's red LED (PC6) is QMK's caps-lock indicator. It
-sits under the trackpad, so it is a bring-up aid: toggle caps lock to see
-that the firmware runs and the host talks to it.
+### Profiles and per-key settings
+
+There are two profiles, and each holds an actuation point, rapid trigger on or
+off, and its sensitivity for every key:
+
+| Profile | Starts with |
+|---|---|
+| Typing | 1.5 mm, no rapid trigger, on every key |
+| Gaming | 1.0 mm and 0.3 mm rapid trigger, except on modifiers, layer keys and mod-taps, which keep the fixed 1.5 mm: a small wobble shouldn't let go of Shift |
+
+All keys below are on the adjust layer.
+- **Switch:** `HE_PROF` (beside `HE_DBG`, on either half). The status LED
+  flashes once for typing and twice for gaming. A key held meanwhile stays as
+  it is. The profile is remembered.
+- **Tune every key:** `HE_ACTU`, `HE_ACTD`, `HE_RTSU`, `HE_RTSD` step each key
+  from where it is, so differences between keys are kept. `HE_RTTG` switches rapid
+  trigger off if any key has it on, else on for all of them.
+- **Tune single keys:** hold `HE_KEY` and tap the keys (they type nothing; a second
+  tap takes one out again). From then on the tuning keys change only those.
+  Tapping `HE_KEY` alone goes back to every key, and so do 30 s without tuning.
+- **Defaults:** `HE_DFLT` puts the picked keys back to the profile's defaults.
+  With none picked, hold it for a second to reset the whole profile.
+
+Tuning changes the active profile only. It is saved 2 s after the last step.
+
+Firmware built before 2026-12-22 stored one setting for all keys in another
+format: it isn't read, and both profiles start from their defaults.
+
+### Status LED
+
+The module's red LED (PC6) has a rhythm for each state:
+
+| Light | Meaning |
+|---|---|
+| steady | Caps Lock |
+| fast flicker | calibrating: hands off the keys |
+| short blinks, then a pause | the left half is missing. 1: no cable or supply, 2: silent, 3: analog line, 4: select line, 5: supply sag ([the checks](../docs/architecture.md#signal-chain-details)) |
+| slow, even: 1 s on, 1 s off | a key has a problem: `HE_DBG` says which and what |
+| one or two long flashes, once | switched to the typing or gaming profile |
+
+With Caps Lock on, a rhythm shows as gaps in the light. If several apply, the most
+pressing one shows: profile, calibrating, left half, key. Using the right half
+on its own therefore blinks once every 1.6 s for as long as the cable is out.
+The LED sits under the trackpad and has no window in the case, so for now you
+see it with the pad out.
 
 **Trackpad.** The optional trackpad beside Y/H/N is chosen in
 `hardware/vgacorne/trackpad.py`. Its QMK driver and settings are generated
@@ -191,8 +247,11 @@ into `rules.mk` and `he_wiring.h`, and it runs on I2C1 (PB6/PB7) at 400 kHz.
 - **Buttons:** the left half's mouse column has right click beside T and
   left click beside G, with the rotary encoder below; the lower layer's left
   home row has all three buttons too.
-- **Without a pad:** the driver's one failed init costs about 0.1–0.3 s at
-  boot.
+- **Own thread:** the pad is read outside the key scan, when its data-ready
+  line (PB8) says it has something, so it can't hold up the keys. Details in
+  [pointing-devices.md](pointing-devices.md#qmk-trackpad-in-its-own-thread).
+- **Without a pad:** the thread looks for it five times, a second apart, then
+  ends. Booting doesn't wait for it.
 
 **Rotary encoder.** Its two contacts are summed into one of four voltages on
 the left half's last spare mux channel (see
@@ -213,16 +272,20 @@ make vgacorne:default:flash                     # hold BOOT while plugging in fi
 
 Built against QMK master (September 2026) with GCC 15: 38.1 KB with the
 TPS65 driver and the rotary encoder, no warnings. Rebuilt on 2026-12-22 (QMK
-`8994cbe`, GCC 13.2) with the left half's fault checks: 39.1 KB, no warnings.
+`8994cbe`, GCC 13.2) with the profiles, trackpad thread and light patterns:
+43.1 KB, no warnings; also with the Cirque pad and with `CONSOLE_ENABLE = yes`.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |
 |---|---|
-| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm; no shallower than 0.3 mm, 0.5 mm with the MT9102ET) |
+| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (no shallower than 0.3 mm, 0.5 mm with the MT9102ET) |
 | `HE_RTTG` | rapid trigger on/off |
 | `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm; no finer than 0.1 mm, 0.2 mm with the MT9102ET) |
+| `HE_PROF` | switch between the typing and gaming profiles |
+| `HE_KEY` | hold and tap keys to tune just those; tap alone for every key again |
+| `HE_DFLT` | picked keys: back to the profile's defaults; none picked: hold 1 s to reset every key |
 | `HE_CALB` | on release: recalibrate every key (hands off for half a second) and forget the learned bottom-out spans |
-| `HE_DBG` | print raw/rest/bottom/distance per key (`CONSOLE_ENABLE = yes`, `qmk console`) |
+| `HE_DBG` | print raw/rest/bottom/distance and any problem per key, the left half's last fault and the trackpad's reads (`CONSOLE_ENABLE = yes`, `qmk console`) |
 
 The layout macro is `LAYOUT`: the Corne's 42 keys in `LAYOUT_split_3x6_3`
 order, then the two mouse-column keys.
@@ -235,13 +298,11 @@ legacy driver only has presets for the F401/F411, which share its sector
 layout; `config.h` supplies the F446 values.
 
 **Not done yet:**
-- Trackpad reads in their own thread, so they can't hold up the key scan, and
-  the fix for QMK's Azoteq tap bug. Planned in
-  [pointing-devices.md](pointing-devices.md), along with rotary-encoder and
-  trackpad support for libhmk.
 - VIA / Vial configuration. Settings are keycode-driven for now.
-- Per-key actuation, DKS and SOCD. Keychron's GPL-2+ `analog_matrix` module
-  has these and could be merged in.
+- DKS and SOCD. Keychron's GPL-2+ `analog_matrix` module has these and could be
+  merged in.
+- For libhmk: the rotary encoder and trackpad, planned in
+  [pointing-devices.md](pointing-devices.md).
 - Fitting the travel curve (`travel_curve` in `SENSOR`) to our sensor and
   magnet. The default was fitted for GEON Raw HE switches with OH49E sensors.
 
@@ -262,6 +323,6 @@ Left Alt is key 41 on the base layer. libhmk keycodes can't carry Shift, so
 its raise layer has the digits and the unshifted symbols (Shift + raise gives
 the rest), where QMK's has the shifted symbols. Adjust has `SP_BOOT` on keys 0
 and 35, Caps Lock on key 22 and profile switching `PF(0..3)`; QMK's has
-`QK_BOOT` in the same places, the `HE_*` keys on the left and `HE_DBG` on key
-34. Change everything else in [hmkconf](https://hmkconf.com): keymaps,
+`QK_BOOT` in the same places, the `HE_*` keys on the left, and `HE_PROF` and
+`HE_DBG` again on keys 33 and 34. Change everything else in [hmkconf](https://hmkconf.com): keymaps,
 actuation points, rapid trigger, tap-hold.

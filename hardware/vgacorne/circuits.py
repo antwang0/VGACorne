@@ -333,7 +333,7 @@ def test_points(block="test") -> list[Part]:
 
 
 def status_led(block="mcu") -> list[Part]:
-    """On each MCU module: a red LED on PC6 for the firmware (QMK: caps lock).
+    """On each MCU module: a red LED on PC6 for the firmware (QMK: caps lock and faults).
     It is under the trackpad once that is fitted, so it is a bring-up aid."""
     return [
         R("R4", "1k", "LED", "LED_A", block, description="Status LED: 1.3 mA"),

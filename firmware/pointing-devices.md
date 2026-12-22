@@ -1,93 +1,69 @@
 # Pointing devices: status and plans
 
 Where the trackpad, the rotary encoder and the mouse-button keys stand in each
-firmware, what is known to be wrong, and the planned fixes. Nothing here is
-implemented yet unless it says so. Checked against QMK master `b1aea255`
+firmware, and the plans for what is missing. Nothing under *libhmk* here is
+implemented yet. Checked against QMK master `b1aea255`
 (September 2026) and libhmk `main` `ad426f0` (July 2026).
 
 | | QMK, STM32F446 module (1 kHz) | libhmk, AT32F405 module (8 kHz) |
 |---|---|---|
 | Mouse-button keys (42, 43) | works | works (`MS_BTN1`/`MS_BTN2`) |
 | Rotary encoder | works | not supported: [plan](#libhmk-rotary-encoder) |
-| Trackpad | works, blocking reads: [plan](#qmk-trackpad-in-its-own-thread) | not supported: [plan](#libhmk-trackpad) |
+| Trackpad | works, [in its own thread](#qmk-trackpad-in-its-own-thread) | not supported: [plan](#libhmk-trackpad) |
 
 The hardware is the same for both modules; every gap below is firmware.
 
-## The problem: blocking trackpad reads
-
-QMK's `azoteq_iqs5xx` driver polls the pad every 11 ms
-(`AZOTEQ_IQS5XX_REPORT_RATE` + 1). Each poll reads 10 bytes of base data and
-then writes the end-of-communication register, about 15 bytes on the bus or
-~0.45 ms at 400 kHz. The calls are blocking: QMK's main loop, which also runs
-our hall-effect matrix scan, waits until they finish.
-
-- **Normal case:** keys are held up ~0.45 ms every 11 ms. At 1 kHz that
-  mostly goes unnoticed.
-- **Clock stretching:** the IQS5xx holds SCL low when it is addressed outside
-  its communication window. Its RDY pin says when to read: it is wired to PB8
-  (`TRACKPAD_RDY_PIN` in `he_wiring.h`), but QMK's driver has no use for it, so
-  today it still polls blind. The worst case is the
-  driver's `AZOTEQ_IQS5XX_TIMEOUT_MS`, 10 ms, and keys wait that long too.
-  How often this happens with our polling pattern is **not measured**.
-
-**At bring-up:** build with `CONSOLE_ENABLE = yes` and
-`POINTING_DEVICE_DEBUG`; the driver prints a warning with the pad's cycle
-time whenever it misses its report rate. Time the polls with a logic analyser
-on PB6/PB7 if you have one.
-
-## QMK: known tap bug
-
-From reading the code (not confirmed on hardware): in QMK master,
-`azoteq_iqs5xx_get_report()` starts from the button state of the previous
-report. `pointing_device_send()` keeps buttons between reports, and the driver
-sets button 1 on a tap but never clears it. So a tap may leave the left button
-held until a mouse-button key is pressed and released. It came in with PR
-#26248 (June 2026); PR #26357, which described the risk, was closed unmerged.
-The Cirque driver releases its buttons properly. The thread wrapper below fixes
-it as a side effect.
-
 ## QMK: trackpad in its own thread
 
-QMK runs on ChibiOS. ChibiOS's I2C driver is interrupt/DMA-driven, and
-`i2cMasterTransmitTimeout()` only suspends the calling thread. Moving the pad
-reads to a worker thread means only that thread waits; the key scan never does.
+Implemented in `trackpad_thread.c` (2026-12-22); host-tested, not yet run on a
+real pad.
 
-Plan, about 100–150 lines, one new file (e.g. `trackpad_thread.c`):
+**Why.** QMK reads a trackpad from its main loop, which also runs our
+hall-effect matrix scan, and waits until the bus is done. For the
+`azoteq_iqs5xx` driver that is about 15 bytes, ~0.45 ms at 400 kHz, every 11 ms.
+If the pad is addressed outside its communication window it holds the clock
+low, and keys wait up to the driver's `AZOTEQ_IQS5XX_TIMEOUT_MS`, 10 ms.
 
-1. **Custom driver.** Set `POINTING_DEVICE_DRIVER = custom` in the generated
-   `rules.mk` (`hardware/vgacorne/qmk.py`). Compile the stock driver source
-   (`drivers/sensors/azoteq_iqs5xx.c` or the Cirque one, following
-   `trackpad.MODEL`) and set `I2C_DRIVER_REQUIRED = yes`.
-2. **Init.** `pointing_device_driver_init()` runs the stock driver's init in
-   the main thread at boot (blocking is fine there), then starts the worker.
-3. **Worker thread** (`chThdCreateStatic`, ~512 B stack), in a loop:
-   - sleep until the next poll (~10 ms), then wait for `TRACKPAD_RDY_PIN` to go
-     high (check it every 1 ms, give up after ~20 ms), so the pad is only
-     addressed inside its window and never has to stretch the clock. Set the
-     pin to `setPinInputLow()`: with no pad fitted it floats. Look at RDY with
-     a scope first: that it is high while data is ready comes from Azoteq's
-     AZD067 as quoted in search results, not from reading the datasheet;
-   - call the stock `…_get_report()` with an empty report, so it can't carry
-     old buttons (the tap-bug fix);
-   - under `chSysLock()`, add X/Y/H/V into an accumulator and store the
-     current button state;
-   - retry the stock init if it failed at boot, e.g. when the pad was plugged
-     in late.
-4. **Priority.** The worker must run *above* the main thread
-   (`NORMALPRIO + 1`). QMK's main loop never sleeps, so a lower-priority
-   thread would never run. The worker is asleep, or waiting on the I2C
-   interrupt, almost all the time, so it doesn't take time from the keys.
-5. **Main thread.** `pointing_device_driver_get_report()` takes the
-   accumulated movement, clears it and returns it with the latest buttons, in
-   microseconds. Define `POINTING_DEVICE_TASK_THROTTLE_MS` as 1 in `config.h`
-   (the Azoteq header otherwise sets it to 11) so reports go out as soon as
-   there is data.
-6. Nothing else in our firmware uses I2C (settings live in flash), so the bus
-   needs no locking.
+**How.** QMK runs on ChibiOS, whose I2C driver moves the bytes by DMA and
+suspends only the thread that asked.
+- **Any pad:** the thread puts itself in front of QMK's stock driver for the pad
+  (`pointing_device_driver`), so `POINTING_DEVICE_DRIVER` in `rules.mk` stays as
+  generated and the Cirque works the same way.
+- **Data ready:** the thread sleeps until the pad's RDY line (PB8,
+  `TRACKPAD_RDY_PIN`) goes high, then reads, so it addresses the pad inside its
+  window. Linux's IQS5xx driver
+  documents RDY as active-high ([binding](https://kernel.org/doc/Documentation/devicetree/bindings/input/touchscreen/iqs5xx.txt),
+  [driver](https://sources.debian.org/src/linux/6.18.5-1/drivers/input/touchscreen/iqs5xx.c));
+  we haven't seen it on our own pad yet.
+  The Cirque's FFC has no such line wired, so it is read every 10 ms.
+- **If that line fails:** after 20 ms without a sign it reads anyway, as QMK
+  would, so the pad still works, only less smoothly. `HE_DBG` counts those reads
+  as "without its data-ready line". QMK sets the pad to report every 10 ms, finger
+  or not, so that count should stay near 0.
+- **Main loop:** it collects the movement added up since last time, every
+  millisecond, without touching the bus. What doesn't fit one USB report goes
+  into the next.
+- **Priority:** one above the main loop, which never sleeps for long. The
+  thread rests 5 ms after each read, so not even a stuck RDY line can starve the
+  keys.
+- **Start-up:** the thread also does the pad's init, up to five tries a
+  second apart, so booting doesn't wait for it. A pad plugged in later needs
+  a USB re-plug.
+- **Sleep:** the pad is left alone while the computer sleeps.
+- **Shared bus:** a display or sensor on the expansion pads would need
+  locking: nothing else uses I2C today.
 
-Test on hardware: tap-to-click presses and releases, two-finger scroll, and
-key timing with the pad busy (console or logic analyser). Compare against the
-blocking build.
+**Tap bug in QMK, worked around.** From reading the code (not confirmed on
+hardware): `azoteq_iqs5xx_get_report()` starts from the previous report's
+buttons, sets button 1 on a tap and never clears it, so a tap may leave the
+left button held until a mouse-button key is pressed and released. It came in
+with PR #26248 (June 2026); PR #26357, which described the risk, was closed
+unmerged. The thread hands the driver an empty report each time, so a tap ends
+with the next reading. The Cirque driver releases its buttons properly.
+
+**To test on hardware:** RDY's level and rhythm, tap-to-click pressing and
+releasing, two-finger scroll, and key timing with the pad busy
+([bring-up](../docs/bring-up.md#trackpad-optional-qmk)).
 
 ## libhmk: rotary encoder
 

@@ -208,8 +208,24 @@ trackpad, so its address must differ, and it needs QMK: libhmk has no I2C
 devices.
 
 **Status LED.** The module's red LED is on PC6 and lights when the pin is
-high. With QMK it follows caps lock (adjust layer, right half), which shows the
-firmware is running and the host is talking to it. libhmk doesn't drive it.
+high. It is under the trackpad, so leave the pad out while you need it.
+libhmk doesn't drive it. With QMK:
+
+| Light | Meaning |
+|---|---|
+| steady | Caps Lock (adjust layer, right half): the firmware runs and the host talks to it |
+| fast flicker | calibrating: hands off the keys |
+| 1 short blink, pause | left half missing: no cable, or no supply over there |
+| 2 | … no signals from it: no power, or its muxes don't switch |
+| 3 | … an analog line, `LINK_A`/`B`/`C` |
+| 4 | … a select line, `LINK_S0`–`S2` |
+| 5 | … its supply sags |
+| slow, even: 1 s on, 1 s off | a key's rest value is odd: `HE_DBG` says which |
+| one or two long flashes, once | switched to the typing / gaming profile |
+
+With Caps Lock on you see the same rhythms as gaps in the light. The first power-up
+of the main half alone should flicker for about half a second, then blink once
+every 1.6 s.
 
 ## Flashing
 
@@ -227,7 +243,10 @@ crystal and USB speed.
 with `firmware/qmk/keyboards/vgacorne` linked in (see
 [firmware/README.md](../firmware/README.md#qmk-stm32f446-module)). For bring-up,
 build with `CONSOLE_ENABLE = yes`, run `qmk console`, press `HE_DBG`, and watch
-each key's value, rest, bottom-out and distance as you press it.
+each key's value, rest, bottom-out and distance as you press it. It also names
+keys with a problem (`AT A SUPPLY RAIL`, `REST VALUE FAR FROM THE OTHERS`,
+`NEVER KEPT STILL`), why the left half was last dropped, and how the trackpad's
+reads go.
 
 Flash over DFU (`pio run -t upload`, or WebUSB DFU as the libhmk README
 suggests). After that, the `SP_BOOT` key (`QK_BOOT` in QMK) or hmkconf can
@@ -238,7 +257,8 @@ it.
 **The right half on its own.** With the cable out, everything needed at
 bring-up is on the right half: raise and the key beside it reach adjust, which
 has the bootloader key (bottom-right), Caps Lock (beside `F12`) and, in QMK,
-`HE_DBG` (beside the bootloader key).
+`HE_DBG` (beside the bootloader key) and the profile switch `HE_PROF` (beside
+that).
 
 ## Sensor polarity and calibration
 
@@ -280,9 +300,17 @@ has the bootloader key (bottom-right), Caps Lock (beside `F12`) and, in QMK,
    `SAME_SPREAD` in `hardware/vgacorne/firmware.py` in proportion (5 for a
    spread of 10), run `generate.py firmware` and reflash. Sensor noise is about
    4 counts, so much below 5 a real fault could go unnoticed.
+   Look at the same list for the "a key's problem" light: with every magnet in,
+   no key should be more than 120 counts from the middle one. If sound keys
+   are, raise `HE_ODD_REST` in QMK's `config.h`. Then pull one keycap and switch: its
+   key should be the one that is named after `HE_CALB`.
 6. With a spare VGA cable or a breakout you can open, break one line at a time
    (`LINK_A`, then `LINK_S0`) while watching a text editor. The left half
    should go quiet without typing anything, and the right half should carry on.
+   In QMK the status LED should count 3 for `LINK_A` and 4 for `LINK_S0`.
+7. In QMK, switch profiles with `HE_PROF` and type a little in each. Then hold
+   `HE_KEY`, tap one key, step it with `HE_ACTD`, and check with `HE_DBG` or by feel that
+   only that key changed. Re-plug USB: profile and tuning should still be there.
 
 ## Rotary encoder (left half, QMK)
 
@@ -310,17 +338,21 @@ For the default Azoteq TPS65:
    connector straight into J5. Check that module pin 4 (VDDHI) lands on J5's
    +3V3 pin. The fold decides the order.
 3. With USB plugged in, measure 3.3 V between the module's VDDHI and GND pads.
-4. QMK looks for the pad once, at boot, about 100 ms in. If both axes come out
+4. QMK looks for the pad five times in the first five seconds or so after
+   power-up. If both axes come out
    reversed, add `AZOTEQ_IQS5XX_ROTATION_180` to the TPS65's `qmk_defines` in
    `trackpad.py` and regenerate (`_90`/`_270` if they come out swapped). Build
    with `CONSOLE_ENABLE = yes` and QMK's `POINTING_DEVICE_DEBUG` to see what the
    driver reads.
-5. Check two known issues, see
-   [firmware/pointing-devices.md](../firmware/pointing-devices.md): whether a tap
-   leaves the left button held, and whether key presses lag while the pad is
-   being read.
-
-6. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
+5. With `HE_DBG` on, look at the trackpad's line: about 100 reads a second,
+   and next to none "without its data-ready line". If that count climbs
+   along with the reads, look at `RDY` with a scope: it should pulse high every 10 ms,
+   also with no finger on the pad. The pad works without it, only less
+   smoothly.
+6. Tap once, then move: the left button must not stay held
+   ([why it might](../firmware/pointing-devices.md#qmk-trackpad-in-its-own-thread)).
+   Then type while you circle a finger on the pad: no key should lag.
+7. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
    enumerate. The pad's RDY line now reaches the MCU (PB8). The F446's ROM
    bootloader isn't known to listen there; for the AT32's it hasn't been
    checked against Artery's documentation. If DFU fails only with the pad in,
@@ -337,7 +369,10 @@ version (`-2024-`). Check 3.3 V on its FFC pin 12.
 | Left half never comes alive, or drops out for half a second now and then, with the cable in | one of the firmware's fault checks ([list](architecture.md#signal-chain-details)). In QMK, `HE_DBG` prints which: *silent* = no power over there; *line* = `LINK_A`/`B`/`C`; *select* = `LINK_S0`–`S2`; *sag* = the left +3.3VA dips. Check that wire first. If the wiring is good, the sensors may rest too close together: lower `SAME_SPREAD` (line, select) or `SILENT_SPREAD` (silent) in `hardware/vgacorne/firmware.py` and regenerate |
 | Left half keys stuck pressed after plugging the cable in late | libhmk built without `detachable.patch`, or `DET` not reaching PC4 (JP2, cable pin 15). Recalibrate in hmkconf or re-plug USB meanwhile |
 | One key on the left dead | its sensor or 1 kΩ/4.7 nF filter. A lost `LINK_A/B/C` line takes the whole left half down, see above |
-| Keys fine, trackpad dead | FFC reversed or folded the wrong way, the FFC seated after power-up (QMK only looks at boot), or, for a Cirque, an SPI pad with R1 still fitted |
+| Keys fine, trackpad dead | FFC reversed or folded the wrong way, the FFC seated more than a few seconds after power-up (re-plug USB), or, for a Cirque, an SPI pad with R1 still fitted. `HE_DBG` says whether QMK found one |
+| Trackpad works but stutters | no data-ready signal: see *Trackpad*, step 5 |
+| Status LED blinks | see *Status LED*: the rhythm says what is wrong. One blink and a pause is normal with the cable out |
+| A key lets go when it shouldn't, or triggers too easily | the gaming profile is on (rapid trigger): press `HE_PROF`; or that key was tuned: `HE_KEY`, then `HE_DFLT` |
 | Knob scrolls in bursts or backwards on some detents | a missing level on `ENC` (see *Rotary encoder*) |
 | Keys trigger with the cable unplugged | libhmk without `detachable.patch`; or, with it, `DET` not going high (PC4 shorted) and R11–R13 missing, so the lines float |
 | Rest value drifts when pressing on the plate | a standoff screw is loose, so the plate flexes against the PCB |

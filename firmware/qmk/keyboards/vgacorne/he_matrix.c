@@ -13,7 +13,7 @@
 // key), an exponential filter, a rest value learned once the key has been still
 // for HE_CALIBRATION_MS and then tracked while the key is up, a bottom-out value
 // learned while typing, a log-curve map to 0..255 of travel, and then a fixed
-// actuation point or rapid trigger.
+// actuation point or rapid trigger, each key with settings of its own.
 //
 // One mux channel of the other half carries a rotary encoder instead of a key:
 // its two contacts summed into one of four levels. The scan keeps that reading,
@@ -130,6 +130,20 @@
 #ifndef HE_HYSTERESIS
 #    define HE_HYSTERESIS 8 // distance units between press and release points
 #endif
+#ifndef HE_ODD_REST
+// A key whose rest value is this many counts from the middle one of all the keys
+// is reported as a problem (never held back). At rest the switches' magnets put
+// 7-16 mT on the sensors, 130-300 counts, which a missing one leaves out and a
+// reversed one doubles; good keys should differ by a standard deviation of about
+// 30. Both are estimates (docs/sensors.md): raise this if sound keys are reported.
+#    define HE_ODD_REST 120
+#endif
+#ifndef HE_STEADY_TICKS
+// A key that was still moving when its calibration ran out of time counts as
+// unsteady until it has read within HE_REST_BAND of rest at this many ticks of
+// HE_REST_TRACK_MS in a row (2 s).
+#    define HE_STEADY_TICKS 8
+#endif
 #ifndef HE_RELEASE_DEADZONE
 #    define HE_RELEASE_DEADZONE 4 // continuous rapid trigger: "fully up" below this
 #endif
@@ -155,8 +169,9 @@ typedef struct {
     uint8_t  distance;
     uint8_t  extremum; // rapid trigger: deepest/shallowest point since the last change
     uint8_t  state;
-    uint8_t  deep;   // scans in a row past bottom-out
-    uint8_t  lifted; // scans in a row well on the released side of rest
+    uint8_t  deep;     // scans in a row past bottom-out
+    uint8_t  lifted;   // scans in a row well on the released side of rest
+    uint8_t  unsteady; // ticks near rest still to go, see HE_STEADY_TICKS
 } he_key_t;
 
 typedef struct {
@@ -175,17 +190,21 @@ static const uint8_t distance_lut[HE_LUT_SIZE]    = HE_DISTANCE_LUT;
 static he_key_t      keys[HE_INPUT_COUNT][HE_CHANNELS];
 static he_input_t    inputs[HE_INPUT_COUNT];
 static uint8_t       saved_span[HE_INPUT_COUNT][HE_CHANNELS]; // HE_SPAN_UNIT counts, 0 = none
-static he_settings_t settings = HE_DEFAULT_SETTINGS;
+static he_settings_t settings[HE_INPUT_COUNT][HE_CHANNELS] = {
+    [0 ... HE_INPUT_COUNT - 1] = {[0 ... HE_CHANNELS - 1] = HE_DEFAULT_SETTINGS},
+};
 static uint16_t      last_track; // rest tracking's slow tick
 
 // The other half. `connected` changes only once `link_ok` (cable in and
 // answering sensibly) has held for HE_LINK_DEBOUNCE_MS; while the two disagree
 // its keys are frozen. `link_fault` says why it was last dropped.
-static he_link_t link_fault      = HE_LINK_OK;
-static bool     remote_connected = true;
-static bool     link_ok          = true;
-static bool     link_frozen      = false;
-static uint16_t link_since;
+static he_link_t link_fault       = HE_LINK_OK;
+static bool      remote_connected = true;
+static bool      link_ok          = true;
+static bool      link_frozen      = false;
+static uint16_t  link_since;
+static he_link_t last_fault = HE_LINK_OK; // the last scan's, and since when it has been the same
+static uint16_t  fault_since;
 
 static ADCConfig          adc_config;
 static ADCConversionGroup adc_group;
@@ -282,6 +301,7 @@ void he_recalibrate(uint8_t input_mask) {
             keys[in][ch].distance = 0;
             keys[in][ch].deep     = 0;
             keys[in][ch].lifted   = 0;
+            keys[in][ch].unsteady = 0;
         }
     }
 }
@@ -298,7 +318,10 @@ static void calibrate(uint8_t in) {
         he_key_t *k = &keys[in][ch];
         k->lo       = MIN(k->lo, k->value);
         k->hi       = MAX(k->hi, k->value);
-        if (k->hi - k->lo > HE_CALIBRATION_NOISE) still = false;
+        if (k->hi - k->lo > HE_CALIBRATION_NOISE) {
+            still       = false;
+            k->unsteady = HE_STEADY_TICKS;
+        }
     }
     if (!still) {
         for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
@@ -315,6 +338,7 @@ static void calibrate(uint8_t in) {
         const uint16_t span = MAX(HE_INITIAL_BOTTOM_OUT, saved_span[in][ch] * HE_SPAN_UNIT);
         k->rest             = settled ? k->value : k->lo;
         k->bottom           = MIN(k->rest + span, ADC_MAX);
+        if (settled) k->unsteady = 0;
     }
     c->calibrating = false;
 }
@@ -368,11 +392,14 @@ static void track(uint8_t in, bool tick) {
             k->deep = 0;
         }
 
+        const int16_t d = (int16_t)k->value - (int16_t)k->rest;
+        if (tick && k->unsteady) {
+            k->unsteady = d >= -HE_REST_BAND && d <= HE_REST_BAND ? k->unsteady - 1 : HE_STEADY_TICKS;
+        }
         if (k->state == KEY_DOWN) {
             k->lifted = 0;
             continue;
         }
-        const int16_t d = (int16_t)k->value - (int16_t)k->rest;
         if (d < -HE_REST_BAND && !shifted) {
             if (k->lifted < HE_LIFT_SCANS) {
                 k->lifted++;
@@ -403,16 +430,20 @@ static uint8_t release_point(uint8_t act) {
     return act > 2 * HE_HYSTERESIS ? act - HE_HYSTERESIS : act / 2;
 }
 
-static bool actuate(he_key_t *k) {
+static bool actuate(he_key_t *k, const he_settings_t *s) {
     const uint8_t d   = k->distance;
-    const uint8_t act = settings.actuation;
+    const uint8_t act = s->actuation;
 
-    if (!(settings.flags & HE_FLAG_RAPID_TRIGGER)) {
-        if (k->state == KEY_DOWN) {
+    if (!(s->flags & HE_FLAG_RAPID_TRIGGER)) {
+        // Both this and `extremum` matter when the settings change under a held key
+        // (a profile switch): one that rapid trigger had released stays released
+        // until it is up, and one that is down starts rapid trigger from here.
+        if (k->state != KEY_IDLE) {
             if (d < release_point(act)) k->state = KEY_IDLE;
         } else if (d >= act) {
             k->state = KEY_DOWN;
         }
+        k->extremum = d;
         return k->state == KEY_DOWN;
     }
 
@@ -420,9 +451,9 @@ static bool actuate(he_key_t *k) {
     // rt_release releases and any downward movement of rt_sensitivity presses.
     // The key is fully reset above the release point (or near the top in
     // continuous mode).
-    const uint8_t down  = settings.rt_sensitivity;
-    const uint8_t up    = settings.rt_release ? settings.rt_release : down;
-    const uint8_t reset = (settings.flags & HE_FLAG_RT_CONTINUOUS) ? HE_RELEASE_DEADZONE : release_point(act);
+    const uint8_t down  = s->rt_sensitivity;
+    const uint8_t up    = s->rt_release ? s->rt_release : down;
+    const uint8_t reset = (s->flags & HE_FLAG_RT_CONTINUOUS) ? HE_RELEASE_DEADZONE : release_point(act);
     switch (k->state) {
         case KEY_IDLE:
             if (d >= act) {
@@ -555,6 +586,12 @@ static void update_link(void) {
         // since the cable path shifts them slightly.
         he_recalibrate(HE_REMOTE_INPUTS);
     }
+    if (fault != last_fault) {
+        last_fault  = fault;
+        fault_since = timer_read();
+    } else if (!ok && !remote_connected && timer_elapsed(fault_since) >= HE_LINK_DEBOUNCE_MS) {
+        link_fault = fault; // still gone, perhaps for another reason: the cable went in, but no power came
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -622,7 +659,7 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
             bool      pressed = false;
             if (present && !inputs[in].calibrating) {
                 k->distance = travel(k);
-                pressed     = actuate(k);
+                pressed     = actuate(k, &settings[in][ch]);
             }
             const matrix_row_t bit = (matrix_row_t)1 << ch;
             const matrix_row_t row = current_matrix[in];
@@ -677,19 +714,25 @@ static uint8_t clamp(uint8_t v, uint8_t lo, uint8_t hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-he_settings_t *he_get_settings(void) {
-    return &settings;
+he_settings_t he_get_key_settings(uint8_t row, uint8_t col) {
+    return settings[row][col];
 }
 
-void he_set_settings(const he_settings_t *s) {
+void he_set_key_settings(uint8_t row, uint8_t col, const he_settings_t *s) {
     // No state reset: held keys (e.g. the layer keys used to reach the HE
     // keycodes) simply meet the new thresholds on the next scan.
-    settings = (he_settings_t){
+    settings[row][col] = (he_settings_t){
         .actuation      = clamp(s->actuation, HE_MIN_ACTUATION, HE_MAX_ACTUATION),
         .rt_sensitivity = clamp(s->rt_sensitivity, HE_MIN_RT_SENSITIVITY, HE_MAX_RT_SENSITIVITY),
         .rt_release     = s->rt_release ? clamp(s->rt_release, HE_MIN_RT_SENSITIVITY, HE_MAX_RT_SENSITIVITY) : 0,
         .flags          = s->flags & (HE_FLAG_RAPID_TRIGGER | HE_FLAG_RT_CONTINUOUS),
     };
+}
+
+void he_set_settings(const he_settings_t *s) {
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) he_set_key_settings(in, ch, s);
+    }
 }
 
 void he_set_spans(const uint8_t spans[]) {
@@ -729,9 +772,55 @@ he_link_t he_link_fault(void) {
     return link_fault;
 }
 
+// Has a rest value, so it can be judged.
+static bool is_calibrated(uint8_t in, uint8_t ch) {
+    return is_used(in, ch) && !inputs[in].calibrating && (!is_remote(in) || remote_connected);
+}
+
+bool he_calibrating(void) {
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        if (inputs[in].calibrating && (!is_remote(in) || remote_connected)) return true;
+    }
+    return false;
+}
+
+// The middle one of the calibrated keys' rest values. Few of them can be wrong at
+// once, so it says what a rest value should be.
+static uint16_t middle_rest(void) {
+    uint16_t sorted[HE_INPUT_COUNT * HE_CHANNELS];
+    uint8_t  n = 0;
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+            if (!is_calibrated(in, ch)) continue;
+            const uint16_t rest = keys[in][ch].rest;
+            uint8_t        i    = n++;
+            for (; i > 0 && sorted[i - 1] > rest; i--) sorted[i] = sorted[i - 1];
+            sorted[i] = rest;
+        }
+    }
+    return n ? sorted[n / 2] : 0;
+}
+
+static he_key_problem_t key_problem(uint8_t in, uint8_t ch, uint16_t middle) {
+    if (!is_calibrated(in, ch)) return HE_KEY_OK;
+    const he_key_t *k = &keys[in][ch];
+    if (k->rest < HE_RAIL_MARGIN || k->rest > ADC_MAX - HE_RAIL_MARGIN) return HE_KEY_RAIL;
+    if (apart(k->rest, middle) > HE_ODD_REST) return HE_KEY_ODD_REST;
+    return k->unsteady ? HE_KEY_UNSTEADY : HE_KEY_OK;
+}
+
+uint8_t he_problem_count(void) {
+    const uint16_t middle = middle_rest();
+    uint8_t        n      = 0;
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) n += key_problem(in, ch, middle) != HE_KEY_OK;
+    }
+    return n;
+}
+
 bool he_key_info(uint8_t row, uint8_t col, he_key_info_t *out) {
     if (row >= HE_INPUT_COUNT || col >= HE_CHANNELS || !is_used(row, col)) return false;
     const he_key_t *k = &keys[row][col];
-    *out              = (he_key_info_t){k->value, k->rest, k->bottom, k->distance, inputs[row].calibrating};
+    *out = (he_key_info_t){k->value, k->rest, k->bottom, k->distance, inputs[row].calibrating, key_problem(row, col, middle_rest())};
     return true;
 }

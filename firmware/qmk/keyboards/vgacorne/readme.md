@@ -39,10 +39,27 @@ saved, and `HE_CALB` (on release) recalibrates every key and forgets them.
 
 | Keycode | Action |
 |---|---|
-| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (default 1.5 mm, at least 0.3 mm) |
+| `HE_PROF` | switch between the typing and gaming profiles |
+| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (at least 0.3 mm) |
 | `HE_RTTG` | rapid trigger on/off |
 | `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm, at least 0.1 mm) |
+| `HE_KEY` | hold and tap keys: the tuning keys then change only those. Tap alone: every key again |
+| `HE_DFLT` | picked keys back to the profile's defaults; none picked: hold a second to reset every key |
 | `HE_CALB` | recalibrate every key, forget learned bottom-out depths |
 | `HE_DBG` | with `CONSOLE_ENABLE = yes`: print raw values for `qmk console` |
 
-Settings are saved to flash.
+Settings are per key and per profile, and saved to flash. Typing starts with a
+fixed 1.5 mm; gaming with 1.0 mm and rapid trigger, except on modifiers and
+layer keys.
+
+## Status LED
+
+| Light | Meaning |
+|---|---|
+| steady | Caps Lock |
+| fast flicker | calibrating: hands off the keys |
+| 1-5 short blinks, then a pause | the left half is missing. 1: no cable or supply, 2: silent, 3: analog line, 4: select line, 5: supply sag |
+| slow, even | a key has a problem: see `HE_DBG` |
+| one or two long flashes, once | switched to typing or gaming |
+
+With Caps Lock on, a rhythm shows as gaps in the light.

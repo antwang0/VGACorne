@@ -270,9 +270,9 @@ fitted, QMK's init fails once at boot and it stops polling.
   - Pinout: 1 RDY, 2 NRST, 3 GND, 4 VDDHI, 5 SCL, 6 SDA (Azoteq's trackpad
     module datasheet, table 3.1).
   - RDY goes high while the pad has data to read. It runs through U9's
-    fourth line and R26 (100 Ω) to J4 pad 9 and PB8. Neither firmware uses it
-    yet: QMK's driver polls, and libhmk has no trackpad support
-    ([plans](../firmware/pointing-devices.md)).
+    fourth line and R26 (100 Ω) to J4 pad 9 and PB8. QMK waits for it
+    before each read; libhmk has no trackpad support
+    ([pointing-devices.md](../firmware/pointing-devices.md)).
   - NRST has an internal pull-up and gets the recommended 100 nF (C17).
   - On the main PCB it goes to J5, a bottom-contact Jushuo AFC07-S06FCA-00
     (LCSC C262553), on a PCB tongue right under the pad's own connector.
@@ -366,8 +366,9 @@ underside. It is a 1.0 mm **4-layer** board:
 - **Marking:** a pin-1 triangle and a "USB-C edge" arrow on top: the 2 × 12
   pattern also fits J4 turned round, which would put 3.3 V on an ADC pin and on SWDIO.
 - **Status LED:** a red 0603 on PC6 through 1 kΩ (1.3 mA), lit when the pin
-  is high. It ends up under the trackpad, so it is for bring-up: QMK uses it
-  as the caps-lock indicator; libhmk leaves it off.
+  is high. It ends up under the trackpad, so it is for bring-up: QMK shows Caps
+  Lock, calibration, faults and profile switches on it, each with [its own
+  rhythm](../firmware/README.md#status-led); libhmk leaves it off.
 - **Placement:** each decoupling cap sits beside its supply pin, and the
   crystal at the oscillator pins. It is soldered flat onto the landing pads J4 on top of the main
 PCB's tab, under the trackpad and beside Y/H/N. Solder, a 1.0 mm board and the

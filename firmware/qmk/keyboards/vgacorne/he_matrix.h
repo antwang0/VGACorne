@@ -41,17 +41,29 @@ typedef struct {
 #define HE_DEFAULT_SETTINGS \
     { .actuation = HE_DEFAULT_ACTUATION, .rt_sensitivity = 19, .rt_release = 0, .flags = 0 } // 0.3 mm
 
+// What looks wrong with a calibrated key (HE_DBG prints it, the status LED shows
+// that there is one). It judges the readings, so it comes and goes with them.
+typedef enum {
+    HE_KEY_OK,
+    HE_KEY_RAIL,     // it rests against a supply rail: no sensor there, or a short
+    HE_KEY_ODD_REST, // it rests far from the other keys: no magnet, one the wrong way up, or held down
+    HE_KEY_UNSTEADY, // it never kept still long enough to calibrate, and hasn't since
+} he_key_problem_t;
+
 typedef struct {
-    uint16_t value;  // filtered reading, oriented so pressing increases it
-    uint16_t rest;   // learned once the key is still, then tracked while it is idle
-    uint16_t bottom; // learned while typing
-    uint8_t  distance;
-    bool     calibrating;
+    uint16_t         value;  // filtered reading, oriented so pressing increases it
+    uint16_t         rest;   // learned once the key is still, then tracked while it is idle
+    uint16_t         bottom; // learned while typing
+    uint8_t          distance;
+    bool             calibrating;
+    he_key_problem_t problem;
 } he_key_info_t;
 
-he_settings_t *he_get_settings(void);
-// Takes the settings clamped to the limits above (unknown flags dropped).
-void he_set_settings(const he_settings_t *settings);
+// Every key has settings of its own. They are taken clamped to the limits above
+// (unknown flags dropped), and `row`, `col` must be a matrix position.
+he_settings_t he_get_key_settings(uint8_t row, uint8_t col);
+void          he_set_key_settings(uint8_t row, uint8_t col, const he_settings_t *settings);
+void          he_set_settings(const he_settings_t *settings); // the same for every key
 
 // Relearn rest values for the given ADC inputs (matrix rows): each input
 // calibrates once its keys have been still for HE_CALIBRATION_MS. 0xFF
@@ -72,7 +84,8 @@ void he_forget_spans(void);
 // held released, and calibrate afresh once it is back.
 bool he_remote_connected(void);
 
-// Why the other half was last dropped (HE_LINK_OK: it hasn't been).
+// Why the other half is gone or, if it is there, was last dropped (HE_LINK_OK: it
+// hasn't been). The status LED blinks the number.
 typedef enum {
     HE_LINK_OK,
     HE_LINK_NO_CABLE, // the detect line is high: no cable, or no (or low) supply over there
@@ -82,4 +95,10 @@ typedef enum {
     HE_LINK_SAG,      // its supply sagged: all of its keys moved together
 } he_link_t;
 he_link_t he_link_fault(void);
+
+// Any key still learning its rest value.
+bool he_calibrating(void);
+// How many keys have a problem. Takes tens of microseconds: call it a few times a second.
+uint8_t he_problem_count(void);
+// False for a matrix position without a key.
 bool he_key_info(uint8_t row, uint8_t col, he_key_info_t *out);

@@ -362,7 +362,7 @@ def default_keymap() -> list[list[str]]:
         _, "MO(3)", _, _, _, "MO(3)",
         _, _,
     ]
-    # Caps Lock on the right half, as in QMK (where it lights the module's LED;
+    # Caps Lock on the right half, as in QMK (which shows it on the module's LED;
     # libhmk doesn't drive the LED), and a bootloader key of its own.
     adjust = [
         "SP_BOOT", "KC_F1", "KC_F2", "KC_F3", "KC_F4", "KC_F5", "KC_F6", "KC_F7", "KC_F8", "KC_F9", "KC_F10", "KC_F11",
