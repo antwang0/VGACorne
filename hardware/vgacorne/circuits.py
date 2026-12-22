@@ -72,8 +72,8 @@ DRV5055A3 = SensorChoice(
 
 # Second source, same SOT-23 pinout (1 VCC, 2 OUT, 3 GND): 16 mV/mT +-7 % at
 # 3.3 V, +-85 mT, 6 / 7 mA, up to 10 nF on its output. It reads the other way
-# round from the DRV5055 (HE60's tests), so it flips invert_adc and with it the
-# cable-unplugged pulls (R14-R16 fitted instead of R11-R13): a BOM change only.
+# round from the DRV5055 (HE60's tests), so it flips invert_adc: a change to the
+# BOM and the firmware only.
 # It keeps the DRV5055 symbol, whose pins number the same.
 MT9102ET = SensorChoice(
     lib_id=DRV5055A3.lib_id,
@@ -269,7 +269,7 @@ CASTELLATED_FP = f"vgacorne:Module_Castellated_2x12_P1.27mm_{_MW:g}x{_MH:g}mm"
 MODULE_PINS = {
     "1": "NRST", "3": "BOOT",  # BOOT: carrier button pulls it to +3V3; the module decides what that means
     "5": "I2C_SDA", "7": "I2C_SCL",  # trackpad bus; pulled up on the carrier
-    "9": "GND", "11": "+3V3",  # 9 was +5V, which no module uses, beside +3V3
+    "9": "I2C_RDY", "11": "+3V3",  # the trackpad's data-ready line; was GND, and +5V before that
     "13": "SWCLK", "15": "SWDIO",
     "17": "GND", "19": "USB_DP", "21": "USB_DN", "23": "GND",
     "2": "MUX_S0", "4": "MUX_S1", "6": "MUX_S2",
@@ -303,6 +303,9 @@ MCU_SIGNAL_PINS = {
     "24": "DET",  # PC4
     "7": "NRST", "60": "BOOT", "46": "SWDIO", "49": "SWCLK",  # NRST, BOOT0, PA13, PA14
     "58": "I2C_SCL", "59": "I2C_SDA",  # PB6/PB7: I2C1 (AF4 on the STM32, MUX4 on the AT32)
+    # PB8. Not PB5, nearer: the F446's ROM bootloader listens there (CAN2 RX), and
+    # a pad that pulses RDY could win its interface detection over USB DFU.
+    "61": "I2C_RDY",
     "37": "LED",  # PC6 (TIM3_CH1 / TMR3_CH1): the module's status LED, lit when high
 }
 # firmware.py derives libhmk's select/input pin names from these by tracing the netlists.
@@ -396,7 +399,7 @@ def main() -> Circuit:
              "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical",
              {"1": "+3V3", "2": "SWDIO", "3": "NRST", "4": "SWCLK", "5": "GND"}, "mcu"),
     ]
-    TP_BUS = {"I2C_SCL": "TP_SCL", "I2C_SDA": "TP_SDA"}  # connector side of R24/R25
+    TP_BUS = {"I2C_SCL": "TP_SCL", "I2C_SDA": "TP_SDA", "I2C_RDY": "TP_RDY"}  # connector side of R24-R26
     # Optional trackpad (trackpad.MODEL) on the module's I2C1: an FFC to the pad,
     # which runs from the digital +3V3. Pads carry no I2C pull-ups of their own.
     n = max(int(k) for k in PAD.connector_pins if k.isdigit())  # unused pins get no-connect flags
@@ -411,15 +414,17 @@ def main() -> Circuit:
         R("R25", "100", "I2C_SDA", "TP_SDA", "trackpad"),
         C("C16", "1u", "+3V3", "GND", "trackpad", fp=C0603),
     ]
+    if "I2C_RDY" in PAD.connector_pins.values():
+        p.append(R("R26", "100", "I2C_RDY", "TP_RDY", "trackpad",
+                   description="The pad's data-ready output, so the firmware can read it without clock stretching"))
     if "TP_NRST" in PAD.connector_pins.values():  # internal pull-up; Azoteq recommends 100 nF
         p.append(C("C17", "100n", "TP_NRST", "GND", "trackpad"))
     # Clamps at the FFC: the trackpad sits under the palm, behind a thin overlay.
-    tp_lines = [n for n in ("TP_SCL", "TP_SDA", "TP_NRST") if n in [TP_BUS.get(v, v) for v in PAD.connector_pins.values()]]
+    tp_lines = [n for n in ("TP_SCL", "TP_SDA", "TP_NRST", "TP_RDY") if n in [TP_BUS.get(v, v) for v in PAD.connector_pins.values()]]
     p.append(Part("U9", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
                   {**{f"IO{i + 1}": n for i, n in enumerate(tp_lines)}, "VP": "+3V3", "VN": "GND"}, "trackpad",
                   fields={"MPN": "SRV05-4"}, description="ESD clamps on the trackpad lines, at J5"))
     # Link to the satellite (via the VGA daughterboard)
-    pull_up = SENSOR.invert_adc  # pull toward "released" when the cable is absent
     p += [
         link_connector(),
         Part("U8", "Power_Management:TPS2051CDBV", "TPS2051CDBVR", "Package_TO_SOT_SMD:SOT-23-5",
@@ -438,12 +443,15 @@ def main() -> Circuit:
         R("R8", "100", "LINK_A", "ADC_R_A", "link"),
         R("R9", "100", "LINK_B", "ADC_R_B", "link"),
         R("R10", "100", "LINK_C", "ADC_R_C", "link"),
-        R("R11", "100k", "ADC_R_A", "+3.3VA", "link", dnp=not pull_up),
-        R("R12", "100k", "ADC_R_B", "+3.3VA", "link", dnp=not pull_up),
-        R("R13", "100k", "ADC_R_C", "+3.3VA", "link", dnp=not pull_up),
-        R("R14", "100k", "ADC_R_A", "GND", "link", dnp=pull_up),
-        R("R15", "100k", "ADC_R_B", "GND", "link", dnp=pull_up),
-        R("R16", "100k", "ADC_R_C", "GND", "link", dnp=pull_up),
+        # With no cable or a broken wire these hold the ADC inputs at a rail, where no
+        # sensor's output gets, so either firmware sees that the line is dead. Which rail
+        # doesn't matter, nor which way the sensors read. R14-R16 are spare places.
+        R("R11", "100k", "ADC_R_A", "+3.3VA", "link"),
+        R("R12", "100k", "ADC_R_B", "+3.3VA", "link"),
+        R("R13", "100k", "ADC_R_C", "+3.3VA", "link"),
+        R("R14", "100k", "ADC_R_A", "GND", "link", dnp=True),
+        R("R15", "100k", "ADC_R_B", "GND", "link", dnp=True),
+        R("R16", "100k", "ADC_R_C", "GND", "link", dnp=True),
         R("R17", "10k", "LINK_DET", "+3V3", "link"),
         R("R18", "1k", "LINK_DET", "DET", "link"),
         # 0.1 ms against a zap or a bouncing plug; the pull-up's 1.1 ms rise is still within a scan or four
@@ -473,8 +481,8 @@ def main() -> Circuit:
         ("keys", "Hall-effect sensors (on B.Cu, centred under each switch)", (20.32, 292.1), 800),
     ]
     notes = [
-        ("Cable unplugged: R11-R13 (pull-up) or R14-R16 (pull-down) hold the remote ADC inputs at the\n"
-         "'released' end of the range; populate the set matching libhmk invert_adc.", (596.9, 250.0)),
+        ("Cable unplugged: R11-R13 hold the remote ADC inputs at +3.3VA, out of the sensors' range,\n"
+         "whichever way they read. R14-R16 stay empty.", (596.9, 250.0)),
     ]
     return Circuit("vgacorne-main", f"VGACorne - main ({MAIN_SIDE}) half", REV, p, blocks, notes)
 

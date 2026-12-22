@@ -57,8 +57,8 @@ What it comes to: [cost.md](cost.md).
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 
-BOMs: `hardware/bom/*.csv`. Choose R11–R13 or R14–R16 to match `invert_adc`
-(the DNP flags are already set from `SENSOR`).
+BOMs: `hardware/bom/*.csv`. R11–R13 are fitted and R14–R16 are not, whichever
+sensor you use.
 
 ## Daughterboards
 
@@ -88,9 +88,9 @@ BOMs: `hardware/bom/*.csv`. Choose R11–R13 or R14–R16 to match `invert_adc`
 2. Solder the module on: J4 comes without solder (no paste, so no bumps to
    tilt it). Tack two opposite corner pads, check it sits flat and square on
    J4 with the pin-1 triangle and the "USB-C edge" arrow toward the USB-C,
-   then solder the rest along both edges. Leave pad 9 (marked on the module)
-   unsoldered: it is +5 V on J4, unused on the module, and 0.27 mm from the
-   +3V3 pad 11. Check 9–11 and 19–21 for bridges with a meter. Plug in again: expect
+   then solder the rest along both edges, all 24 pads. Neighbouring pads are
+   0.27 mm apart on the module. Check 9–11 (the trackpad's RDY and +3V3) and 19–21 (USB
+   D+ and D−) for bridges with a meter. Plug in again: expect
    the step 1 current plus 50–90 mA for the MCU.
 3. Hold **BOOT** while plugging in. The factory DFU bootloader (AT32 or STM32)
    should enumerate. SWD (Tag-Connect J2) is the fallback; it needs the bottom
@@ -176,17 +176,17 @@ has the bootloader key (bottom-right), Caps Lock (beside `F12`) and, in QMK,
 2. Open [hmkconf](https://hmkconf.com) and watch the raw/distance view while
    pressing a key on each half.
    - If distance falls as you press, flip `invert_adc` in
-     `hardware/vgacorne/circuits.py` (`SENSOR`), then regenerate: this also
-     swaps which cable-unplugged pull resistors are fitted.
+     `hardware/vgacorne/circuits.py` (`SENSOR`), run `generate.py firmware` and
+     reflash. No parts change.
    - Set `initial_rest_value` / `initial_bottom_out_threshold` from what you
      observe. The rest value is HE60's; the bottom-out threshold starts at 400
      counts and grows as keys are pressed further.
    - Note the raw value at bottom-out. With the DRV5055A3, if it stays within
      about 740 counts of mid-scale (2048), the field stays under ~40 mT and a
      DRV5055A2 would double the resolution ([sensors.md](sensors.md#notes)).
-3. Check every key on both halves reaches full travel. A dead column on one
-   half usually means a select or analog line isn't making it through the
-   cable. Beep out the VGA cable against the pinout table in
+3. Check every key on both halves reaches full travel. If the whole left half
+   stays dead with the cable in, a select or analog line probably isn't making
+   it through (`HE_DBG` says which kind, see *Troubleshooting*). Beep out the VGA cable against the pinout table in
    [architecture.md](architecture.md#vga-link-pinout).
 4. Hot-plug, with hmkconf (or `qmk console` and `HE_DBG`) open:
    - Unplug the cable while holding a left-half key. The key should release
@@ -194,8 +194,21 @@ has the bootloader key (bottom-right), Caps Lock (beside `F12`) and, in QMK,
      while it's out.
    - Plug it back in. About half a second after you take your hands off, every
      left-half key should work again, with rest values like before.
+   - In QMK, `HE_DBG` also prints why the left half was last dropped. In normal
+     use that should only ever be "no cable".
    - If not, check that PC4 (`DET`) reads low with the cable in and high with
      it out: JP2 and cable pin 15.
+5. Check that the firmware can tell your sensors apart. Write down the left
+   half's 23 rest values (`HE_DBG` prints every key once when switched on; or
+   read them in hmkconf) and work out their standard deviation. The fault checks compare channels to within 8 counts, and
+   simulated boards trip them by chance about twice in a million at a spread
+   of 30 counts, once in 3,000 at 15 and once in 100 at 10. Under 15, lower
+   `SAME_SPREAD` in `hardware/vgacorne/firmware.py` in proportion (5 for a
+   spread of 10), run `generate.py firmware` and reflash. Sensor noise is about
+   4 counts, so much below 5 a real fault could go unnoticed.
+6. With a spare VGA cable or a breakout you can open, break one line at a time
+   (`LINK_A`, then `LINK_S0`) while watching a text editor. The left half
+   should go quiet without typing anything, and the right half should carry on.
 
 ## Rotary encoder (left half, QMK)
 
@@ -233,6 +246,12 @@ For the default Azoteq TPS65:
    leaves the left button held, and whether key presses lag while the pad is
    being read.
 
+6. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
+   enumerate. The pad's RDY line now reaches the MCU (PB8). The F446's ROM
+   bootloader isn't known to listen there; for the AT32's it hasn't been
+   checked against Artery's documentation. If DFU fails only with the pad in,
+   unplug the FFC to flash and remove R26.
+
 A Cirque pad (the `cirque40` entry) needs its R1 removed if it is the SPI
 version (`-2024-`). Check 3.3 V on its FFC pin 12.
 
@@ -241,10 +260,10 @@ version (`-2024-`). Check 3.3 V on its FFC pin 12.
 | Symptom | Likely cause |
 |---|---|
 | Left half dead, right fine | no +5 V on VGA pin 9 (cable variant → JP1/JP2), pigtail miswired, or U8 in current limit (a short on `+5V_LINK`): measure the `5VL` test pad. The firmware holds a left half without power released |
-| Left half works, then drops out for half a second now and then | the firmware took it for silent: all its keys (and the encoder's slot) read within 24 counts on every line for 3 ms. Check with `HE_DBG` or hmkconf that the sensors really rest that close, then lower `SILENT_SPREAD` in `hardware/vgacorne/firmware.py` and regenerate |
+| Left half never comes alive, or drops out for half a second now and then, with the cable in | one of the firmware's fault checks ([list](architecture.md#signal-chain-details)). In QMK, `HE_DBG` prints which: *silent* = no power over there; *line* = `LINK_A`/`B`/`C`; *select* = `LINK_S0`–`S2`; *sag* = the left +3.3VA dips. Check that wire first. If the wiring is good, the sensors may rest too close together: lower `SAME_SPREAD` (line, select) or `SILENT_SPREAD` (silent) in `hardware/vgacorne/firmware.py` and regenerate |
 | Left half keys stuck pressed after plugging the cable in late | libhmk built without `detachable.patch`, or `DET` not reaching PC4 (JP2, cable pin 15). Recalibrate in hmkconf or re-plug USB meanwhile |
-| One column on the left dead | a `LINK_A/B/C` coax line: cable or daughterboard solder joint |
+| One key on the left dead | its sensor or 1 kΩ/4.7 nF filter. A lost `LINK_A/B/C` line takes the whole left half down, see above |
 | Keys fine, trackpad dead | FFC reversed or folded the wrong way, the FFC seated after power-up (QMK only looks at boot), or, for a Cirque, an SPI pad with R1 still fitted |
 | Knob scrolls in bursts or backwards on some detents | a missing level on `ENC` (see *Rotary encoder*) |
-| Keys trigger randomly with the cable unplugged | `DET` not going high (PC4 shorted, or libhmk without `detachable.patch`), and the pull resistor set doesn't match `invert_adc` |
+| Keys trigger with the cable unplugged | libhmk without `detachable.patch`; or, with it, `DET` not going high (PC4 shorted) and R11–R13 missing, so the lines float |
 | Rest value drifts when pressing on the plate | a standoff screw is loose, so the plate flexes against the PCB |

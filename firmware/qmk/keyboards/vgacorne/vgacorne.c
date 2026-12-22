@@ -24,6 +24,7 @@ _Static_assert(sizeof(kb_config_t) <= EECONFIG_KB_DATA_SIZE, "raise EECONFIG_KB_
 
 static kb_config_t config;
 static bool        debug_values;
+static bool        print_all; // the next print lists every key
 
 // The generic F446 board is ST's Nucleo-64, whose board file drives PA5 (its
 // LED) low and gives PA2/PA3 to USART2 until the matrix starts. Here those are
@@ -118,6 +119,7 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
             break;
         case HE_DBG:
             debug_values = !debug_values;
+            print_all    = debug_values;
             return false;
     }
     he_set_settings(&s);
@@ -131,22 +133,27 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
 }
 
 #ifdef CONSOLE_ENABLE
-// With HE_DBG on, print every key that is off its rest value, 4x a second.
-// Use it at bring-up to check polarity (invert_adc) and calibration.
+// With HE_DBG on, print every key once, then those off their rest value 4x a second.
+// Use it at bring-up to check polarity (invert_adc), calibration and the spread of
+// the rest values (docs/bring-up.md).
 static void print_values(void) {
     static uint16_t last;
     if (!debug_values || timer_elapsed(last) < 250) return;
     last = timer_read();
-    uprintf("HE: other half %s\n", he_remote_connected() ? "connected" : "absent");
+    static const char *const faults[] = {"never", "no cable or supply", "silent", "analog line stuck",
+                                         "select line stuck", "supply sag"};
+    uprintf("HE: other half %s, last dropped: %s\n", he_remote_connected() ? "connected" : "absent",
+            faults[he_link_fault()]);
     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS; col++) {
             he_key_info_t k;
-            if (he_key_info(row, col, &k) && (k.distance || k.calibrating)) {
+            if (he_key_info(row, col, &k) && (print_all || k.distance || k.calibrating)) {
                 uprintf("  [%u,%u] value %4u rest %4u bottom %4u distance %3u%s\n", row, col, k.value, k.rest,
                         k.bottom, k.distance, k.calibrating ? " (calibrating)" : "");
             }
         }
     }
+    print_all = false;
 }
 #endif
 

@@ -42,8 +42,8 @@ because they're read back from the schematics.
   warnings are tolerated, and unrouted nets until a board has tracks)
 - a comparison of each netlist against `circuits.py` (informational once you've
   edited)
-- that the schematics' sensors and cable-unplugged pulls (R11-R13 or R14-R16)
-  match `circuits.SENSOR`, which sets the firmware's `invert_adc`
+- that the schematics' sensors match `circuits.SENSOR`, which sets the
+  firmware's `invert_adc`, and that the cable-unplugged pulls are R11-R13 only
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)

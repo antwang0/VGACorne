@@ -24,8 +24,9 @@ our hall-effect matrix scan, waits until they finish.
 - **Normal case:** keys are held up ~0.45 ms every 11 ms. At 1 kHz that
   mostly goes unnoticed.
 - **Clock stretching:** the IQS5xx holds SCL low when it is addressed outside
-  its communication window. Its RDY pin would say when to read, but all 24
-  module pins are in use, so RDY isn't connected. The worst case is the
+  its communication window. Its RDY pin says when to read: it is wired to PB8
+  (`TRACKPAD_RDY_PIN` in `he_wiring.h`), but QMK's driver has no use for it, so
+  today it still polls blind. The worst case is the
   driver's `AZOTEQ_IQS5XX_TIMEOUT_MS`, 10 ms, and keys wait that long too.
   How often this happens with our polling pattern is **not measured**.
 
@@ -60,7 +61,12 @@ Plan, about 100–150 lines, one new file (e.g. `trackpad_thread.c`):
 2. **Init.** `pointing_device_driver_init()` runs the stock driver's init in
    the main thread at boot (blocking is fine there), then starts the worker.
 3. **Worker thread** (`chThdCreateStatic`, ~512 B stack), in a loop:
-   - sleep until the next poll (~10 ms);
+   - sleep until the next poll (~10 ms), then wait for `TRACKPAD_RDY_PIN` to go
+     high (check it every 1 ms, give up after ~20 ms), so the pad is only
+     addressed inside its window and never has to stretch the clock. Set the
+     pin to `setPinInputLow()`: with no pad fitted it floats. Look at RDY with
+     a scope first: that it is high while data is ready comes from Azoteq's
+     AZD067 as quoted in search results, not from reading the datasheet;
    - call the stock `…_get_report()` with an empty report, so it can't carry
      old buttons (the tap-bug fix);
    - under `chSysLock()`, add X/Y/H/V into an accumulator and store the
@@ -115,7 +121,7 @@ hardware:
 | Piece | Work |
 |---|---|
 | I2C on the AT32 | Artery's `i2c_application` library (in the AT32F402/405 SDK libhmk builds against; not in libhmk's build yet) has `i2c_memory_read_int/_dma` and `i2c_memory_write_int/_dma` with 16-bit register addresses, which is how the IQS5xx is accessed. Add it to the build, wire the event/error/DMA interrupts, set PB6/PB7 to MUX4, and set up 400 kHz timing. Check `hi2c->status` each pass instead of calling `i2c_wait_end()`. About 100–150 lines. |
-| IQS5xx driver | Port QMK's driver: GPL-2.0-or-later, so fine in GPL-3 libhmk. Init can stay blocking at boot. The periodic read becomes: start the 10-byte read, then (when done) start the end-of-comms write, then (when done) decode gestures into X/Y/wheel/buttons. About 200–300 lines. |
+| IQS5xx driver | Port QMK's driver: GPL-2.0-or-later, so fine in GPL-3 libhmk. Init can stay blocking at boot. The periodic read becomes: when RDY (PB8) is high, start the 10-byte read, then (when done) start the end-of-comms write, then (when done) decode gestures into X/Y/wheel/buttons. About 200–300 lines. |
 | USB report | Fill `x`, `y`, `wheel`, `pan` in the existing mouse report and send it when it changes. About 50 lines. |
 | Configuration | I2C pins and pad options: schema and generator for upstream, or board defines for a fork. |
 | STM32F446 build | Optional: its I2C hardware differs, and that module has QMK. |

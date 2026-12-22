@@ -103,12 +103,13 @@ def intent(board: str, sch: Path) -> bool:
     return same
 
 
-PULLS = {True: ("R11", "R12", "R13"), False: ("R14", "R15", "R16")}  # fitted for invert_adc True / False
+PULLS = ("R11", "R12", "R13")        # hold the remote ADC inputs at a rail with the cable out
+SPARE_PULLS = ("R14", "R15", "R16")  # to the other rail: never both sets
 
 
 def sensor_choice() -> bool:
-    """The schematics' sensors and cable-unplugged pulls must match circuits.SENSOR,
-    which the firmware's invert_adc comes from."""
+    """The schematics' sensors must be circuits.SENSOR, which the firmware's
+    invert_adc comes from, and just one set of cable-unplugged pulls fitted."""
     problems = []
     for board in ("main", "satellite"):
         c = circuits.BOARDS[board]()
@@ -117,11 +118,10 @@ def sensor_choice() -> bool:
         if mpns != {circuits.SENSOR.mpn}:
             problems.append(f"{board} sensors are {sorted(mpns)}, circuits.SENSOR is {circuits.SENSOR.mpn}")
         if board == "main":
-            fitted = {r for r in PULLS[True] + PULLS[False] if not nl.parts[r]["dnp"]}
-            if fitted != set(PULLS[circuits.SENSOR.invert_adc]):
-                problems.append(f"main fits {sorted(fitted)}, invert_adc={circuits.SENSOR.invert_adc} "
-                                f"wants {list(PULLS[circuits.SENSOR.invert_adc])}")
-    print(f"  sensors: {'all ' + circuits.SENSOR.mpn + ', pulls match invert_adc' if not problems else 'MISMATCH ' + '; '.join(problems)}"
+            fitted = {r for r in PULLS + SPARE_PULLS if not nl.parts[r]["dnp"]}
+            if fitted != set(PULLS):
+                problems.append(f"main fits {sorted(fitted)} as cable-unplugged pulls, not {list(PULLS)}")
+    print(f"  sensors: {'all ' + circuits.SENSOR.mpn + ', pulls fitted' if not problems else 'MISMATCH ' + '; '.join(problems)}"
           + ("" if not problems else " (run generate.py --force schematics)"))
     return not problems
 

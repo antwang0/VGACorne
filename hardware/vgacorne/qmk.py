@@ -20,7 +20,7 @@ import math
 from pathlib import Path
 
 from .circuits import ENCODER_PULL_UP, ENCODER_SUM, SENSOR
-from .firmware import DEFAULT_ACTUATION, SILENT_SPREAD, distance_units
+from .firmware import DEFAULT_ACTUATION, SAME_SPREAD, SILENT_SPREAD, distance_units
 from .geometry import SATELLITE_SIDE
 from .trackpad import MODEL as PAD
 
@@ -150,7 +150,9 @@ def wiring_h(w) -> str:
                   f"#define HE_DET_PIN {w.det_pin}",
                   "// It counts as silent (no power, cable in) while every channel of each of its muxes",
                   "// reads within this many counts of the others.",
-                  f"#define HE_DEAD_SPREAD {SILENT_SPREAD}"]
+                  f"#define HE_DEAD_SPREAD {SILENT_SPREAD}",
+                  "// Two channels this close may be one and the same: a select or an analog line at fault.",
+                  f"#define HE_SAME_SPREAD {SAME_SPREAD}"]
     lines += [
         "",
         f"// Sensor: {SENSOR.mpn}. 1 = its reading falls as a key is pressed; the matrix flips it",
@@ -198,6 +200,9 @@ def wiring_h(w) -> str:
             "#define I2C1_CLOCK_SPEED 400000",
             "#define I2C1_DUTY_CYCLE FAST_DUTY_CYCLE_2",
             *(f"#define {d}" for d in PAD.qmk_defines),
+            # For the trackpad thread (pointing-devices.md): QMK's driver polls without it.
+            *([f"#define TRACKPAD_RDY_PIN {w.rdy_pin} // high while the pad has data to read; not used yet"]
+              if w.rdy_pin else []),
             "",
         ]
     return "\n".join(lines)

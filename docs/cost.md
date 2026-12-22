@@ -80,6 +80,21 @@ after the first unit, the PCBs for the next four are paid for.
 
 ## Before paying
 
+- **Which module first.** The estimates above assume the AT32, but the knob and
+  the trackpad only work in QMK today, and QMK only runs on the F446:
+
+  | | F446 module + QMK | AT32 module + libhmk |
+  |---|---|---|
+  | Report rate | 1 kHz | 8 kHz |
+  | Rotary encoder | works | not supported yet |
+  | Trackpad | works, with short blocking reads | not supported yet |
+  | Settings | keycodes (no VIA yet) | hmkconf in the browser |
+  | MCU stock at JLC (2026-11-15) | 338 | 195 |
+
+  If you want the knob and trackpad to work on the first build, order the F446
+  panel. The main and satellite boards are the same for both. The missing
+  libhmk parts are planned in
+  [pointing-devices.md](../firmware/pointing-devices.md).
 - Sensors: the DRV5055A3QDBZR must show as in stock for 44 per set (JLC had
   2 on 2026-11-15, LCSC 0, TI out of stock with no date).
 - Module: the AT32F405RCT7 must show as in stock and placed (195 at JLC on

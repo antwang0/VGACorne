@@ -24,6 +24,7 @@ from pathlib import Path
 
 from .circuits import KEY_ORDER, LINK_PINS, SENSOR, mating_pin
 from .geometry import MAIN_SIDE, SATELLITE_SIDE
+from .trackpad import MODEL as PAD
 
 HARDWARE = Path(__file__).resolve().parent.parent
 REPO = HARDWARE.parent
@@ -50,6 +51,11 @@ ANALOG_DELAY_US = 8
 # of its muxes, every channel reads within this many ADC counts of the others.
 # Lower it if its sensors really rest that close (bring-up.md).
 SILENT_SPREAD = 24
+# Two mux channels within this many counts of each other may be one and the same:
+# how both firmwares notice a select line that doesn't switch on the left half
+# (channels alike in pairs) or a dead analog line (all alike). Raise it if a fault
+# goes unnoticed because of noise, lower it if a sound left half drops out.
+SAME_SPREAD = 8
 # Both firmwares map travel to 0-255 distance units (on libhmk's log curve).
 TRAVEL_MM = 4.0
 # Default actuation point, distance units (1.5 mm), for QMK and libhmk alike.
@@ -220,6 +226,7 @@ class Wiring:
     i2c_pins: tuple[str, str] | None = None  # (SCL, SDA) GPIOs of the trackpad bus
     encoder: tuple[int, int] | None = None   # (input, mux channel) of the rotary encoder's level
     led_pin: str | None = None      # GPIO of the module's status LED (lit when high)
+    rdy_pin: str | None = None      # GPIO that reads the trackpad's data-ready line
 
 
 def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
@@ -288,13 +295,19 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     i2c = {net.lstrip("/"): g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") in ("I2C_SCL", "I2C_SDA")}
     i2c_pins = (i2c["I2C_SCL"], i2c["I2C_SDA"]) if len(i2c) == 2 else None
     led = [g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") == "LED"]
+    # The data-ready line, if the pad has one: through R26 to the FFC connector.
+    rdy_pads = [p for p, net in PAD.connector_pins.items() if net == "I2C_RDY"]
+    rdy = [g.mcu_gpio(pin) for pin, net in pins
+           if g.reach("module", net, lambda b, r, p: b == "main" and r == "J5" and p in rdy_pads)]
     # Every board revision has these. If tracing stops finding one, the generated
     # firmware would quietly lose the feature, so stop instead.
     missing = [name for name, found in (("cable detect", det), ("trackpad I2C", i2c_pins),
-                                        ("status LED", led), ("rotary encoder", encoder)) if not found]
+                                        ("status LED", led), ("rotary encoder", encoder),
+                                        ("trackpad RDY", rdy or not rdy_pads)) if not found]
     if missing:
         raise ValueError(f"tracing found no {', '.join(missing)}: check the schematics")
-    return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0])
+    return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0],
+                  rdy[0] if rdy else None)
 
 
 def _check_sensor(board: str, nl: Netlist, net: str, key: str) -> None:
@@ -388,11 +401,11 @@ def keyboard_json(module: str, w: Wiring) -> dict:
     m = MODULES[module]
     # Needs firmware/libhmk/detachable.patch: hold the satellite's keys released
     # while the cable is out, and recalibrate them when it comes back.
-    # The rotary encoder's slot is read too by the silent check: its level sits far
-    # from any key's, so a working half never reads flat on that mux.
+    # The rotary encoder's slot is read too by the checks: its level sits far from
+    # any key's, so a working half never reads flat on that mux.
     signals = {"signals": [list(w.encoder)]} if w.encoder else {}
     detachable = {"detachable": {"detect": w.det_pin, "active_low": True, "keys": remote_keys(w),
-                                 "silent_spread": SILENT_SPREAD, **signals}} if w.det_pin else {}
+                                 "silent_spread": SILENT_SPREAD, "same_spread": SAME_SPREAD, **signals}} if w.det_pin else {}
     return {
         "name": m["name"],
         "manufacturer": "VGACorne",

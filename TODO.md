@@ -26,11 +26,26 @@ and holding a left half that is plugged in but has no power.
       Digi-Key backorder, possibly ~3,000 due 1 Dec 2026), and the live pages
       gave no figure: check JLC's part page for C266128 before ordering. If
       it's short, switch to the MT9102ET (C5447698): one line in
-      `circuits.py`, already built and checked
+      `circuits.py`, already built and checked (no resistors to swap)
       ([sensors.md](docs/sensors.md#changing-the-sensor)).
 - [x] Fix the **Before ordering** items of the [2026-11-23 audit](#audit-2026-11-23)
       below, then rerun `generate.py check` (2026-12-11; what was accepted or
       skipped is listed there).
+- [ ] **Decide: first MCU module.** The knob and trackpad only work in QMK on
+      the F446; the cost estimate assumes the AT32
+      ([cost.md](docs/cost.md#before-paying)).
+- [ ] **Decide: 1.2 or 1.6 mm main and satellite PCBs.** Nothing is changed
+      yet. The magnet model in sensors.md gives about 1,090 counts of travel
+      through 1.2 mm against 820 through 1.6 mm (+30 %), and most switch
+      vendors quote their fields at 1.2 mm. Against it: a more flexible board, a case
+      stack to re-derive (`mechanical.py`, `pcb.py` thickness), and the
+      strongest switches (~90 mT) would pass the DRV5055A3's ±88 mT near the
+      bottom. Check JLC's price for 1.2 mm.
+- [ ] **Satellite U5 on KiCad 10.0.9:** `check` reports one
+      `lib_footprint_mismatch`, and `fab` refuses because of it. KiCad's own
+      TSSOP-14 footprint now has 1.55 mm pads, the board has the earlier
+      1.475 mm. The board isn't wrong: update U5 from the library, or export
+      with the KiCad version the board was made with.
 - [ ] Run `hardware/generate.py fab` and order (see
       [bring-up](docs/bring-up.md#before-ordering)). Check the sensors, LQFPs,
       USB-C, FFC, encoder and the modules' LED in JLC's placement preview.
@@ -96,7 +111,8 @@ Done 2026-12-11, by script on each routed board (stage scripts kept in
       main B and F, satellite B, link B (JLC places its C1), module panel rails.
 - [x] **Standoffs:** 2.4 mm no-track/no-via rule areas round every standoff on
       main and satellite, and the tracks and vias inside them moved.
-- [x] **J4 pad 9 is GND** (`MODULE_PINS`), on main and both modules.
+- [x] **J4 pad 9 is GND** (`MODULE_PINS`), on main and both modules. (Since
+      2026-12-22 it carries the trackpad's RDY, see below.)
 - [x] **Cable detect follows the left rail:** satellite U3 (MAX809S, 2.93 V,
       140 ms) drives Q1 (2N7002), which pulls `LINK_DET` low through R17 only
       while +3.3VA is good (architecture.md). Placed clear of G1.
@@ -296,15 +312,36 @@ of these faults in use is unknown.
 | Hold LINK_A at its disconnected pull level during calibration, then restore it | All eight keys on that input register as pressed |
 | Reduce all satellite ADC readings by 5% for 15 ms after calibration, DET still asserted | All 23 satellite keys register as pressed |
 
-- [ ] Add regression tests for all three cases in QMK and libhmk. Cover both
+Done 2026-12-22 in both firmwares, against simulated sensors only
+([the checks](docs/architecture.md#signal-chain-details)). The host tests fail
+on the old code and pass on the new, with either sensor polarity:
+
+- [x] Add regression tests for all three cases in QMK and libhmk. Cover both
       sensor polarities, faults during use and recovery with a key held.
-- [ ] Detect a stuck select by looking for persistent matching channel pairs
+- [x] Detect a stuck select by looking for persistent matching channel pairs
       across the remote muxes. Check each analog input independently for
       invalid readings before accepting calibration.
-- [ ] Reject sudden common shifts across the satellite before reporting keys.
+- [x] Reject sudden common shifts across the satellite before reporting keys.
       Verify that real simultaneous presses and chords still work.
-- [ ] Suppress phantom presses, release stuck keys on confirmed failure and
+- [x] Suppress phantom presses, release stuck keys on confirmed failure and
       recalibrate affected inputs once stable. Keep the main half usable.
+- [ ] On hardware: measure the spread of the sensors' rest values, which
+      decides whether `SAME_SPREAD` (8 counts) is safe, and break lines one at
+      a time ([bring-up](docs/bring-up.md#sensor-polarity-and-calibration)).
+- [ ] Not covered: two select lines shorted to each other.
+
+### Board changes that go with it (2026-12-22)
+
+- [x] The cable-unplugged pulls no longer depend on the sensor: R11-R13 always,
+      R14-R16 never.
+- [x] The trackpad's RDY reaches PB8 on both modules: J5 pin 1, U9's fourth
+      line, R26 (100 Ω), J4 pad 9. Routed by script on the main board and both
+      modules; DRC, schematic parity and the ground pour's connectivity
+      checked.
+- [ ] Check Artery's bootloader note (FAQ0122 / UM0003) for PB8 on the
+      AT32F405: it should not be one of the pins the ROM bootloader listens on.
+- [ ] Use RDY in the trackpad thread
+      ([pointing-devices.md](firmware/pointing-devices.md)).
 
 ### P1 — Prototype and bring-up
 

@@ -137,10 +137,11 @@ main board, 100 kΩ pull-downs (R21–R23) hold the selects low while the MCU is
 in reset or DFU, when PC1–PC3 float; on the satellite, R8–R10 hold them low
 after R5–R7 when the cable is out.
 
-**Cable unplugged.** R11–R13 pull the remote ADC inputs toward the
-"key released" end of the range. Released means high when `invert_adc` is true;
-otherwise fit R14–R16 as pull-downs instead. Both the resistor choice and the
-firmware flag come from `SENSOR` in `hardware/vgacorne/circuits.py`. The
+**Cable unplugged.** R11–R13 pull the three remote ADC inputs to +3.3VA, so
+an input that has lost its wire sits at the rail instead of floating. They are
+the same for every sensor: the firmware decides from `DET` and the readings
+whether the left half is there, so it doesn't matter which end of the range a
+lost line rests at. R14–R16 are spare pull-down positions, not fitted. The
 satellite pulls `LINK_DET` low through 1 kΩ (R17) and a 2N7002 (Q1), and the
 main half pulls it up, so PC4 reads low when a powered satellite is attached.
 Q1 conducts only while U3, a MAX809S supervisor, sees the satellite's +3.3VA
@@ -158,12 +159,25 @@ for 500 ms. libhmk needs
 `firmware/libhmk/detachable.patch` for this
 ([firmware](../firmware/README.md#libhmk)).
 
-**Cable in, satellite without power.** Since U3 and Q1, `LINK_DET` reads
-"unplugged" when the satellite's +5 V is missing (U8 in current limit, a
-broken wire). The firmwares still check the readings too, as a second line:
-with nothing switching over there, all eight channels of each line read the
-same, and they treat that as unplugged (the pull resistors set the three
-analog lines then, and every left key would read pressed).
+**Cable in, but something is wrong with it.** `LINK_DET` only says that a
+powered satellite is there. Both firmwares also check every scan's readings
+before they judge a left key, and treat the left half as unplugged while one
+of these holds for 3 ms:
+
+| Fault | What the readings show |
+|---|---|
+| Satellite without power (U8 in current limit, a broken +5 V wire) | all eight channels within 24 counts of each other, on every line |
+| One analog line lost (`LINK_A`/`B`/`C`: a wire, a joint) | that line's eight channels within 8 counts of each other, or all within 150 counts of a rail |
+| One select line stuck (`LINK_S0`–`S2`) | channels that differ only in that select bit read the same, within 8 counts, in at least 10 of the 12 pairs |
+| The satellite's supply sagging | more than half the keys of every line 40–300 counts deeper than rest, all at once |
+
+A left half dropped this way has its keys released, the right half carries on,
+and its rest values are learned afresh when the readings make sense again. A
+sensor at rest is off its neighbours by its own offset and magnet, tens of
+counts, which is what the first three rely on. That spread is an estimate
+until it is measured on a real board
+([bring-up](bring-up.md#sensor-polarity-and-calibration)). A short of one
+select line to another isn't covered.
 
 **Timing.** libhmk waits `ADC_SAMPLE_DELAY` after each select change. Its
 default of 20 µs makes a full 8-step scan about 0.2 ms, 5 kHz of fresh
@@ -226,7 +240,7 @@ To switch, change `MODEL`, then run `generate.py --force schematics pcbs` and
 
 Both pads share the same bus: I2C1 on PB6/PB7 (module pins 7/5) at 400 kHz,
 4.7 kΩ pull-ups (R19/R20) and the digital +3V3 with 1 µF (C16). 100 Ω in
-series at the connector (R24/R25) limits what a discharge through the overlay
+series at the connector (R24–R26) limits what a discharge through the overlay
 can push into the MCU's I2C pins, after U9 (SRV05-4) at J5 has clamped the
 bus and the TPS65's reset line to +3V3 and ground. The FFC must go in the right way up: flipped,
 some pads get GND and +3V3 swapped, so check with a meter before first use. Both are
@@ -239,7 +253,10 @@ fitted, QMK's init fails once at boot and it stops polling.
 - **Connector:** a 6-pin 0.5 mm ZIF (J1) on the module's back.
   - Pinout: 1 RDY, 2 NRST, 3 GND, 4 VDDHI, 5 SCL, 6 SDA (Azoteq's trackpad
     module datasheet, table 3.1).
-  - RDY is left unconnected; QMK polls.
+  - RDY goes high while the pad has data to read. It runs through U9's
+    fourth line and R26 (100 Ω) to J4 pad 9 and PB8. Neither firmware uses it
+    yet: QMK's driver polls, and libhmk has no trackpad support
+    ([plans](../firmware/pointing-devices.md)).
   - NRST has an internal pull-up and gets the recommended 100 nF (C17).
   - On the main PCB it goes to J5, a bottom-contact Jushuo AFC07-S06FCA-00
     (LCSC C262553), on a PCB tongue right under the pad's own connector.
@@ -326,11 +343,11 @@ underside. It is a 1.0 mm **4-layer** board:
 - **Underside:** B.Cu is a solid, stitched ground pour with no tracks. Once
   soldered it sits about 0.1 mm above the main board's top-layer tracks, with
   only two solder masks between them, so nothing on the module may run there.
-  The few slow signals that can't stay on F.Cu (NRST, MUX_S0–S2, DET on the
-  F446, and the LED's net on the AT32, whose pin sits inside the USB pair's
+  The few slow signals that can't stay on F.Cu (the trackpad's RDY on both,
+  NRST, MUX_S0–S2, DET on the F446, and the LED's net on the AT32, whose pin sits inside the USB pair's
   loop) take short tracks on In2 inside the +3V3 pour.
 - **Marking:** a pin-1 triangle and a "USB-C edge" arrow on top: the 2 × 12
-  pattern also fits J4 turned round, which would put +5 V on an ADC pin.
+  pattern also fits J4 turned round, which would put 3.3 V on an ADC pin and on SWDIO.
 - **Status LED:** a red 0603 on PC6 through 1 kΩ (1.3 mA), lit when the pin
   is high. It ends up under the trackpad, so it is for bring-up: QMK uses it
   as the caps-lock indicator; libhmk leaves it off.
@@ -368,7 +385,7 @@ that reach it:
 | 3 | BOOT (carrier button pulls to +3V3) | 4 | MUX_S1 |
 | 5 | I2C_SDA (trackpad; pulled up on the carrier) | 6 | MUX_S2 |
 | 7 | I2C_SCL | 8 | GND |
-| 9 | +5V | 10 | +3.3VA (module VDDA = ADC reference) |
+| 9 | I2C_RDY (trackpad: data ready) | 10 | +3.3VA (module VDDA = ADC reference) |
 | 11 | +3V3 (MCU supply) | 12 | ADC_L_A |
 | 13 | SWCLK | 14 | ADC_L_B |
 | 15 | SWDIO | 16 | ADC_L_C |
@@ -379,7 +396,7 @@ that reach it:
 
 A new module only has to supply 6 ADC inputs, 3 GPIO outputs and 1 GPIO input,
 USB device, and some boot-mode entry driven by `BOOT`, plus an optional I2C
-master for the trackpad. The RP2350B (8 ADC
+master and one input for the trackpad. The RP2350B (8 ADC
 inputs) would qualify once QMK supports it. The RP2040 and Pro Micro-style
 boards don't, with only 4 ADC inputs.
 
@@ -393,6 +410,7 @@ numbers for every keyboard signal, so both modules share one map:
 | 9, 10, 11 | PC1–PC3 | `MUX_S0..S2` | `select` C1–C3 |
 | 24 | PC4 | `DET` | — |
 | 58, 59 | PB6, PB7 | `I2C_SCL/SDA` (trackpad; AF4 on the STM32, MUX4 on the AT32) | — |
+| 61 | PB8 | `I2C_RDY` (trackpad data ready, high = data to read) | — |
 | 7, 60 | NRST, BOOT0 | reset / boot (buttons on the carrier) | factory DFU |
 | 46, 49 | PA13, PA14 | SWD | |
 
@@ -487,7 +505,7 @@ A host test runs the real matrix code against simulated sensors. VIA support and
    Route analog nets (`HE_*`, `ADC_*`, `LINK_A/B/C`, `ENC`) away from the
    select lines.
 2. **Hot-plugging** is handled in both firmwares through `DET` (PC4), and a
-   satellite without power through its flat readings; libhmk
+   satellite without power or with a broken line through its readings; libhmk
    needs `firmware/libhmk/detachable.patch`. It's tested against simulated
    sensors only: unplug and re-plug the cable at bring-up, and pull the
    pigtail's +5 V wire once to see the left half go quiet

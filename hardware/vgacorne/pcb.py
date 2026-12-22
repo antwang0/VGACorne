@@ -565,6 +565,10 @@ def sync_fields(c: Circuit, pcb_path: Path) -> list[str]:
                 changed.append(f"{part.ref} {k} -> {v}")
                 fp.SetField(k, v)
                 fp.GetField(k).SetVisible(False)
+        if part.description and fp.GetFieldText("Description") != part.description:
+            changed.append(f"{part.ref} description")
+            fp.SetField("Description", part.description)
+            fp.GetField("Description").SetVisible(False)
         if fp.IsDNP() != bool(part.dnp):
             changed.append(f"{part.ref} {'DNP' if part.dnp else 'fitted'}")
             fp.SetDNP(bool(part.dnp))

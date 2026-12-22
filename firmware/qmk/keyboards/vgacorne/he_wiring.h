@@ -17,6 +17,8 @@
 // It counts as silent (no power, cable in) while every channel of each of its muxes
 // reads within this many counts of the others.
 #define HE_DEAD_SPREAD 24
+// Two channels this close may be one and the same: a select or an analog line at fault.
+#define HE_SAME_SPREAD 8
 
 // Sensor: DRV5055A3QDBZR. 1 = its reading falls as a key is pressed; the matrix flips it
 // so that pressing always increases the value.
@@ -116,3 +118,4 @@
 #define I2C1_CLOCK_SPEED 400000
 #define I2C1_DUTY_CYCLE FAST_DUTY_CYCLE_2
 #define AZOTEQ_IQS5XX_TPS65 // landscape; if both axes come out reversed add AZOTEQ_IQS5XX_ROTATION_180
+#define TRACKPAD_RDY_PIN B8 // high while the pad has data to read; not used yet

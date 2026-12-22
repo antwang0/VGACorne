@@ -16,7 +16,14 @@ static uint16_t rest[NUM_KEYS]; // this key's sensor output at rest
 static uint32_t det_glitch_until; // the detect pin reads "detached" until then, cable in
 static uint32_t transient_until;  // the remote lines read near a rail until then (pins still mating)
 static int      sag;              // supply sag: every sensor reads this many counts lower
-#define ENCODER_LEVEL 4095        // the remote encoder's slot, both contacts open: the same for either sensor
+static uint16_t encoder = 4095;   // the remote encoder's slot, both contacts open: the same for either sensor
+static int      stuck_bits, stuck_level; // select bits (mask) that don't switch over there, and their level
+static int      stuck_line;              // a remote multiplexer (1-3) that has lost its wire: its pull alone sets it
+static double   remote_rail = 1;         // the part's supply relative to nominal
+#define FIRST_REMOTE 4
+// Where a remote key (or the encoder's slot) sits: multiplexer 1-3, channel 0-7.
+#define MUX(key) (1 + ((key) - FIRST_REMOTE) / 8)
+#define CHANNEL(key) (((key) - FIRST_REMOTE) % 8)
 
 // A DRV5055 reads ~2400 at rest and falls towards ~1500 as the magnet comes
 // down. With the cable out the remote inputs read whatever they float to: use
@@ -34,15 +41,17 @@ void     analog_init(void) {}
 void     analog_task(void) { now_ms++; } // one call per main-loop pass, ~1 ms
 static uint16_t sagged(uint16_t v) { return (uint16_t)(v > sag ? v - sag : 0); }
 uint16_t analog_read(uint8_t key) {
-    if (key < 4) return sagged(POLARITY(raw[key]));
+    if (key < FIRST_REMOTE) return sagged(POLARITY(raw[key]));
     if (!cable_plugged) return POLARITY(0);
     // No power over there: each multiplexer's line sits at one level, with a little noise.
-    if (!remote_powered) return POLARITY((uint16_t)(480 + 30 * (key / 6) + (now_ms + key) % 4));
+    if (!remote_powered) return POLARITY((uint16_t)(480 + 30 * MUX(key) + (now_ms + key) % 4));
+    if (MUX(key) == stuck_line) return POLARITY(0);
     // Pins still mating: uneven readings (so not "silent") beyond "released",
     // which a running minimum would take for the rest values.
-    if (now_ms < transient_until) return POLARITY((uint16_t)(3900 - 150 * (key % 4)));
-    if (key == NUM_KEYS) return ENCODER_LEVEL;          // detachable signal 0
-    return sagged(POLARITY(raw[key]));
+    if (now_ms < transient_until) return POLARITY((uint16_t)(3900 - 150 * (key % 8)));
+    key = (uint8_t)(FIRST_REMOTE + 8 * (MUX(key) - 1) + ((CHANNEL(key) & ~stuck_bits) | (stuck_level & stuck_bits)));
+    const double v = remote_rail * (key == NUM_KEYS ? encoder : POLARITY(raw[key]));
+    return sagged((uint16_t)(v > 4095 ? 4095 : v));
 }
 bool     analog_detachable_attached(void) { return cable_plugged && now_ms >= det_glitch_until; }
 uint32_t timer_read(void) { return now_ms; }
@@ -67,7 +76,7 @@ static void run(int ms) {
     for (int i = 0; i < ms; i++) {
         analog_task();
         matrix_scan();
-        for (int k = 4; k < NUM_KEYS; k++) presses_seen += key_matrix[k].is_pressed;
+        for (int k = FIRST_REMOTE; k < NUM_KEYS; k++) presses_seen += key_matrix[k].is_pressed;
     }
 }
 static bool down(int k) { return key_matrix[k].is_pressed; }
@@ -78,12 +87,38 @@ static bool near_rest(int k) {
 }
 static void plug(bool in) { cable_plugged = in; }
 static void settle(void) { for (int k = 0; k < NUM_KEYS; k++) release(k); }
+static int  pressed_count(void) {
+    int n = 0;
+    for (int k = 0; k < NUM_KEYS; k++) n += down(k);
+    return n;
+}
+static int most_pressed(int ms) { // over that time, of all keys
+    int most = 0;
+    for (int i = 0; i < ms; i++) {
+        run(1);
+        most = M_MAX(most, pressed_count());
+    }
+    return most;
+}
+// Press each remote key in turn: the most keys down at any time.
+static int most_pressed_by_one(void) {
+    int most = 0;
+    for (int k = FIRST_REMOTE; k < NUM_KEYS; k++) {
+        press(k, 1.0);
+        const int during = most_pressed(60);
+        release(k);
+        const int after = most_pressed(60);
+        most = M_MAX(most, M_MAX(during, after));
+    }
+    return most;
+}
 
 int main(void) {
     config.calibration = (eeconfig_calibration_t)DEFAULT_CALIBRATION;
     for (int k = 0; k < NUM_KEYS; k++) {
         config.profiles[0].actuation_map[k].actuation_point = 128; // fixed actuation, no rapid trigger
-        rest[k] = (uint16_t)(2400 + 40 * k); // sensors rest tens of counts apart
+        const int mux = k < FIRST_REMOTE ? 0 : MUX(k), ch = k < FIRST_REMOTE ? k : CHANNEL(k);
+        rest[k] = (uint16_t)(2400 + 13 * ((5 * mux + 3 * ch) % 8)); // sensors rest tens of counts apart
     }
     settle();
 
@@ -111,7 +146,7 @@ int main(void) {
     run(50);
 
     // Plug back in with the remote rest values shifted by the cable path.
-    for (int k = 4; k < NUM_KEYS; k++) rest[k] = (uint16_t)(rest[k] - 60);
+    for (int k = FIRST_REMOTE; k < NUM_KEYS; k++) rest[k] = (uint16_t)(rest[k] - 60);
     settle();
     plug(true);
     presses_seen = 0;
@@ -182,7 +217,7 @@ int main(void) {
     plug(true);
     settle();
     run(MATRIX_CALIBRATION_DURATION + 20);
-    for (int k = 4; k < NUM_KEYS; k++) press(k, 1.0);
+    for (int k = FIRST_REMOTE; k < NUM_KEYS; k++) press(k, 1.0);
     run(50);
     CHECK(down(4) && down(7), "powered: every remote key pressed at once still registers");
     settle();
@@ -254,9 +289,98 @@ int main(void) {
     release(1);
     run(50);
 
+    // --- Faults on the remote part: they may silence it, never press its keys. ---
+    matrix_init();
+    run(50);
+    CHECK(most_pressed_by_one() == 1, "one remote key at a time: one press each");
+
+    // A select line that no longer switches over there: two keys would share a sensor.
+    int doubled = 0, idle_presses = 0, local_lost = 0, unrecovered = 0;
+    for (int boot = 0; boot < 2; boot++) {
+        for (int bit = 1; bit < 8; bit <<= 1) {
+            for (int high = 0; high < 2; high++) {
+                for (int knob = 0; knob < 2; knob++) { // both contacts closed, or both open
+                    encoder = knob ? 4095 : 0;
+                    stuck_bits = bit;
+                    stuck_level = high ? bit : 0;
+                    if (boot) matrix_init();
+                    idle_presses += most_pressed(20);
+                    doubled += most_pressed_by_one();
+                    press(1, 1.0);
+                    run(50);
+                    local_lost += !down(1) || pressed_count() != 1;
+                    release(1);
+                    stuck_bits = 0;
+                    idle_presses += most_pressed(1) > 1;
+                    run(MATRIX_CALIBRATION_DURATION + 50);
+                    press(5, 1.0);
+                    run(50);
+                    unrecovered += !down(5) || pressed_count() != 1;
+                    release(5);
+                    run(50);
+                }
+            }
+        }
+    }
+    CHECK(!idle_presses && !doubled, "select line stuck: no remote key pressed or doubled");
+    CHECK(!local_lost && !unrecovered, "select line stuck: local keys work, and remote ones once it switches again");
+
+    // An analog line without its wire, during calibration and in use.
+    int stray = 0;
+    unrecovered = 0;
+    for (int boot = 0; boot < 2; boot++) {
+        for (int mux = 1; mux <= 3; mux++) {
+            stuck_line = mux;
+            if (boot) matrix_init();
+            stray += most_pressed(700);
+            stuck_line = 0;
+            stray += most_pressed(700);
+            const int k = FIRST_REMOTE + 8 * (mux - 1) + 1;
+            press(k, 1.0);
+            run(50);
+            unrecovered += !down(k) || pressed_count() != 1;
+            release(k);
+            run(50);
+        }
+    }
+    CHECK(!stray && !unrecovered, "analog line lost and restored: no presses, then its keys work");
+
+    // Its supply sags or jumps for 100 ms (this filter needs a while to show it).
+    for (int k = 0; k < NUM_KEYS; k++) config.profiles[0].actuation_map[k].actuation_point = 96;
+    stray = unrecovered = 0;
+    for (int percent = -10; percent <= 10; percent++) {
+        remote_rail = 1 + percent / 100.0;
+        stray += most_pressed(100);
+        remote_rail = 1;
+        stray += most_pressed(700);
+        press(20, 1.0);
+        run(50);
+        unrecovered += !down(20) || pressed_count() != 1;
+        release(20);
+        run(50);
+    }
+    CHECK(!stray && !unrecovered, "supply steps of up to 10 % over there press nothing");
+
+    // Three keys of each remote multiplexer moving together, slowly: no fault.
+    int missed = 0, dropped = 0;
+    for (int step = 0; step <= 160; step++) {
+        for (int mux = 0; mux < 3; mux++)
+            for (int ch = 0; ch < 3; ch++) press(FIRST_REMOTE + 8 * mux + ch, step <= 80 ? step / 80.0 : 1.0);
+        run(1);
+    }
+    missed += pressed_count() != 9;
+    for (int step = 80; step >= 0; step--) {
+        for (int mux = 0; mux < 3; mux++)
+            for (int ch = 0; ch < 3; ch++) press(FIRST_REMOTE + 8 * mux + ch, step / 80.0);
+        run(1);
+        dropped += step > 60 && pressed_count() != 9;
+    }
+    run(100);
+    CHECK(!missed && !dropped && pressed_count() == 0, "nine remote keys moving together are nine presses, no fault");
+
     // Remote sensors resting closer together than the silent spread: the
     // encoder's level on the same multiplexer keeps the part from reading flat.
-    for (int k = 4; k < NUM_KEYS; k++) rest[k] = (uint16_t)(2500 + 2 * k);
+    for (int k = FIRST_REMOTE; k < NUM_KEYS; k++) rest[k] = (uint16_t)(2500 + 3 * (3 * CHANNEL(k) % 8));
     settle();
     matrix_init();
     run(100);

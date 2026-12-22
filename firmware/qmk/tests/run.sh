@@ -7,7 +7,7 @@ out=$(mktemp -d)
 cc -std=gnu11 -Wall -Wextra -O1 -I"$here/stubs" -I"$kb" \
     "$here/test_he_matrix.c" "$kb/he_matrix.c" -o "$out/test_he_matrix" -lm
 "$out/test_he_matrix"
-# The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored, pulls swapped,
+# The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored,
 # and its filter and setting floors (as circuits.SENSOR would generate them).
 mkdir "$out/kb" && cp "$kb"/*.c "$kb"/*.h "$out/kb/"  # a quoted include looks beside the .c first
 if grep -q '^#define HE_INVERT_ADC 1' "$kb/he_wiring.h"; then

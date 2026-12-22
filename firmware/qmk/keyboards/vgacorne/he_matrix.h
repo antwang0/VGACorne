@@ -68,7 +68,18 @@ void he_set_spans(const uint8_t spans[]); // from the last session, used as each
 void he_get_spans(uint8_t spans[]);       // as learned so far
 void he_forget_spans(void);
 
-// The other half's cable is in and its sensors are answering (not just pulled
-// to one level, as when it has no power).
+// The other half's cable is in and its readings make sense. If not, its keys are
+// held released, and calibrate afresh once it is back.
 bool he_remote_connected(void);
+
+// Why the other half was last dropped (HE_LINK_OK: it hasn't been).
+typedef enum {
+    HE_LINK_OK,
+    HE_LINK_NO_CABLE, // the detect line is high: no cable, or no (or low) supply over there
+    HE_LINK_SILENT,   // the detect line is low, but no channel reads unlike the others
+    HE_LINK_LINE,     // an analog line is stuck at one level
+    HE_LINK_SELECT,   // a mux select line isn't switching over there
+    HE_LINK_SAG,      // its supply sagged: all of its keys moved together
+} he_link_t;
+he_link_t he_link_fault(void);
 bool he_key_info(uint8_t row, uint8_t col, he_key_info_t *out);

@@ -18,7 +18,7 @@ index fdbeebb..48e6887 100644
 +bool analog_detachable_attached(void);
 +#endif
 diff --git a/scripts/make.py b/scripts/make.py
-index aa5578b..f0ec2eb 100644
+index aa5578b..ce8d2da 100644
 --- a/scripts/make.py
 +++ b/scripts/make.py
 @@ -80,6 +80,9 @@ if kb_json.analog.invert_adc:
@@ -31,7 +31,7 @@ index aa5578b..f0ec2eb 100644
  # Raw ADC Input Configuration
  if kb_json.analog.raw is not None:
      raw = kb_json.analog.raw
-@@ -106,9 +109,55 @@ if kb_json.analog.mux is not None:
+@@ -106,9 +109,47 @@ if kb_json.analog.mux is not None:
      build_flags.define("ADC_MUX_SELECT_PORTS", utils.to_c_array(ports))
      build_flags.define("ADC_MUX_SELECT_PINS", utils.to_c_array(pin_nums))
  
@@ -67,28 +67,20 @@ index aa5578b..f0ec2eb 100644
 +        build_flags.define("DETACHABLE_DETECT_ACTIVE_LOW")
 +    build_flags.define("DETACHABLE_KEYS", utils.to_c_array(detachable.keys))
 +
-+    # The multiplexer each detachable key is read through, to tell a silent part from a working one. A multiplexer
-+    # with a single key always looks silent, so that needs at least two keys on each.
++    # The multiplexers that carry nothing but the detachable part, to check that their readings make sense. With only
++    # a few channels in use on each, working sensors could look like a fault by chance.
 +    if kb_json.analog.mux is not None:
-+        mux_of = {
-+            key - 1: i
-+            for i, row in enumerate(kb_json.analog.mux.matrix)
-+            for key in row
-+            if key > 0
-+        }
-+        groups = [mux_of.get(key) for key in detachable.keys]
-+        if None not in groups and all(groups.count(g) >= 2 for g in groups):
-+            build_flags.define("DETACHABLE_KEY_GROUPS", utils.to_c_array(groups))
++        own = {key + 1 for key in detachable.keys}
++        inputs = [i for i, row in enumerate(kb_json.analog.mux.matrix) if own & set(row)]
++        rows = [set(kb_json.analog.mux.matrix[i]) - {0} for i in inputs]
++        if set().union(*rows) == own and all(len(row) >= 6 for row in rows):
++            build_flags.define("DETACHABLE_MUX_INPUTS", utils.to_c_array(inputs))
 +            build_flags.define("DETACHABLE_SILENT_SPREAD", detachable.silent_spread)
-+            if detachable.signals:
-+                build_flags.define(
-+                    "DETACHABLE_SIGNAL_GROUPS",
-+                    utils.to_c_array([i for i, _ in detachable.signals]),
-+                )
++            build_flags.define("DETACHABLE_SAME_SPREAD", detachable.same_spread)
  
  # Calibration Configuration
  build_flags.define(
-@@ -150,7 +199,7 @@ build_flags.define("DEFAULT_KEYMAPS", utils.to_c_array(default_keymaps))
+@@ -150,7 +191,7 @@ build_flags.define("DEFAULT_KEYMAPS", utils.to_c_array(default_keymaps))
  if kb_json.actuation is not None:
      actuation = kb_json.actuation
      if actuation.actuation_point is not None:
@@ -98,10 +90,10 @@ index aa5578b..f0ec2eb 100644
  # Add source build flags
  env.Append(BUILD_FLAGS=build_flags.get_flags())
 diff --git a/scripts/schema/keyboard.py b/scripts/schema/keyboard.py
-index c688d03..b08f9bd 100644
+index c688d03..65b4274 100644
 --- a/scripts/schema/keyboard.py
 +++ b/scripts/schema/keyboard.py
-@@ -74,10 +74,32 @@ class KeyboardAnalog(BaseModel):
+@@ -74,10 +74,35 @@ class KeyboardAnalog(BaseModel):
      invert_adc: bool = False
      # Delay in microseconds between ADC scans
      delay: int | None = None
@@ -125,16 +117,19 @@ index c688d03..b08f9bd 100644
 +    # With analog multiplexers, the part also counts as detached while it is silent: every key on each of its
 +    # multiplexers reads within this many ADC counts of the others, as when it is plugged in but has no power.
 +    silent_spread: PositiveInt = 24
++    # It counts as detached, too, while its multiplexers' channels read the same in pairs (a select line that doesn't
++    # switch there), or one multiplexer's all read the same (a broken wire). "The same" is within this many ADC counts.
++    same_spread: PositiveInt = 8
 +    # Multiplexer slots, as [input index, channel], that carry something of the part other than a key (e.g. a
-+    # rotary encoder's level). The silent check reads them too: a level far from the keys' keeps a working part
-+    # from reading flat. The slots must be 0 in `analog.mux.matrix`.
++    # rotary encoder's level). The checks read them too: a level far from the keys' keeps a working part from
++    # reading flat. The slots must be 0 in `analog.mux.matrix`.
 +    signals: list[tuple[NonNegativeInt, NonNegativeInt]] = []
 +
 +
  # Calibration Configuration
  class KeyboardCalibration(BaseModel):
      # See `include/lib/eeconfig.h`
-@@ -127,6 +149,7 @@ class Keyboard(BaseModel):
+@@ -127,6 +152,7 @@ class Keyboard(BaseModel):
      keyboard: KeyboardKeyboard
      hardware: KeyboardHardware
      analog: KeyboardAnalog
@@ -286,10 +281,10 @@ index 5058a99..9777596 100644
  // Interrupt Handlers
  //--------------------------------------------------------------------+
 diff --git a/src/matrix.c b/src/matrix.c
-index 6d4d823..6424098 100644
+index 6d4d823..eed2093 100644
 --- a/src/matrix.c
 +++ b/src/matrix.c
-@@ -48,7 +48,306 @@ key_state_t key_matrix[NUM_KEYS];
+@@ -48,7 +48,368 @@ key_state_t key_matrix[NUM_KEYS];
  // Bitmap for tracking which keys have Rapid Trigger disabled
  static bitmap_t rapid_trigger_disabled[] = MAKE_BITMAP(NUM_KEYS);
  
@@ -400,7 +395,7 @@ index 6d4d823..6424098 100644
 +static bitmap_t detachable[] = MAKE_BITMAP(NUM_KEYS);
 +
 +#if !defined(DETACHABLE_DEBOUNCE_MS)
-+// The detect pin and the silent check must hold for this long before the part
++// The detect pin and the checks below must hold for this long before the part
 +// counts as detached (or attached). Until then a glitch only freezes its keys
 +// as they are: no recalibration, and no release and re-press of a held key.
 +#define DETACHABLE_DEBOUNCE_MS 3
@@ -438,63 +433,125 @@ index 6d4d823..6424098 100644
 +static uint16_t detachable_lo[M_ARRAY_SIZE(detachable_keys)];
 +static uint16_t detachable_hi[M_ARRAY_SIZE(detachable_keys)];
 +
-+#if defined(DETACHABLE_KEY_GROUPS)
-+// The part can be plugged in and still dead, e.g. without power: the detect
-+// pin says attached, but nothing drives its lines, so each multiplexer's keys
-+// all read the same value whatever channel is selected (and may all look
-+// pressed). Working sensors rest tens of ADC counts apart, so a part whose
-+// every multiplexer reads flat is silent, and is treated as detached.
-+static const uint8_t detachable_groups[] = DETACHABLE_KEY_GROUPS;
++#if defined(DETACHABLE_MUX_INPUTS)
++// The part can be plugged in and still not be readable: no power, a broken
++// wire, a select line that doesn't switch over there, a supply sag. The detect
++// pin says attached, yet its keys would register presses nobody made. So the
++// readings of its multiplexers have to make sense too, or the part is treated
++// as detached. Working sensors rest tens of ADC counts apart, which tells one
++// channel from another.
++static const uint8_t detachable_inputs[] = DETACHABLE_MUX_INPUTS;
++// What each multiplexer slot carries: 1 + its index for `analog_read()`, or 0.
++// Beyond the keys come the part's other signals (a rotary encoder's level, say).
++static const uint16_t mux_slots[][ADC_NUM_MUX_INPUTS] = ADC_MUX_INPUT_MATRIX;
 +
-+_Static_assert(M_ARRAY_SIZE(detachable_groups) ==
-+                   M_ARRAY_SIZE(detachable_keys),
-+               "DETACHABLE_KEY_GROUPS must have one entry per detachable key");
-+
-+#if defined(DETACHABLE_SIGNAL_GROUPS)
-+// Multiplexer channels of the part that carry something other than a key (a
-+// rotary encoder's level, say), read as `analog_read(NUM_KEYS + j)`. Their
-+// levels sit far from the keys', so they keep a working part from reading flat.
-+static const uint8_t detachable_signal_groups[] = DETACHABLE_SIGNAL_GROUPS;
++#if !defined(DETACHABLE_SAME_SPREAD)
++// Two channels reading within this many ADC counts of each other may be one
++// and the same.
++#define DETACHABLE_SAME_SPREAD 8
 +#endif
 +
-+static void detachable_spread(uint16_t *lo, uint16_t *hi, uint32_t *seen,
-+                              uint32_t g, uint16_t value) {
-+  g &= 31;
-+  if (!(*seen & (1UL << g))) {
-+    *seen |= 1UL << g;
-+    lo[g] = hi[g] = value;
-+  } else if (value < lo[g])
-+    lo[g] = value;
-+  else if (value > hi[g])
-+    hi[g] = value;
++#if !defined(DETACHABLE_RAIL_MARGIN)
++// No sensor's output gets closer to a supply rail than this many ADC counts
++#define DETACHABLE_RAIL_MARGIN 150
++#endif
++
++#if !defined(DETACHABLE_SAG_MIN)
++// How much deeper than rest a supply sag makes every key read, in ADC counts:
++// more than the drift of a warm-up, less than what makes a supply supervisor
++// let go of the detect pin.
++#define DETACHABLE_SAG_MIN 40
++#endif
++
++#if !defined(DETACHABLE_SAG_MAX)
++#define DETACHABLE_SAG_MAX 300
++#endif
++
++// A line on which nothing changes with the selects, or that sits at a rail
++// throughout, isn't carrying its multiplexer: a broken or shorted wire. If none
++// of them switch by `DETACHABLE_SILENT_SPREAD`, the part has no power.
++static bool detachable_line_dead(void) {
++  bool silent = true;
++
++  for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_inputs); i++) {
++    uint16_t lo = ADC_MAX_VALUE, hi = 0;
++
++    for (uint32_t ch = 0; ch < M_ARRAY_SIZE(mux_slots); ch++) {
++      const uint16_t slot = mux_slots[ch][detachable_inputs[i]];
++      if (slot) {
++        const uint16_t value = analog_read(slot - 1);
++        lo = M_MIN(lo, value);
++        hi = M_MAX(hi, value);
++      }
++    }
++    if (hi - lo <= DETACHABLE_SAME_SPREAD || hi < DETACHABLE_RAIL_MARGIN ||
++        lo > ADC_MAX_VALUE - DETACHABLE_RAIL_MARGIN)
++      return true;
++    if (hi - lo > DETACHABLE_SILENT_SPREAD)
++      silent = false;
++  }
++  return silent;
 +}
 +
-+static bool detachable_silent(void) {
-+  uint16_t lo[32], hi[32];
-+  uint32_t seen = 0;
++// A select line that doesn't switch over there makes every multiplexer read one
++// channel twice, so that one keystroke presses two keys. Then the channels that
++// differ only in that bit read the same, in pairs, on all the multiplexers. Two
++// pairs may differ: a key can move between its two readings.
++static bool detachable_select_stuck(void) {
++  for (uint32_t bit = 1; bit < M_ARRAY_SIZE(mux_slots); bit <<= 1) {
++    uint32_t pairs = 0, same = 0;
 +
-+  for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_keys); i++)
-+    detachable_spread(lo, hi, &seen, detachable_groups[i],
-+                      analog_read(detachable_keys[i]));
-+#if defined(DETACHABLE_SIGNAL_GROUPS)
-+  for (uint32_t j = 0; j < M_ARRAY_SIZE(detachable_signal_groups); j++)
-+    detachable_spread(lo, hi, &seen, detachable_signal_groups[j],
-+                      analog_read(NUM_KEYS + j));
-+#endif
++    for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_inputs); i++)
++      for (uint32_t ch = 0; ch < M_ARRAY_SIZE(mux_slots); ch++) {
++        const uint16_t a = mux_slots[ch][detachable_inputs[i]];
++        const uint16_t b = mux_slots[ch | bit][detachable_inputs[i]];
++        if ((ch & bit) || !a || !b)
++          continue;
++        const int32_t apart =
++            (int32_t)analog_read(a - 1) - (int32_t)analog_read(b - 1);
++        pairs++;
++        same += apart <= DETACHABLE_SAME_SPREAD &&
++                apart >= -DETACHABLE_SAME_SPREAD;
++      }
++    if (same + 2 >= pairs)
++      return true;
++  }
++  return false;
++}
 +
-+  for (uint32_t g = 0; g < 32; g++)
-+    if ((seen & (1UL << g)) && hi[g] - lo[g] > DETACHABLE_SILENT_SPREAD)
++// The sensors are ratiometric and the ADC's reference is on this side, so a
++// sag of the part's supply moves all of its keys together. Real presses can't
++// look like that: it takes most keys of all its multiplexers, part-way down at
++// once. Needs rest values to compare with.
++static bool detachable_sagging(void) {
++  if (detachable_state != DETACHABLE_ATTACHED)
++    return false;
++  for (uint32_t i = 0; i < M_ARRAY_SIZE(detachable_inputs); i++) {
++    uint32_t keys = 0, deeper = 0;
++
++    for (uint32_t ch = 0; ch < M_ARRAY_SIZE(mux_slots); ch++) {
++      const uint16_t slot = mux_slots[ch][detachable_inputs[i]];
++      if (!slot || slot > NUM_KEYS)
++        continue;
++      const int32_t d = (int32_t)matrix_analog_read(slot - 1) -
++                        (int32_t)key_matrix[slot - 1].adc_rest_value;
++      keys++;
++      deeper += d >= DETACHABLE_SAG_MIN && d <= DETACHABLE_SAG_MAX;
++    }
++    if (2 * deeper <= keys)
 +      return false;
++  }
 +  return true;
 +}
 +#endif
 +
-+// Whether the detachable keys can be read: attached, and not silent
++// Whether the detachable keys can be read: attached, with sensible readings
 +static bool detachable_present(void) {
 +  if (!analog_detachable_attached())
 +    return false;
-+#if defined(DETACHABLE_KEY_GROUPS)
-+  if (detachable_silent())
++#if defined(DETACHABLE_MUX_INPUTS)
++  if (detachable_line_dead() || detachable_select_stuck() ||
++      detachable_sagging())
 +    return false;
 +#endif
 +  return true;
@@ -597,7 +654,7 @@ index 6d4d823..6424098 100644
  
  void matrix_recalibrate(bool reset_bottom_out_threshold) {
    if (reset_bottom_out_threshold) {
-@@ -56,16 +355,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
+@@ -56,16 +417,8 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
      EECONFIG_WRITE(bottom_out_threshold, bottom_out_threshold);
    }
  
@@ -616,7 +673,7 @@ index 6d4d823..6424098 100644
  
    // We only calibrate the rest value. The bottom-out value will be updated
    // during the scan process.
-@@ -74,39 +365,43 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
+@@ -74,39 +427,43 @@ void matrix_recalibrate(bool reset_bottom_out_threshold) {
      // Run the analog task to possibly update the ADC values
      analog_task();
  

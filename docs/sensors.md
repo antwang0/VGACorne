@@ -94,15 +94,14 @@ seating plane. Two readings of the vendor figures give two estimates:
     their TO-92 versions.
   - HE60 found the GH39FKSW and DRV5055A3 inverted relative to the MT9102ET and
     SS39ET.
-  - A bipolar part only needs `invert_adc`. That also chooses the
-    cable-unplugged pulls (R11–R13 or R14–R16), so changing sensor family means
-    regenerating both.
+  - A bipolar part only needs `invert_adc`, a firmware setting. The
+    cable-unplugged pulls (R11–R13) are the same for every sensor.
 - **This board's DRV5055s are on the underside**, marking facing away from the
   switch. By TI's convention (positive = flux from the package bottom to its
   top, SBAS640C 6.3.1) an N-pole-down magnet then *raises* the output, which
   would want `invert_adc` false; it is true today, following HE60's notes for
-  top-mounted sensors. Bring-up step "sensor polarity" settles it; flipping it
-  also swaps which of R11–R13 / R14–R16 should be fitted (three 0402s by hand).
+  top-mounted sensors. Bring-up step "sensor polarity" settles it. Flipping it
+  is a firmware change only.
 - **Unipolar parts** (DRV5056, TMAG5253UA): TI's convention with the sensor on
   the underside gives positive field for an N pole facing the PCB. The HE60
   README's inversion notes don't all agree with that, so bench-check one
@@ -133,9 +132,10 @@ MT9102ET changes:
 
 - the sensors' value and MPN (LCSC C5447698, an Extended part at JLC);
 - `invert_adc`, in both firmwares: it reads the other way round from the
-  DRV5055 in HE60's tests;
-- the cable-unplugged pulls: R14-R16 (to GND) fitted instead of R11-R13
-  (to +3.3VA). That is a DNP flag in the BOM and CPL, not a layout change.
+  DRV5055 in HE60's tests.
+
+The cable-unplugged pulls (R11-R13) stay as they are: both firmwares handle a
+lost line at either end of the range.
 
 The calibration defaults carry over: its rest and 16 mV/mT sit within the
 DRV5055's margins. Both firmwares' host tests run with either polarity.
@@ -147,8 +147,7 @@ To switch:
    fab check`. On the routed boards `pcbs` only updates values, fields and
    DNP flags; the layout is untouched.
 3. In JLC's placement preview, check the sensors' rotation (C5447698's
-   footprint gets the generic SOT-23 correction, as C266128 does) and that
-   R14-R16 are placed and R11-R13 aren't.
+   footprint gets the generic SOT-23 correction, as C266128 does).
 4. At bring-up, confirm the polarity as for the DRV5055 (*Notes* above).
    Re-fit the QMK travel curve (`travel_curve`) to the sensor either way.
 

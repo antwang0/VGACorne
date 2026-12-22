@@ -69,10 +69,26 @@
 // tens of counts apart, and the encoder's level is far from any key's.
 #    define HE_DEAD_SPREAD 24
 #endif
+#ifndef HE_SAME_SPREAD
+// Two mux channels reading within this many counts of each other may be one and
+// the same: see select_stuck() and check_lines().
+#    define HE_SAME_SPREAD 8
+#endif
+#ifndef HE_SAG_MIN
+// When most keys on every input of the other half read this many counts deeper
+// than rest at once, up to HE_SAG_MAX, its supply sagged: see sagging(). The
+// least that presses a key at the default actuation point is about 80; more than
+// 300 its supply supervisor catches, which lets go of the detect line.
+#    define HE_SAG_MIN 40
+#endif
+#ifndef HE_SAG_MAX
+#    define HE_SAG_MAX 300
+#endif
 #ifndef HE_LINK_DEBOUNCE_MS
-// The cable-detect line and the silent check must hold for this long before
-// the other half counts as gone (or back). Until then a glitch only freezes its
-// keys as they are: no recalibration, no release and re-press of a held key.
+// The cable-detect line and the checks of the other half's readings must hold
+// for this long before it counts as gone (or back). Until then a glitch only
+// freezes its keys as they are: no recalibration, no release and re-press of a
+// held key.
 #    define HE_LINK_DEBOUNCE_MS 3
 #endif
 #ifndef HE_BOTTOM_EPSILON
@@ -119,6 +135,8 @@
 #endif
 
 #define ADC_MAX 4095
+// No sensor's output gets closer to a supply rail than this many counts.
+#define HE_RAIL_MARGIN 150
 #define HE_CHANNELS (1 << HE_SELECT_COUNT)
 
 _Static_assert(HE_INPUT_COUNT == MATRIX_ROWS, "matrix rows must be the ADC inputs");
@@ -161,8 +179,9 @@ static he_settings_t settings = HE_DEFAULT_SETTINGS;
 static uint16_t      last_track; // rest tracking's slow tick
 
 // The other half. `connected` changes only once `link_ok` (cable in and
-// answering) has held for HE_LINK_DEBOUNCE_MS; while the two disagree its keys
-// are frozen.
+// answering sensibly) has held for HE_LINK_DEBOUNCE_MS; while the two disagree
+// its keys are frozen. `link_fault` says why it was last dropped.
+static he_link_t link_fault      = HE_LINK_OK;
 static bool     remote_connected = true;
 static bool     link_ok          = true;
 static bool     link_frozen      = false;
@@ -447,8 +466,15 @@ static bool cable_in(void) {
 #endif
 }
 
-// The scan just read: is nothing switching on the other half's inputs?
-static bool silent(void) {
+static uint16_t apart(uint16_t a, uint16_t b) {
+    return a > b ? a - b : b - a;
+}
+
+// The scan just read, line by line. A line on which nothing changes with the
+// selects, or that sits at a rail throughout, isn't carrying its mux: a broken or
+// shorted wire. If none of them switch by HE_DEAD_SPREAD the whole half is silent.
+static he_link_t check_lines(void) {
+    bool silent = true, dead = false;
     for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
         if (!is_remote(in)) continue;
         adcsample_t lo = samples[0][in], hi = lo;
@@ -456,13 +482,66 @@ static bool silent(void) {
             lo = MIN(lo, samples[ch][in]);
             hi = MAX(hi, samples[ch][in]);
         }
-        if (hi - lo > HE_DEAD_SPREAD) return false;
+        silent &= hi - lo <= HE_DEAD_SPREAD;
+        dead |= hi - lo <= HE_SAME_SPREAD || hi < HE_RAIL_MARGIN || lo > ADC_MAX - HE_RAIL_MARGIN;
     }
-    return HE_REMOTE_INPUTS != 0;
+    return silent ? HE_LINK_SILENT : dead ? HE_LINK_LINE : HE_LINK_OK;
+}
+
+// A select line that doesn't switch over there makes every mux read one channel
+// twice, so that one keystroke presses two keys. Then the channels that differ
+// only in that bit read the same, in pairs, on all the muxes; working sensors
+// rest tens of counts apart. Two pairs may differ: a key can move between its
+// two readings.
+static bool select_stuck(void) {
+    for (uint8_t b = 0; b < HE_SELECT_COUNT; b++) {
+        uint8_t pairs = 0, same = 0;
+        for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+            if (!is_remote(in)) continue;
+            for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+                if ((ch >> b) & 1) continue;
+                pairs++;
+                same += apart(samples[ch][in], samples[ch | (1 << b)][in]) <= HE_SAME_SPREAD;
+            }
+        }
+        if (same + 2 >= pairs) return true;
+    }
+    return false;
+}
+
+// The sensors are ratiometric and the ADC's reference is this half's supply, so
+// a sag of the other half's moves all of its keys together. Real presses can't
+// look like that: it takes most keys of all its inputs, part-way down at once.
+static bool sagging(void) {
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        if (!is_remote(in)) continue;
+        if (inputs[in].calibrating) return false; // no rest values to compare with
+        uint8_t used = 0, deeper = 0;
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+            if (!is_used(in, ch)) continue;
+            const int16_t d = (int16_t)oriented(samples[ch][in]) - (int16_t)keys[in][ch].rest;
+            used++;
+            deeper += d >= HE_SAG_MIN && d <= HE_SAG_MAX;
+        }
+        if (2 * deeper <= used) return false;
+    }
+    return true;
+}
+
+// What is wrong with the other half, from the detect line and the scan just read.
+static he_link_t check_link(void) {
+    if (HE_REMOTE_INPUTS == 0) return HE_LINK_OK;
+    if (!cable_in()) return HE_LINK_NO_CABLE;
+    const he_link_t lines = check_lines();
+    if (lines != HE_LINK_OK) return lines;
+    if (select_stuck()) return HE_LINK_SELECT;
+    if (sagging()) return HE_LINK_SAG;
+    return HE_LINK_OK;
 }
 
 static void update_link(void) {
-    const bool ok = cable_in() && !silent();
+    const he_link_t fault = check_link();
+    const bool      ok    = fault == HE_LINK_OK;
     if (ok != link_ok) {
         link_ok    = ok;
         link_since = timer_read();
@@ -471,6 +550,7 @@ static void update_link(void) {
     if (link_frozen && timer_elapsed(link_since) >= HE_LINK_DEBOUNCE_MS) {
         remote_connected = ok;
         link_frozen      = false;
+        if (!ok) link_fault = fault;
         // Gone: hold the other half released. Back: learn fresh rest values,
         // since the cable path shifts them slightly.
         he_recalibrate(HE_REMOTE_INPUTS);
@@ -643,6 +723,10 @@ void he_forget_spans(void) {
 
 bool he_remote_connected(void) {
     return remote_connected;
+}
+
+he_link_t he_link_fault(void) {
+    return link_fault;
 }
 
 bool he_key_info(uint8_t row, uint8_t col, he_key_info_t *out) {

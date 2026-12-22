@@ -30,6 +30,10 @@ static int      offset[MATRIX_ROWS][MATRIX_COLS]; // a key's rest reading drifti
 static int      sag;                              // supply sag: every sensor reads this many counts lower
 static int      spike_row = -1, spike_col, spikes; // the next `spikes` reads of one key are wild
 static int      det_glitches;                     // the next reads of the detect pin see it high
+static int      stuck_bits, stuck_level;          // select bits (mask) that don't switch over there, and their level
+static int      stuck_line = -1;                  // a remote input that has lost its wire: its pull alone sets it
+static bool     pulled_down;                      // the pulls go to GND (R14-R16) rather than +3.3VA (R11-R13)
+static double   remote_rail = 1;                  // the other half's supply relative to nominal
 
 // A DRV5055 reading as the magnet approaches: rest ~2400, bottom-out ~1500.
 // Pressing lowers the raw value (HE_INVERT_ADC = 1). The field grows faster as
@@ -40,13 +44,12 @@ static double field(double t) {
     return (exp(t * log1p(a * n)) - 1) / (a * n);
 }
 // Hall readings are written for a sensor whose output falls as the key is
-// pressed (HE_INVERT_ADC = 1, pull-ups R11-R13 fitted); the other kind (the
-// MT9102ET, pull-downs R14-R16) mirrors them.
+// pressed (HE_INVERT_ADC = 1); the other kind (the MT9102ET) mirrors them.
 static adcsample_t polarity(double v) { return (adcsample_t)(HE_INVERT_ADC ? v : 4095 - v); }
-static adcsample_t sensor(int row, int col) {
+static adcsample_t sensor_at(int row, int col) {
     const bool    remote = (HE_REMOTE_INPUTS >> row) & 1;
     const uint8_t used[] = HE_USED_MASK;
-    if (remote && !cable_plugged) return polarity(4095); // the pulls hold the input at "released"
+    if (remote && (!cable_plugged || row == stuck_line)) return pulled_down ? 0 : 4095; // whichever way the sensor reads
     // No power over there: each pull sinks into a dead buffer, whatever the selects say.
     if (remote && !satellite_powered) return polarity(480 + 30 * row + (now_us / 7) % 5);
 #ifdef HE_ENCODER_INPUT
@@ -64,6 +67,13 @@ static adcsample_t sensor(int row, int col) {
     // Sensors rest tens of counts apart (offset and magnet tolerances).
     const int v = polarity(2400 + 13 * ((5 * row + 3 * col) % 8) + offset[row][col] - 900.0 * field(travel[row][col])) - sag;
     return (adcsample_t)(v < 0 ? 0 : v);
+}
+
+static adcsample_t sensor(int row, int col) {
+    const bool live = ((HE_REMOTE_INPUTS >> row) & 1) && cable_plugged && satellite_powered && row != stuck_line;
+    if (!live) return sensor_at(row, col);
+    const double v = sensor_at(row, (col & ~stuck_bits) | (stuck_level & stuck_bits)) * remote_rail;
+    return (adcsample_t)(v > 4095 ? 4095 : v);
 }
 
 void adcStart(ADCDriver *d, const ADCConfig *c) { (void)d; (void)c; }
@@ -111,6 +121,32 @@ static int  pressed_count(void) {
 static void press_to(int row, int col, double t) { // and hold it there for 15 ms
     travel[row][col] = t;
     scan_ms(15);
+}
+static int most_pressed(int ms) { // over that time, of all keys
+    const uint64_t end  = now_us + (uint64_t)ms * 1000;
+    int            most = 0;
+    while (now_us < end) {
+        matrix_scan_custom(matrix);
+        const int n = pressed_count();
+        most        = MAX(most, n);
+    }
+    return most;
+}
+// Press each of the other half's keys in turn: the most keys down at any time.
+static int most_pressed_by_one(void) {
+    const uint8_t used[] = HE_USED_MASK;
+    int           most   = 0;
+    for (int r = 0; r < MATRIX_ROWS; r++) {
+        for (int c = 0; c < MATRIX_COLS; c++) {
+            if (!((HE_REMOTE_INPUTS >> r) & 1) || !((used[r] >> c) & 1)) continue;
+            for (int press = 1; press >= 0; press--) {
+                travel[r][c] = press;
+                const int n  = most_pressed(12);
+                most         = MAX(most, n);
+            }
+        }
+    }
+    return most;
 }
 static he_key_info_t info(int row, int col) {
     he_key_info_t k;
@@ -276,6 +312,132 @@ int main(void) {
     press_to(4, 1, 0.60);
     CHECK(down(4, 1), "power back: remote key works again");
     press_to(4, 1, 0.0);
+
+    // --- Faults on the other half: they may silence it, never press its keys. ---
+    CHECK(most_pressed_by_one() == 1, "one remote key at a time: one press each");
+
+    // A select line that no longer switches over there: two keys would share a sensor.
+    int  doubled = 0, idle_presses = 0, undetected = 0, local_lost = 0, unrecovered = 0;
+    for (int boot = 0; boot < 2; boot++) {
+        for (int bit = 1; bit < 1 << HE_SELECT_COUNT; bit <<= 1) {
+            for (int high = 0; high < 2; high++) {
+                for (int knob = 0; knob < 4; knob++) { // wherever the encoder rests
+                    enc_ab      = knob;
+                    stuck_bits  = bit;
+                    stuck_level = high ? bit : 0;
+                    if (boot) matrix_init_custom();
+                    idle_presses += most_pressed(boot ? 700 : 20);
+                    undetected += he_remote_connected() || he_link_fault() != HE_LINK_SELECT;
+                    doubled += most_pressed_by_one();
+                    press_to(1, 2, 1.0);
+                    local_lost += !down(1, 2) || pressed_count() != 1;
+                    press_to(1, 2, 0.0);
+                    travel[4][1] = 1.0; // a key already held when the line comes back
+                    stuck_bits   = 0;
+                    idle_presses += most_pressed(700);
+                    press_to(4, 1, 0.0);
+                    scan_ms(100);
+                    press_to(4, 1, 1.0);
+                    unrecovered += !he_remote_connected() || !down(4, 1) || pressed_count() != 1;
+                    press_to(4, 1, 0.0);
+                }
+            }
+        }
+    }
+    enc_ab = 3;
+    CHECK(!undetected && !idle_presses && !doubled, "select line stuck: noticed, and no key pressed or doubled");
+    CHECK(!local_lost && !unrecovered, "select line stuck: local keys work, and remote ones once it switches again");
+
+    // The same while a key is down: it is released, not left pressed.
+    press_to(4, 1, 1.0);
+    stuck_bits = 1;
+    scan_ms(10);
+    CHECK(!down(4, 1) && pressed_count() == 0, "select line stuck: a held key is released");
+    stuck_bits   = 0;
+    travel[4][1] = 0.0;
+    scan_ms(700);
+
+    // An analog line without its wire, during calibration and in use; the pulls
+    // hold it at either rail. Its keys must not all register when it comes back.
+    int stray = 0;
+    undetected = unrecovered = 0;
+    for (int boot = 0; boot < 2; boot++) {
+        for (int down_ = 0; down_ < 2; down_++) {
+            for (int row = 3; row < 6; row++) {
+                pulled_down = down_;
+                stuck_line  = row;
+                if (boot) matrix_init_custom();
+                stray += most_pressed(700);
+                undetected += he_remote_connected() || he_link_fault() != HE_LINK_LINE;
+                stuck_line = -1;
+                stray += most_pressed(700);
+                press_to(row, 1, 1.0);
+                unrecovered += !down(row, 1) || pressed_count() != 1;
+                press_to(row, 1, 0.0);
+            }
+        }
+    }
+    CHECK(!undetected && !stray && !unrecovered, "analog line lost and restored: no presses, then its keys work");
+    // With the cable out the detect line decides, and either set of pulls will do.
+    pulled_down = true;
+    press_to(4, 1, 1.0);
+    cable_plugged = false;
+    scan_ms(10);
+    stray         = most_pressed(1000);
+    travel[4][1]  = 0.0;
+    cable_plugged = true;
+    stray += most_pressed(700);
+    press_to(4, 1, 1.0);
+    CHECK(!stray && down(4, 1) && he_link_fault() == HE_LINK_NO_CABLE, "pulls to the other rail: cable out and in presses nothing");
+    press_to(4, 1, 0.0);
+    pulled_down = false;
+
+    // Its supply sags or jumps for 15 ms: every key over there reads deeper (or
+    // shallower) by the same share.
+    stray = undetected = unrecovered = 0;
+    for (int percent = -10; percent <= 10; percent++) {
+        for (int knob = 0; knob < 4; knob += 3) {
+            enc_ab      = knob;
+            remote_rail = 1 + percent / 100.0;
+            stray += most_pressed(15);
+            // DRV5055 readings fall as a key is pressed, the MT9102ET's rise.
+            // Dropped and back by now, relearning its rest values.
+            undetected += (HE_INVERT_ADC ? -percent : percent) >= 3 && !info(5, 2).calibrating;
+            remote_rail = 1;
+            stray += most_pressed(700);
+            press_to(5, 2, 1.0);
+            unrecovered += !down(5, 2) || pressed_count() != 1;
+            press_to(5, 2, 0.0);
+        }
+    }
+    enc_ab = 3;
+    CHECK(!undetected && !stray && !unrecovered, "supply steps of up to 10 % over there press nothing");
+
+    // Chords and rolls aren't taken for any of that: three keys of each input
+    // moving together, slowly, stopping part-way.
+    bool dropped = false, missed = false;
+    for (int first = 0; first < 5; first++) {
+        for (int step = 0; step <= 60; step++) {
+            for (int r = 3; r < 6; r++) {
+                for (int c = first; c < first + 3; c++) travel[r][c] = step <= 40 ? step / 40.0 : 1.0;
+            }
+            scan_ms(1);
+            dropped |= !he_remote_connected() || info(3, first).calibrating;
+        }
+        missed |= pressed_count() != 9;
+        for (int step = 40; step >= 0; step--) {
+            for (int r = 3; r < 6; r++) {
+                for (int c = first; c < first + 3; c++) travel[r][c] = step / 40.0;
+            }
+            scan_ms(1);
+            dropped |= !he_remote_connected() || info(3, first).calibrating;
+        }
+    }
+    scan_ms(20);
+    CHECK(!dropped && !missed && pressed_count() == 0, "nine remote keys moving together are nine presses, no fault");
+    // The restarts above forgot what the first keystrokes taught.
+    press_to(0, 0, 1.0);
+    press_to(0, 0, 0.0);
 
     // --- Settings floors: nothing shallower than the sensor's noise allows. ---
     s       = *he_get_settings();

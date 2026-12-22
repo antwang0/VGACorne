@@ -34,7 +34,7 @@ is in and the left half's supply is good) and the left half's 23 keys.
   working. The calibration finishes once no left-half key has moved for 500 ms:
   a hand on the keys, or the odd readings while the cable's pins mate one by
   one, restart the wait (after 3 s it finishes anyway).
-- **Debounce:** the detect pin, and the silent check below, must hold for 3 ms
+- **Debounce:** the detect pin, and the checks below, must hold for 3 ms
   before the left half counts as gone or back. A shorter glitch only freezes its
   keys as they are, so a held key isn't released and pressed again.
 - **Cable in, left half silent:** if the left half has no power (U8 in current
@@ -46,6 +46,13 @@ is in and the left half's supply is good) and the left half's 23 keys.
   read too (`signals`), sits far from any key's level. A silent half is treated
   as unplugged, and calibrates afresh when it answers again. This also covers a
   build with JP2 bridged to GND, where `DET` can't tell.
+- **Cable in, one line at fault:** the same happens, for the same 3 ms, when
+  an analog line has lost its wire, a select line is stuck, or the left supply
+  sags, instead of keys registering that nobody pressed. The checks are listed
+  in [architecture.md](../docs/architecture.md#signal-chain-details).
+  `same_spread` (8 counts) is how close two channels must read to count as the
+  same one. They run on muxes that carry at least six of the detachable keys
+  and no others.
   - It can't catch the instant the power fails: as the supply falls, the
     sensors' outputs fall with it, and keys may register for a millisecond
     before the lines go flat.
@@ -160,7 +167,9 @@ out and to recalibrate it when the cable comes back, as libhmk does with
 `detachable.patch`. A left half that is plugged in but silent (no power) is
 held the same way: the whole scan is read first, and if all eight channels of
 each of its three inputs read within 24 counts (`HE_DEAD_SPREAD`), none of its
-keys is judged. Both must hold for 3 ms (`HE_LINK_DEBOUNCE_MS`); a shorter
+keys is judged. So is one with a lost analog line, a stuck select line or a
+sagging supply ([the checks](../docs/architecture.md#signal-chain-details));
+`HE_DBG` prints which one last dropped it. All of them must hold for 3 ms (`HE_LINK_DEBOUNCE_MS`); a shorter
 glitch only freezes the left half's keys as they are.
 
 **Early pin setup.** QMK's generic F446 board is ST's Nucleo-64, whose board
@@ -203,7 +212,8 @@ make vgacorne:default:flash                     # hold BOOT while plugging in fi
 ```
 
 Built against QMK master (September 2026) with GCC 15: 38.1 KB with the
-TPS65 driver and the rotary encoder, no warnings.
+TPS65 driver and the rotary encoder, no warnings. Rebuilt on 2026-12-22 (QMK
+`8994cbe`, GCC 13.2) with the left half's fault checks: 39.1 KB, no warnings.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |
