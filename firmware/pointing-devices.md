@@ -121,7 +121,8 @@ take a Cirque later:
 - **Wiring:** J5 already has everything it needs. J5 pins 3 GND, 4 +3V3, 5 SCL and
   6 SDA go to the Cirque's 11, 12, 9 and 10, through a small adapter between the
   6-pin and the 12-pin FFC (two breakout boards and four wires will do).
-- **Case:** the pad and its parts are 5.1 mm deep and the pocket is 5.85 mm. A
+- **Case:** the pad and its parts are 5.1 mm deep. The pocket goes right through the
+  frame, with 6.5 mm down to the tray and 7.3 mm down to the MCU module. A
   printed insert the size of the overlay, with a 40 mm opening and a ledge under
   the rim, would hold it flush. It would also keep the aluminium more than 7 mm
   away, and Cirque asks for no metal bezel. The insert isn't drawn yet.
@@ -155,9 +156,9 @@ includes the newer Gen6 TM065049, the same size with PS/2 and USB.
   - *I2C version:* its product page and one datasheet title say USB or I2C, but Cirque's list and the
     [datasheet we could read](https://static1.squarespace.com/static/53233e4be4b044fa7626c453/t/5a022264085229249239140d/1510089317822/TM065049-2_Specification_USB_Ver1-1-2.pdf)
     only say USB (or PS/2).
-  - *Depth:* 5.5 mm at its connector with Cirque's own plastic overlay. That fits the
-    5.85 mm pocket with its own surface flush and a frame round it, but under our 1 mm
-    overlay it is about half a millimetre too deep.
+  - *Depth:* 5.5 mm at its connector with Cirque's own plastic overlay, so it fits with
+    that surface flush and a frame round it. Under our 1 mm overlay it comes to about
+    6.35 mm: clear of the MCU module (7.3 mm), but only just of the tray (6.5 mm).
   - *Wiring:* a 10-pin connector, so an adapter from J5. Its data-ready line is low when there is
     data, the opposite of the TPS65's.
   - *Firmware:* a small driver of our own: one 8-byte packet with buttons, movement
