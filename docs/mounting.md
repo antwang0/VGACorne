@@ -1,6 +1,7 @@
 # Tenting and desk mounting
 
-Every option here attaches to the two 1/4"-20 sockets under each half (see
+Start with the keyboard [flat on the desk](#on-the-desk). Everything past that
+attaches to the two 1/4"-20 sockets under each half (see
 [mechanical.md](mechanical.md#tenting-and-desk-mounting)).
 - **One socket** takes a tripod or ball head.
 - **Both sockets** take a two-screw Arca-Swiss plate (slotted, or adjustable
@@ -17,7 +18,37 @@ less printed. Everything must leave the back face clear for the VGA cable and US
 Prices are from 2026-10-01. Ones marked "(snippet)" came from search results,
 not the vendor's page, and "?" means no price was found. Check before buying.
 
+## On the desk
+
+1. **Start flat and low.** Use feet at most 2 mm thick and low keycaps
+   ([key height](mechanical.md#stack-up)). In a study that followed 632 new
+   computer users, hand and arm trouble was more common with the J key more than
+   35 mm above the desk ([Marcus 2002][marcus]). Flat, ours is at about 31 mm
+   (33 mm printed). That is a link, not proof that height causes the trouble.
+2. **Then try a low tent.** The [printed wedges](mechanical.md#tent-wedges) give
+   5, 10 or 15°. In the largest lab comparison (100 people, six keyboards) the
+   favourites had 8 and 14° ([Rempel 2007][rempel07]). Every tent also lifts the
+   keys: 5° already puts J at 41 mm. So use the smallest angle that feels
+   better, and raise your chair or armrests to match.
+3. **Never raise the back edge.** Tilting a keyboard from 15° up at the back to
+   15° down cut the wrists' backward bend from 22 to 9° ([Simoneau
+   2001][simoneau]). On a tented split, level to 4° down at the back was best
+   ([Rempel 2009][rempel09]). Leave this one level, or raise the front.
+4. **Support your forearms**, on armrests, or on the desk with the keyboard far
+   enough back.
+   - In a one-year trial with 182 call-centre staff, a wide forearm rest roughly
+     halved new neck and shoulder disorders ([Rempel 2006][rempel06]).
+   - In the 632-person study, armrests went with less neck and shoulder trouble,
+     and a J key more than 12 cm from the desk's edge with less hand and arm
+     trouble.
+5. **A palm rest has to tilt with the keyboard.** Screw it to the two M3 threads
+   under each front edge ([mechanical.md](mechanical.md#3d-case)).
+
 ## Tenting
+
+For up to 15° on a desk, print the [wedges](mechanical.md#tent-wedges): they keep
+the keys as low as the angle allows, on rubber feet near the corners. This
+section is for steeper angles, or for changing the angle often.
 
 A ball head on one socket gives any angle. The outer edge drops as the half
 tilts, so the socket has to stand at least this high above the desk:
@@ -125,7 +156,8 @@ flexes it more than the typing does. No vendor publishes stiffness figures.
 | Above the desk | 2 × Neewer ST20 + 2 × Falcam F38: about $110 | 2 × Manfrotto 035RL + 2 × 244N + 2 × Ulanzi Claw or F38: about $430 |
 | Under the desk or at the chair | MoErgo's captain's-chair parts: $150–200 | Humanscale 6G + Big Board, plus two clamps: $320–485 |
 
-**To manufacture,** only if wanted:
+### To manufacture, only if wanted
+
 - **Custom Arca foot plate,** one per half: 6061, 38 mm wide with 45° flanks,
   two counterbored 1/4"-20 holes at the socket spacing, and rubber-foot pockets
   so it doubles as a foot. Copy the flank height from a real Arca-Swiss or RRS
@@ -138,8 +170,8 @@ flexes it more than the typing does. No vendor publishes stiffness figures.
 ## Plan: tented, under the desk
 
 The setup this plan builds: each half hangs just below and in front of the
-desk's front edge on its own arm, tented 20–30°, at lap height, so the
-forearms stay level and the wrists straight. Nothing is drilled; the arms
+desk's front edge on its own arm, tented and tipped slightly away from you, at
+lap height, so the forearms stay level and the wrists straight. Nothing is drilled; the arms
 clamp to the desk edge and the halves click on and off. The alternatives at
 the end are for when this one has shown what angles and positions you like.
 
@@ -149,10 +181,12 @@ Set these on the first evening and write them down; everything else follows.
 
 | Parameter | Start at | Why |
 |---|---|---|
-| Tent angle | 25° (20–30°) | the usual comfortable range; the sockets and ball/tilt heads give any angle |
+| Tent angle | 10–15°, then up to 30° | most people in the largest comparison liked 8–14° best; 20–30° turns the forearms less ([Marklin 2004][marklin]). The sockets and ball/tilt heads give any angle |
+| Backward tilt | the far edge 0–4° lower; more if your wrists still bend back | the lower the keyboard, the more the wrists bend back: 22° with the keyboard below elbow height, 7° above it ([Simoneau 2001][simoneau]). On a tray that tilted freely, people chose 12° and their wrists came out straight ([Hedge 1995][hedge]) |
 | Height | the home row 20–60 mm below the desk top | elbows at about 90°, shoulders down; the desk edge must not touch the forearms |
 | Fore-aft | the inner (thumb) edge about level with the desk's front edge | hands clear the desk when typing; the halves tuck under when you stand |
-| Splay (yaw) | 10–20° each, inner edges forward | follows the forearms; the VGA cable lengthens |
+| Splay (yaw) | 0–10° each, inner edges forward | with the halves at shoulder width the forearms already run straight ahead: splay or separation is enough, not both ([Marklin 2004][marklin]) |
+| Armrests | at elbow height, so they carry the forearms | the arms hold the keyboard, but nothing holds your arms. Forearm support is the best-tested change here ([above](#on-the-desk)) |
 | Gap between halves | shoulder width, 45–60 cm at the thumbs | wider than on the desk: the arms let you |
 | Clearance to the desk underside | at least 40 mm above the half's highest point | the knob (left) and the keycaps; the encoder knob is the tallest thing |
 | Back face | free: 70 mm behind it | the VGA plug and its bend, the USB-C plug |
@@ -196,8 +230,9 @@ the host needs to reach from under the desk: 1.5–2 m.
    inner edge should end up; the arm's socket faces forward and down.
 3. 244N into the clamp, Z-Flex on the arm's far end, F38 on the Z-Flex.
 4. Click the half on. Loosen the 244N's knob, hold the half where the
-   geometry table says, tighten. Set the tent with the Z-Flex, splay by
-   turning the F38 on the Z-Flex's screw.
+   geometry table says, tighten. Set the tent with the Z-Flex, the backward
+   tilt with the arm's end joint, splay by turning the F38 on the Z-Flex's
+   screw.
 5. Plug in the VGA cable behind each half, then USB. Tie the cables to the
    arms with velcro so they don't tug the DE-15 jackscrews.
 6. Rest your hands and type for a minute. If the half sinks, the arm knob is
@@ -208,6 +243,8 @@ the host needs to reach from under the desk: 1.5–2 m.
 
 - Expect to move the clamps two or three times; mark the desk edge with tape
   once the position settles.
+- Have someone look at your wrists from the side while you type. If they bend
+  back, lower the far edge a little more; if they bend down, bring it up.
 - Check the key readings in hmkconf's debug view once mounted
   ([mechanical.md](mechanical.md#foam-and-gaskets)): the arm's steel is
   12 mm or more from the nearest sensor and unmagnetised, so nothing should
@@ -229,6 +266,17 @@ the host needs to reach from under the desk: 1.5–2 m.
 
 ## Sources
 
+- **Posture** (all read as abstracts on PubMed):
+  - [Marcus 2002][marcus]: 632 new computer users, followed over time
+  - [Rempel 2006][rempel06]: one-year randomised trial of a forearm rest, 182
+    people
+  - [Rempel 2007][rempel07]: six keyboards, 100 people
+  - [Rempel 2009][rempel09]: slope, height and opening angle on a 14° tented
+    split, 24 people
+  - [Simoneau 2001][simoneau]: slope and height, 30 people
+  - [Marklin 2004][marklin]: review; it notes that no trial had yet shown that
+    straighter wrists prevent disorders
+  - [Hedge 1995][hedge]: a tray that slopes away
 - **Tenting:**
   - [splitkb Tenting Puck](https://github.com/splitkb/tenting_puck), [Manfrotto Pocket at splitkb](https://splitkb.com/products/manfrotto-pocket-tripod)
   - [Manfrotto PIXI EVO](https://www.manfrotto.com/global-en/pixi-evo-2-section-mini-tripod-black-light-and-compact-mtpixievo-bk/), [SmallRig BUT2664](https://www.smallrig.com/smallrig-tabletop-mini-tripod-with-panoramic-ball-head-but2664.html)
@@ -247,3 +295,11 @@ the host needs to reach from under the desk: 1.5–2 m.
   - [Arca-Swiss plates](https://arca-swiss-usa.com/collections/camera-plates)
 - **Manufacturing:**
   - [SendCutSend pricing](https://sendcutsend.com/pricing/), [JLCCNC](https://jlccnc.com/)
+
+[marcus]: https://pubmed.ncbi.nlm.nih.gov/11920967/
+[rempel06]: https://pubmed.ncbi.nlm.nih.gov/16621849/
+[rempel07]: https://pubmed.ncbi.nlm.nih.gov/16806042/
+[rempel09]: https://pubmed.ncbi.nlm.nih.gov/19308823/
+[simoneau]: https://pubmed.ncbi.nlm.nih.gov/11592669/
+[marklin]: https://pubmed.ncbi.nlm.nih.gov/15552709/
+[hedge]: https://pubmed.ncbi.nlm.nih.gov/7729392/

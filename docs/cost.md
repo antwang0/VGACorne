@@ -52,17 +52,17 @@ the order remarks, or scrape the few bare spots after anodising
 | Case: 2 trays | ~125 | quote × 2 |
 | Case: 2 frames | ~180-250 | estimate: bezel, pockets and the trackpad well, 1.5-2× a tray |
 | **Case** | **~300-380** | |
-| Hand-fit parts: 2 × DE-15, jackscrews, pigtails, encoder, knob, 5 spring fingers | 35-55 | distributor prices |
+| Hand-fit parts: 4 × DE-15 (two spare), jackscrews, pigtails, encoder, knob, 5 spring fingers | 35-55 | distributor prices |
 | 44 HE switches | 25-40 | |
 | Keycaps (Corne set with 1.5u thumbs, and two extra 1u) | 30-80 | |
-| Trackpad TPS65, overlay, FFC (optional) | 45-60 | Keycapsss or Mouser; on Azoteq's end-of-life notice, 2024 |
+| Trackpad TPS65, overlay, FFC (optional) | 45-60 | Keycapsss or Mouser; on Azoteq's end-of-life notice, 2024. A spare module, worth having for that reason, isn't in the total |
 | Plate, 2 × 1.5 mm aluminium, laser or waterjet | 30-60 | FR4 from JLC would be cheaper, but only comes 1.6 mm thick |
 | Standoffs, screws, feet, VGA cable | 35-50 | includes 2 bags of NBK SNSS-M2-3-SD small-head plate screws (about ¥1,780 a bag) |
 | PORON gaskets and foams | 15-25 | or CustomKBD 3 mm PORON cut from the DXFs, ~6 a side |
 | **Everything else** | **~170-260** | |
 | **Total, one unit** | **~950-1,220** | with four spare board sets |
 
-A printed case (`mechanical/case-printed/`, ASA or PA12 with 20 heat-set
+A printed case (`mechanical/case-printed/`, ASA or PA12 with 24 heat-set
 inserts) replaces the case line with 40-60 of filament and inserts, or
 100-160 from a print service: about 600-800 all-in.
 
@@ -105,7 +105,8 @@ after the first unit, the PCBs for the next four are paid for.
   that, change ENC1's MPN in `circuits.py`; if neither, drop it from the BOM
   and hand-solder it (Digi-Key, Mouser).
 - Case: finish bead blast + anodise, threads ticked (per half: 8 × M2.5 in the
-  frame, 2 × 1/4"-20 in the tray, flat-bottomed and thread-milled, as the drawing
-  says), `.dxf` drawings attached, `BARE` masking in the remarks.
+  frame; 2 × 1/4"-20 in the tray, flat-bottomed and thread-milled, as the drawing
+  says, and 2 × M3 for a palm rest), `.dxf` drawings attached, `BARE` masking in
+  the remarks.
 - Check the part rotations in JLC's placement preview
   ([hardware/README.md](../hardware/README.md#ordering-from-jlc)).

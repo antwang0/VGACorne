@@ -212,16 +212,16 @@ def module_connector(module: str) -> bool:
 
 
 def case_fit() -> bool:
-    """The 3D case against what goes inside it, and its STEP files up to date (needs build123d)."""
+    """The 3D case against what goes inside it, the tent wedges, and their STEP files up to date (needs build123d)."""
     try:
-        from . import case3d
+        from . import case3d, tent
     except ImportError:
         return _skip("3D case", "needs build123d")
-    problems = case3d.check()
+    problems = case3d.check() + tent.check()
     for p in problems:
         print(f"  3D case: {p}")
     if not problems:
-        print("  3D case: fits, STEP files up to date")
+        print("  3D case and tent wedges: sound, fit, STEP files up to date")
     return not problems
 
 

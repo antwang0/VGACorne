@@ -40,7 +40,7 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
 | QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad. **Builds** (43.9 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
-| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms ([mechanical.md](docs/mechanical.md#3d-case)) |
+| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, threads for a palm rest, printable 5/10/15° tent wedges ([mechanical.md](docs/mechanical.md#3d-case)) |
 
 ![Main half, underside](docs/img/main-bottom.png)
 

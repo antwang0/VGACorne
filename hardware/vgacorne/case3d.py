@@ -17,7 +17,8 @@ Everything comes from the 2D case plan (:func:`mechanical.case`, the layers of
   The jackscrew holes are U-slots in the tray, open to the seam: the frame
   closes them.
 * Underneath: two 1/4"-20 mounts for tripods, tenting heads and desk arms, in
-  bosses that rise into clear spots under the PCB.
+  bosses that rise into clear spots under the PCB, and two M3 threads in the
+  front wall for a palm rest that tilts with the half.
 
 Two builds (``BUILDS``) differ in their holes, and the printed one in a floor
 2 mm thicker underneath: ``tapped`` for aluminium (drill and tap), ``inserts``
@@ -77,6 +78,8 @@ class Build:
     bottom: float                   # extra floor under the case (z 0 is the aluminium case's underside)
     mount_hole: tuple[float, float]  # each 1/4"-20 mount: diameter, depth up from the underside
     mount: str
+    palm_hole: tuple[float, float]  # each palm rest thread: diameter, depth up from the underside
+    palm: str
     folder: str                     # output directory under hardware/mechanical
     top_edge: float                 # the frame's outside top edge, away from the palms
     rounded: bool                   # that edge: a round, or a 45 degree chamfer
@@ -104,10 +107,14 @@ TAPPED = Build("tapped", "aluminium (CNC 6061, or printed AlSi10Mg)", 2.9, (5.0,
                "M2.5 x 0.45-6H: 2.05 drill 5.3 deep, thread mill or bottoming tap, full thread >= 4.5 min",
                0.0, (5.1, 6.0),
                '1/4"-20 UNC-2B: #7 (5.1) hole 6.0 deep FLAT bottom (no drill point: 0.5 left), '
-               'THREAD MILL ONLY, full thread >= 4.5 min; screws may reach 5.5 in at most', "case-machined", 1.5, True, EDGE_PALM)
+               'THREAD MILL ONLY, full thread >= 4.5 min; screws may reach 5.5 in at most',
+               (2.5, 8.0), "M3 x 0.5-6H: 2.5 drill 8.0 deep, thread mill or bottoming tap, full thread >= 6.0 min",
+               "case-machined", 1.5, True, EDGE_PALM)
 INSERTS = Build("inserts", "FDM print (PLA, ABS/ASA, nylon)", 3.1, (5.2, 6.5), (4.2, 5.0),
                 "M2.5 x 4.0 heat-set insert (CNC Kitchen M2.5 standard: 4.0 mm hole), flush", 2.0, (8.2, 7.4),
-                '1/4"-20 x 6.4 heat-set insert (CNC Kitchen or ruthex "short"), flush with the underside', "case-printed", 1.0, False, EDGE_PALM - 0.5)
+                '1/4"-20 x 6.4 heat-set insert (CNC Kitchen or ruthex "short"), flush with the underside',
+                (4.2, 6.7), "M3 x 5.7 heat-set insert (CNC Kitchen or ruthex standard: 4.0 mm hole), flush with the underside",
+                "case-printed", 1.0, False, EDGE_PALM - 0.5)
 BOSS_TOP = ST.pcb_bottom - 1.0
 
 # Outside edges. The top one is what the hands meet: a 1.5 mm round, the most
@@ -139,6 +146,7 @@ BUILDS = (TAPPED, INSERTS)
 SCREW = "M2.5 x 12 ISO 7380"
 SCREW_EDGE = 1.0                # material between the counterbore and the cavity (and the outside)
 SCREW_KEEP = 2.0                # from gasket pockets, ports and the trackpad
+PALM_ROOF = 1.0                 # at least this between a palm rest hole and a gasket pocket's floor above it
 
 LEDGE = 1.5                     # under the trackpad's counterbore, where the roof alone leaves 0.35
 LIP_Z = ST.plate_top + mech.LIP_GAP  # underside of the edge round the keys
@@ -328,6 +336,23 @@ class Half:
         self.through = (self.face - 1.0, db.bounds[1] + 0.5)
         self.vga_x = (db.bounds[0] + db.bounds[2]) / 2
         self.screws = self._screw_positions()
+        self.palms = self._palm_positions()
+
+    def _palm_positions(self) -> list[tuple[float, float]]:
+        """The palm rest's two holes, checked: a wall round them as good as round
+        the frame's screws, and nothing else underneath where its bracket goes."""
+        out = [(p.centroid.x, p.centroid.y) for p in self.layers["PALM_MOUNTS"]]
+        wall = self.outer.difference(self.inner)
+        need = max(b.palm_hole[0] for b in BUILDS) / 2 + SCREW_EDGE
+        taken = unary_union([Point(s).buffer(max(b.head[0] for b in BUILDS) / 2) for s in self.screws]
+                            + self.layers["FEET"] + self.layers["MOUNT_ZONE"] + self.layers.get("FLOOR_ACCESS", []))
+        for p in map(Point, out):
+            if not wall.contains(p.buffer(need, 16)) or taken.intersects(p.buffer(mech.PALM_BRACKET_R)):
+                raise ValueError(f"{self.side}: no room for the palm rest's hole at x {p.x:.1f}")
+        for b in BUILDS:
+            if b.palm_hole[1] - b.bottom > SEAM - GASKET_SET - PALM_ROOF:
+                raise ValueError(f"{b.name}: the palm rest's holes run into the gasket pockets")
+        return out
 
     def _keepout(self):
         keep = [p.buffer(SCREW_KEEP) for p in self.pockets]
@@ -457,6 +482,8 @@ class Half:
             cutters += [_hole(x, y, b.clear, under - 1, SEAM + 1), _hole(x, y, b.head[0], under - 1, under + b.head[1])]
         for x, y in geo.mounts(self.side):
             cutters.append(_hole(x, y, b.mount_hole[0], under - 1, under + b.mount_hole[1]))
+        for x, y in self.palms:
+            cutters.append(_hole(x, y, b.palm_hole[0], under - 1, under + b.palm_hole[1]))
         return _cut(part, cutters)
 
     def frame(self) -> Part:
@@ -710,6 +737,7 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
         holes += [("C", xy, f"{b.mount}*") for xy in geo.mounts(half.side)]
         holes += [("D", (p.centroid.x, p.centroid.y), f"Bare pad dia {mech.BARE_PAD_D:g} on the floor top, no anodising")
                   for p in half.layers.get("BARE_FLOOR", [])]
+        holes += [("E", xy, f"Palm rest: {b.palm}*") for xy in half.palms]
         bare += half.layers["BARE"][1:]                  # the DE-15 flange seat (tray: the lower part of the back wall)
         bare += half.layers.get("BARE_POCKETS", [])      # floors of the two pockets with a conductive gasket
     doc = ezdxf.new("R2010", setup=True)
@@ -730,7 +758,7 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
     for kind, (x, y), spec in holes:
         n = sum(1 for k in rows if k.startswith(kind)) + 1
         rows[f"{kind}{n}"] = spec
-        d = {"A": b.hole[0], "B": b.clear, "C": b.mount_hole[0], "D": mech.BARE_PAD_D}[kind]
+        d = {"A": b.hole[0], "B": b.clear, "C": b.mount_hole[0], "D": mech.BARE_PAD_D, "E": b.palm_hole[0]}[kind]
         msp.add_circle((x, -y), d / 2, dxfattribs={"layer": "HOLES" if kind != "D" else "BARE"})
         msp.add_text(f"{kind}{n}", height=2.0, dxfattribs={"layer": "TEXT"}).set_placement((x + 3, -y + 1))
     x0, y0, x1, y1 = half.outer.bounds

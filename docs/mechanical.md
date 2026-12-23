@@ -56,8 +56,16 @@ Heights are from the underside of the case.
 The frame height is set by the parts under the roof: the VGA bay needs more
 than the DE-15's 12.55 mm flange (it gets 14.1 mm). The MCU module is 2.7 mm
 tall and sits 1.6 mm under the trackpad's well.
-For a typing angle, keep these heights at the front and raise the back by
-`depth × tan(angle)`. The case is 116 mm deep, so 5° adds about 10 mm.
+
+**Key height.** A Cherry-profile cap's top is about 15 mm above the plate. On
+2 mm feet that puts the home row about 31 mm above the desk in aluminium and
+33 mm printed. Try to stay under 35 mm ([why](mounting.md#on-the-desk)):
+- **Feet:** 2 mm thick at most.
+- **Keycaps:** Cherry or DSA profile. SA caps stand about 7 mm taller.
+
+**No typing angle.** The case is level on purpose: raising the back edge bends
+the wrists back. If you want a slope, raise the **front** by
+`depth × tan(angle)`: the case is 116 mm deep, so 4° takes 8 mm.
 
 ## Foam and gaskets
 
@@ -71,7 +79,7 @@ polyurethane foam) for the gaskets, the case foam and the plate foam.
 | **Trackpad foam** (optional): in the tray's pocket under the trackpad | `foam-trackpad-right.dxf` | any soft open-cell foam; it only stops the pocket sounding hollow | 5–8 mm | offcuts of the other foams, stacked | More than 9 mm: the pocket is 9.1 mm deep, and the trackpad's cable folds just above it. |
 | **Plate foam** (optional): between plate and PCB | `foam-plate-*.dxf` | **PORON LE-20** 3.5 mm plate-foam sheet, or 4701-30 at 3.18 mm, which leaves 0.3 mm | ≤ 3.5 mm | 3.5 mm EVA cut from the DXF by a service | Anything thicker than the 3.5 mm gap: 10 % oversize pushes plate and PCB apart with roughly 50–90 N per half, which can bow the PCB and shift the Hall readings. Firm EVA. |
 | **Switch pads** | – | **None** | – | – | IXPE/PE pads: the switches aren't soldered, so a pad pushes each one up against its plate clips, and the rest heights vary key to key. |
-| **Feet** | `FEET` in `case-plan-*.dxf` | stick-on rubber or silicone bumpers, about 10 mm across | – | – | – |
+| **Feet** | `FEET` in `case-plan-*.dxf` | stick-on rubber or silicone bumpers, about 10 mm across | 2 mm at most | – | thicker ones: they lift every key ([key height](#stack-up)) |
 
 **Gasket options.** The figures are for 16 strips of 45 mm² squeezed 25 %;
 the two short ones add about 1 N of clamp.
@@ -403,7 +411,7 @@ of the 2D plan.
 
 | Part | Height | Contents |
 |---|---|---|
-| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; the pocket under the trackpad (right half); two 1/4"-20 mounts in bosses; the lower part of the ports and both jackscrew U-slots |
+| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; the pocket under the trackpad (right half); two 1/4"-20 mounts in bosses; two M3 palm-rest threads in the front wall (`PALM_MOUNTS`); the lower part of the ports and both jackscrew U-slots |
 | Frame | 12.6 – 19.1 mm | walls; upper tab pockets up to 16.5 mm; 1.5 mm roof over `ROOF`; the edge round the keys, down to 15.1 mm; the wordmark (left half); trackpad counterbore and well, right through (right half); the upper part of the DE-15 cutout, closing the jackscrew slots |
 
 - **Seam:** at the plate's underside, so the tab sits in the frame's pocket and
@@ -447,6 +455,14 @@ of the 2D plan.
   spot its underside leaves clear (`geometry.mounts`). The PCB generator keeps
   parts out of these spots, the case foam has a relief round each, and the fit
   check fails if a part on the PCB moves onto one.
+- **Palm rest:** two M3 threads in the underside of each front wall, 88 mm
+  apart, one under the pinky columns and one under the thumb keys
+  (`mechanical.PALM_X`). A loose palm rest stays flat on the desk when the half
+  tilts; one screwed on here tilts with it.
+  - The holes mirror between the halves, so one bracket design fits both.
+  - Nothing else underneath comes within 8 mm of a hole: a bracket can be 16 mm
+    wide. A screw may go 6 mm in.
+  - The palm rest itself isn't designed yet.
 - **Weight**, in 6061: about 280 g for the left half and 345 g for the right
   (the `tapped` build). The tray's pocket under the trackpad saves 71 g there.
 - **Fit check:** `generate.py case` and `check` build what goes inside as solids
@@ -472,6 +488,7 @@ of the 2D plan.
 | Frame screw holes | M2.5 × 0.45: 2.05 mm drill, 5.3 mm deep, thread mill or bottoming tap, ≥ 4.5 mm full thread (the screw reaches 3.9 mm, 4.25 at its length tolerance); 1.2 mm left under the top face, 0.6 under a drill point | 4.2 mm × 5 mm (CAD size) for an M2.5 × 4.0 insert: CNC Kitchen M2.5 "standard" (4.0 mm hole, the same as the M3 insert's) |
 | Tray screw holes | 2.9 mm through, counterbore 5.0 × 4.5 mm | 3.1 mm through, counterbore 5.2 × 6.5 mm (CAD sizes) |
 | 1/4"-20 mounts | #7 (5.1 mm) hole, 6.0 mm deep with a **flat bottom** (a drill point would break through the 0.5 mm left under the boss top), **thread mill only**, ≥ 4.5 mm full thread; a screw may reach 5.5 mm in at most | 8.2 mm × 7.4 mm (CAD size) for a 1/4"-20 × 6.4 "short" insert (CNC Kitchen or ruthex) |
+| Palm-rest threads | M3 × 0.5: 2.5 mm drill, 8.0 mm deep, thread mill or bottoming tap, ≥ 6 mm full thread | 4.2 mm × 6.7 mm (CAD size) for an M3 × 5.7 insert (CNC Kitchen or ruthex "standard", 4.0 mm hole) |
 | Floor | 3.5 mm | 5.5 mm: 2 mm more underneath, so the 6.4 mm insert fits under the PCB |
 
 Both meet ISO 1222 for the tripod socket: at least 5.5 mm deep with 4 mm of
@@ -500,7 +517,8 @@ would overhang the print bed.
   holes. Printed holes come out about 0.2 mm under their CAD size.
 - **Installing the inserts:** use an iron at about 225 °C for PLA and 265 °C for
   ABS/ASA (nylon about print temperature + 10–20 °C). Press them flush, never
-  recessed. The frame's go in from the seam side, the mounts' from underneath.
+  recessed. The frame's go in from the seam side, the mounts' and the palm
+  rest's from underneath.
 - **Material:** PLA softens around 55–60 °C, so keep it out of a hot car. ASA or
   ABS is the better everyday choice. For nylon pick PA12: PA6 creeps and
   weakens when it absorbs water.
@@ -533,8 +551,39 @@ Not modelled; tell the machinist or add them later:
   centre lies within the feet (`mechanical.feet`): the right half gets a fifth
   under its thumb cluster, which the corners and the mount zone left
   unsupported (pressing T2 tipped it forward). Use stick-on feet about 10 mm
-  across.
-- A typing-angle wedge, brass weights.
+  across and at most 2 mm thick.
+- A palm rest, brass weights.
+
+### Tent wedges
+
+`generate.py case` also writes a printable wedge per half for 5, 10 and 15° of
+tent (`tent-wedges/tent-<side>-<angle>.{step,stl}`, from `vgacorne/tent.py`).
+Each follows the case's outline, so the case looks like it carries on down to
+the desk. The same wedge fits the aluminium and the printed case. None has been
+printed yet.
+
+| | Flat | 5° | 10° | 15° |
+|---|---|---|---|---|
+| Home row above the desk, index finger (aluminium) | 31 mm | 41 mm | 48 mm | 56 mm |
+| The same, printed case | 33 mm | 43 mm | 50 mm | 58 mm |
+| Wedge at its inner end, left / right half | – | 15 / 19 mm | 28 / 37 mm | 41 / 55 mm |
+| Plastic for the pair, at most (PLA) | – | 135 g | 190 g | 245 g |
+
+- **Print it** with the flat side that meets the tray on the bed, without
+  supports. The right one is 199 × 113 mm. The sloped side comes out in steps:
+  sand the round pads where the feet go.
+- **Fit it** with two 1/4"-20 × 3/8" **button-head** screws, no washers. They
+  reach 5.0 mm into the sockets; a longer screw would push on the skin above
+  an aluminium half's socket. A taller head would all but touch the desk
+  at 5°.
+- **Feet** go on the wedge, on its round pads. Take the tray's own feet off
+  first, or they hold it away from the wedge.
+- **Still reachable:** BOOT and RESET through two holes, and the palm rest's
+  threads through the slots along the front. To open the case, take the wedge
+  off: it covers the case screws.
+- **Checked** with the case: each wedge is one sound solid, its screws and feet
+  fit, and no key press can tip it, with the keys leaning outwards as they do
+  when tented.
 
 ### Tenting and desk mounting
 
@@ -556,7 +605,9 @@ Arca-Swiss quick-release plates, desk clamps and arms.
 
 Stands, ball heads, arms, trays and what each costs:
 [mounting.md](mounting.md). The short version:
-- **Tenting:** a SmallRig BUT2664 or Manfrotto PIXI ball head on one socket.
+- **On the desk:** flat first, then the [printed wedges](#tent-wedges).
+- **More tent than 15°:** a SmallRig BUT2664 or Manfrotto PIXI ball head on one
+  socket.
 - **Above the desk:** a clamp and arm with an Arca quick release.
 - **Under the desk or at the chair:** pole arms on the chair, or a wide
   keyboard-tray board with a clamp per half.

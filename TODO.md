@@ -363,9 +363,10 @@ on the old code and pass on the new, with either sensor polarity:
       ([pointing-devices.md](firmware/pointing-devices.md)). Not yet seen on a
       real pad: RDY's level and rhythm, taps, key timing.
 
-### Lessons from other keyboards (firmware, 2026-12-23)
+### Lessons from other keyboards (2026-12-23)
 
-Host-tested only; the hardware checks are in [bring-up.md](docs/bring-up.md).
+The firmware is host-tested only, and nothing here has been printed or machined;
+the hardware checks are in [bring-up.md](docs/bring-up.md).
 
 - [x] QMK: a key's rest value no longer follows the pull of held neighbours'
       magnets, which left it wrong after they were let go.
@@ -377,6 +378,12 @@ Host-tested only; the hardware checks are in [bring-up.md](docs/bring-up.md).
       its data-ready line.
 - [x] libhmk: released keys no longer stay in the six-key list a BIOS reads
       (in `detachable.patch`; worth sending upstream).
+- [x] Case and build guide: feet at most 2 mm, low keycaps, printable 5, 10 and
+      15° wedges (`mechanical/tent-wedges/`), two M3 threads per tray for a palm
+      rest, no advice to raise the back edge, and the trackpad is tested before
+      it's bonded ([on the desk](docs/mounting.md#on-the-desk)).
+- [ ] Print the lowest wedge pair and try it: does it rock, slide or ring, and do
+      the screws seat? Then design a palm rest for the threads.
 - [ ] On hardware: measure how far held neighbours pull a reading (calculated:
       up to 26 counts; `HE_PULL_MAX` is 64), and whether 200 ms suits typing beside
       the pad.
@@ -387,9 +394,10 @@ Host-tested only; the hardware checks are in [bring-up.md](docs/bring-up.md).
       travel curve with the intended plate, PCB and switch. Repeat after
       warm-up to assess drift and whether compensation needs adjusting.
 - [ ] Before quoting CNC, try different gasket hardnesses and thumb positions
-      (especially extending the innermost thumb key) with printed mock-ups.
-      Keep plate-to-sensor spacing fixed. Try removable palm rests, low-profile
-      tenting on the threaded mounts and a height-adjustable trackpad surround.
+      with printed mock-ups. Keep plate-to-sensor spacing fixed. Try palm rests
+      on the M3 threads, the printed wedges and a height-adjustable trackpad
+      surround. (No study backs extending the innermost thumb key: only do it if
+      the mock-up says so.)
 - [ ] Test a light pipe from the module LED: it sits under the trackpad, with no
       window in the case.
 - [x] Calibration, cable faults, key problems and profile changes each have
@@ -432,7 +440,7 @@ Details are in the linked docs.
       The grounding plan ([grounding.md](docs/grounding.md)) is in the boards
       and the drawings: order the four spring fingers and ask the shop to mask
       the `BARE` areas.
-      Not modelled yet: a typing angle, lightening under the trackpad.
+      Not modelled yet: a palm rest.
 - [ ] **QMK:**
   - Add VIA and DKS/SOCD
     ([firmware/README.md](firmware/README.md)).

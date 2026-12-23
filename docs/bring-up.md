@@ -15,7 +15,8 @@
       JLC*).
 - [ ] The VGA socket is the Amphenol FCI 10090929-S154XLF (the daughterboard
       footprint has its 1.2 mm pin holes), with Keystone 7229 jackscrews.
-      Only 10 at LCSC; Digi-Key has thousands.
+      Only 10 at LCSC; Digi-Key has thousands. Order four, two of them spare:
+      the case cutout and the board are drawn round this exact part.
 - [ ] Check stock for the DRV5055A3QDBZR. If it's short, switch to the
       MT9102ET (`SENSOR = MT9102ET` in `circuits.py`, then the steps in
       [sensors.md](sensors.md#changing-the-sensor)); it reads the other way
@@ -34,9 +35,10 @@ What it comes to: [cost.md](cost.md).
 | Item | Qty | Notes |
 |---|---|---|
 | Main PCB (right half), 2-layer 1.6 mm | 1 | two-sided assembly (the trackpad FFC connector J5 is on top); J4 is bare landing pads for the module, soldered on by hand |
-| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | **STM32F446** (QMK / libhmk) for the first build; the AT32F405 (libhmk, 8 kHz) is the alternative; everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack, about twice as thick there, would make it ~120 Ω instead of 90. Ordered as the generated 2 × 2 panel (`vgacorne/panel.py`, 71 × 71 mm): rails with fiducials and tooling holes, each module on four 2 mm mouse-bite tabs on its 25 mm edges, at spots kept clear of parts and copper; no V-cuts, since the 19.4 mm edges carry the castellations. If JLC's review wants sturdier tabs, change `TAB` and the bites there |
+| MCU module, **4-layer 1.0 mm**, castellated holes | 1 | **STM32F446** (QMK / libhmk) for the first build; the AT32F405 (libhmk, 8 kHz) is the alternative; everything on top. Order options: **ENIG** (JLC plates castellations only with ENIG, no HASL), "Castellated holes: yes", and a 3313-prepreg 1.0 mm stack-up (JLC04101H-3313 or whatever the order page calls it today): the USB pair assumes ~0.1 mm from F.Cu to the In1 ground plane, and a 7628 stack, about twice as thick there, would make it ~120 Ω instead of 90. Ordered as the generated 2 × 2 panel (`vgacorne/panel.py`, 71 × 71 mm): rails with fiducials and tooling holes, each module on four 2 mm mouse-bite tabs on its 25 mm edges, at spots kept clear of parts and copper; no V-cuts, since the 19.4 mm edges carry the castellations. If JLC's review wants sturdier tabs, change `TAB` and the bites there. One panel makes four modules: keep at least one as a spare |
 | Satellite PCB (left half), 2-layer 1.6 mm | 1 | two-sided assembly; the rotary encoder ENC1 on top is THT (LCSC C143785, check stock; the switch version C18164805 fits too). If JLC can't fit it, buy one and solder it by hand |
-| VGA daughterboard, 33 × 13 mm, 2-layer 1.6 mm | 2 | any finish; bare boards will do. Hand-solder: DE-15 (Amphenol FCI 10090929-S154XLF), 10-wire pigtail, 0402 cap |
+| VGA daughterboard, 33 × 13 mm, 2-layer 1.6 mm | 2 | any finish; bare boards will do. Hand-solder: DE-15, 10-wire pigtail, 0402 cap |
+| DE-15 socket, Amphenol FCI 10090929-S154XLF | 2 + 2 spare | on the daughterboards. The spares are cheap; a replacement of another make would mean a new board and a new case cutout |
 | 4-40 female jackscrews, 0.187" hex, 0.25" stud (Keystone 7229) | 4 | two per DE-15, through the case wall into its clinch nuts. Distributors list the part as "1 = 2 sets": check how many screws that is |
 | Plates, left and right | 1 + 1 | two different shapes, not mirror images. **Aluminium, 1.5 mm**, from `plate-*.dxf`: leave it bare or bead-blasted; the grounded standoffs tie it to GND ([grounding.md](grounding.md)). Or FR4 at **1.6 mm** (JLC has no 1.5) from `hardware/fab/vgacorne-plate-*/`; the switch clips may be tight ([mechanical.md](mechanical.md#plate)) |
 | Würth WE-SECF 331236362553 spring fingers (G1, G2; G3 on the left half) | 5 | aluminium case only; Farnell/RS/Mouser, no LCSC number, hand-soldered on the PCB underside |
@@ -44,16 +46,18 @@ What it comes to: [cost.md](cost.md).
 | M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 16 | tray to frame, eight per half |
 | M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 16 | printed case only |
 | 1/4"-20 × 6.4 heat-set inserts (CNC Kitchen or ruthex "short") | 4 | printed case only: the tripod/Arca mounts |
-| Stick-on rubber feet, ~10 mm across | 9 | at the `FEET` marks in the case plan (5 right, 4 left) |
-| Tenting or desk mount (optional) | | a mini tripod with a ball head, or an arm with an Arca clamp ([mounting.md](mounting.md)) |
+| M3 × 5.7 heat-set inserts (CNC Kitchen or ruthex "standard") | 4 | printed case only: for a palm rest later. Worth fitting while the iron is hot |
+| Stick-on rubber feet, ~10 mm across, **2 mm thick at most** | 9 | at the `FEET` marks in the case plan (5 right, 4 left). Thicker ones lift every key ([why that matters](mounting.md#on-the-desk)) |
+| Tent wedges, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/tent-wedges/` once you've tried the keyboard flat. Plus four 1/4"-20 × 3/8" button-head screws, no longer, and nine more feet ([mechanical.md](mechanical.md#tent-wedges)) |
+| Steeper tent or desk mount (optional) | | a mini tripod with a ball head, or an arm with an Arca clamp ([mounting.md](mounting.md)) |
 | HE switches (Gateron KS-20 magnetic, GEON Raw HE, ...) | 44 | 42 + the two mouse-button keys |
-| Keycaps, MX stem | 42 × 1u + 2 × 1.5u | a Corne set has 40 × 1u: you need **two more**, for right click (top row) and left click (home row). Normal height, 18 mm wide; the frame's edge is 0.9 mm away |
+| Keycaps, MX stem | 42 × 1u + 2 × 1.5u | a Corne set has 40 × 1u: you need **two more**, for right click (top row) and left click (home row). Cherry or DSA profile, 18 mm wide: tall ones such as SA put the home row past 35 mm. The frame's edge is 0.9 mm away |
 | Bourns PEC12R-4220F-N0024 encoder | 1 | knob beside B (left half); only if JLC doesn't fit it (ENC1 on the satellite) |
 | Knob, ~16 mm across, ~11.5 mm tall, 6 mm D-shaft bore ≥ 9.5 mm deep | 1 | up to 17 mm across; a taller knob needs a ≥ 7.5 mm recess underneath for the encoder's collar ([mechanical.md](mechanical.md#mouse-column-and-rotary-encoder-left-half)) |
 | M2 hex standoffs 3.5 mm, brass, **female–female** | 15 | plus 30 × M2 × 3 mm screws. The 15 on the plate side need a head ≤ Ø3.4 mm (the switch housings leave 1.72 mm radius at H7): NBK SNSS-M2-3-SD small-head socket cap (Ø3.0 × 2.0, 10 per bag, also via Misumi). The 15 under the PCB can be any M2 × 3 with a head up to Ø3.8 |
 | 10-pin JST-SH (1.0 mm) pigtail, ~5 cm, plug on one end and bare wires on the other | 2 | plugs into J3, right in front of the daughterboard |
 | VGA cable, male–male, fully wired | 1 | the classic blue monitor cable, **with pin 9**: some cheap ones leave it out ([which cable](architecture.md#which-cable)). Both ends plug into the back of the case, so 30 cm is enough; up to 3 m is fine |
-| Azoteq TPS65-201A-S trackpad (optional) | 1 | on Azoteq's end-of-life notice of May 2024, so buy it early. In 2026 Mouser and Keycapsss still sold it. GR-Trackpad65 is an open clone |
+| Azoteq TPS65-201A-S trackpad (optional) | 1 + 1 spare | on Azoteq's end-of-life notice of May 2024, so buy both now. In 2026 Mouser and Keycapsss still sold it. GR-Trackpad65 is an open clone |
 | Trackpad overlay, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | non-metal, matte/etched top; laser-cut black acrylic works. Plus 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
@@ -81,6 +85,8 @@ pigtail are out of reach once the plate and the tray are on.
      main board, `DET` should read 0.3 V. ([Test pads](#test-and-expansion-pads))
    - Hold a loose switch over each of the 44 sensors and press it: the
      reading should move. Turn the knob.
+   - Trackpad: do steps 1 to 7 of [its section](#trackpad-optional-qmk) with the
+     bare module, before you bond it to its overlay.
 4. **Build each sandwich.**
    - Screw the 3.5 mm standoffs onto the PCB from below: 7 on the right half,
      8 on the left.
@@ -109,8 +115,9 @@ pigtail are out of reach once the plate and the tray are on.
      screws before tightening any. The gaskets push back a little, but the
      seam should close all round by hand. If it doesn't, something is trapped.
    - Then tighten the jackscrews.
-8. **Fit the trackpad.** Connect the FFC to it and [test it](#trackpad-optional-qmk)
-   before you tape the overlay down.
+8. **Fit the trackpad**, now bonded to its overlay. Connect the FFC and test it
+   once more ([step 9](#trackpad-optional-qmk)) before you tape the overlay
+   down.
 9. **Keycaps, knob, feet.** Check that no keycap rubs on the frame when it's
    pressed at a corner.
 10. **Check the finished keyboard.**
@@ -344,12 +351,13 @@ hmkconf.
 
 For the default Azoteq TPS65:
 
-1. Bond the module, centred, under the overlay using its own adhesive, with a
-   3 mm margin all round. Turn it so its connector is near the back edge, on
-   the half nearer the keys: it then sits right over J5.
-2. Mock up the FFC with a paper strip first: it drops from the module's
-   connector straight into J5. Check that module pin 4 (VDDHI) lands on J5's
-   +3V3 pin. The fold decides the order.
+1. **Don't bond the module to its overlay yet.** Its adhesive covers the whole
+   face, so a dead module or a wrong turn would probably cost you both. Leave
+   the backing on until step 8, and test the bare module on the bench.
+2. Mock up the FFC with a paper strip first. Hold the module as it will sit: its
+   connector near the back edge, on the half nearer the keys, right over J5.
+   The strip drops from the connector straight into J5. Check that module pin 4
+   (VDDHI) lands on J5's +3V3 pin. The fold decides the order.
 3. With USB plugged in, measure 3.3 V between the module's VDDHI and GND pads.
 4. QMK looks for the pad five times in the first five seconds or so after
    power-up. If both axes come out
@@ -362,19 +370,24 @@ For the default Azoteq TPS65:
    along with the reads, look at `RDY` with a scope: it should pulse high every 10 ms,
    also with no finger on the pad. The pad works without it, only less
    smoothly.
-6. Tap once, then move: the left button must not stay held
+6. Move a finger to all four corners: the pointer should follow, the right way
+   round. Tap once, then move: the left button must not stay held
    ([why it might](../firmware/pointing-devices.md#qmk-trackpad-in-its-own-thread)).
-   Then type while you circle a finger on the pad: no key should lag, and the
-   pointer should keep moving.
-7. Type a paragraph with your right hand where it naturally lies. The pointer
-   shouldn't move or click. If it does, raise `TRACKPAD_TYPING_MS` (200) in
-   `config.h`; if the pad feels dead after typing, lower it. `TP_TAP` (adjust
-   layer, right half's bottom row) turns taps off.
-8. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
+7. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
    enumerate. The pad's RDY line now reaches the MCU (PB8). The F446's ROM
    bootloader isn't known to listen there; for the AT32's it hasn't been
    checked against Artery's documentation. If DFU fails only with the pad in,
    unplug the FFC to flash and remove R26.
+8. **Unplug USB and bond the module** under the overlay, centred, with a 3 mm
+   margin all round, turned as in step 2. Try it dry first: you get one go.
+9. With the keyboard assembled, repeat step 6: under the overlay the pad reads
+   a finger a little more weakly. Then:
+   - Type while you circle a finger on the pad: no key should lag, and the
+     pointer should keep moving.
+   - Type a paragraph with your right hand where it naturally lies. The pointer
+     shouldn't move or click. If it does, raise `TRACKPAD_TYPING_MS` (200) in
+     `config.h`; if the pad feels dead after typing, lower it. `TP_TAP` (adjust
+     layer, right half's bottom row) turns taps off.
 
 A Cirque pad (the `cirque40` entry) needs its R1 removed if it is the SPI
 version (`-2024-`). Check 3.3 V on its FFC pin 12.

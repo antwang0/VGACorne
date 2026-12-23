@@ -103,6 +103,7 @@ TAB_W, TAB_L, TAB_R = 10.0, 4.5, 1.0
 LEDGE_TAB_L = 3.7      # the short tabs behind T and Y: the VGA bay starts 5.0 mm behind the plate there
 KEYCAP_SKIRT = 7.0     # keycap skirts above the plate, MX stems at rest...
 KEY_TRAVEL = 4.0       # ...and how far they come down
+KEYCAP_TOP = 8.0       # tops above the skirts: about right for Cherry-profile caps, home row
 WALL_CLEARANCE = 0.75  # plate/PCB edge to inner wall
 # The frame's edge round the keys overhangs that gap, so none of it shows from
 # above: 0.15 mm past the plate's edge, 0.87 from the keycaps. It comes down to
@@ -122,7 +123,14 @@ PAD_POCKET_R = 5.0     # inside corners of the pocket under the trackpad: a 10 m
 # near the corners (FEET).
 MOUNT_ZONE_W = 40.0
 FOOT_D = 10.0
+FOOT_T = 2.0           # and no thicker than this: the lower the keys, the better (docs/mechanical.md)
 FOOT_INSET = 12.0      # foot centre from the outside edge: clear of the screw counterbores
+# Two M3 threads in the front wall's underside, for a palm rest that has to tilt
+# with a tented half, one under the pinky columns and one under the thumb keys,
+# about 88 mm apart. Left half's x; mirrored on the right, so the holes sit
+# alike on both.
+PALM_X = (26.0, 112.0)
+PALM_BRACKET_R = 8.0   # nothing else underneath within this of a hole
 OUTSIDE_R = 25.0       # smallest concave radius on the outside: one smooth profile, big cutter
 CORNER_R = 6.0         # convex corners where the flat port face meets the sides (< WALL keeps PORT_WALL)
 TOOL_R = 1.5           # smallest radius inside the cavity (3 mm end mill)
@@ -406,28 +414,43 @@ def mount_zone(side: str) -> Polygon:
     return unary_union([Point(x, y).buffer(MOUNT_ZONE_W / 2, 64) for x, y in geo.mounts(side)]).convex_hull
 
 
+def palm_mounts(side: str, inner_wall: Polygon) -> list[tuple[float, float]]:
+    """The palm rest's two holes, on the midline of the front wall at PALM_X."""
+    midline = inner_wall.buffer(WALL / 2, join_style="round").exterior
+    out = []
+    for x in PALM_X:
+        x = x if side == "left" else geo.mirror_point(x, 0.0)[0]
+        hits = midline.intersection(LineString([(x, -500.0), (x, 500.0)]))
+        out.append((x, max(p.y for p in hits.geoms)))
+    return out
+
+
 FOOT_TIP = 3.0  # a key centre this far outside the feet's support polygon can't tip the case
 
 
 def feet(side: str, outer: Polygon, avoid: list[Polygon]) -> list[Polygon]:
-    """Stick-on feet clear of the mount zone and ``avoid``: one near each corner of
-    the outline, then more until every key's centre is within the feet's support
-    polygon, so no key press tips the case. The right half needs two under its
-    thumb cluster: the corners alone put its feet behind it, the mount zone
-    between them."""
+    """Stick-on feet under the tray, clear of the mount zone and ``avoid``. The
+    right half needs two under its thumb cluster: the corners alone put its feet
+    behind it, the mount zone between them."""
     room = outer.buffer(-FOOT_INSET).difference(unary_union([mount_zone(side).buffer(3.0)]
                                                             + [a.buffer(FOOT_D / 2 + 1.0) for a in avoid]))
+    return place_feet(room, outer, [Point(k.x, k.y) for k in geo.keys_for(side)], side)
+
+
+def place_feet(room: Polygon, outer: Polygon, loads: list[Point], name: str) -> list[Polygon]:
+    """Feet with their centres in ``room``: one near each corner of the outline,
+    then more until every point in ``loads`` is within the feet's support
+    polygon, so pressing there doesn't tip the keyboard."""
     x0, y0, x1, y1 = outer.bounds
     pts = [nearest_points(room, Point(corner))[0] for corner in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))]
-    keys = [Point(k.x, k.y) for k in geo.keys_for(side)]
     for _ in range(4):
         hull = MultiPoint(pts).convex_hull
-        out = [k for k in keys if not hull.contains(k) and hull.exterior.distance(k) > FOOT_TIP]
+        out = [p for p in loads if not hull.contains(p) and hull.exterior.distance(p) > FOOT_TIP]
         if not out:
             break
         pts.append(nearest_points(room, max(out, key=hull.exterior.distance))[0])
     else:
-        raise ValueError(f"{side}: no room for feet under every key")
+        raise ValueError(f"{name}: no room for feet under every key")
     return [p.buffer(FOOT_D / 2, 32) for p in pts]
 
 
@@ -575,7 +598,9 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         layers["BARE_FLOOR"] = ground_pads(pcb_path)   # under the spring fingers
     if not main:
         layers["WORDMARK"] = wordmark(side)
-    layers["FEET"] = feet(side, outer, layers.get("FLOOR_ACCESS", []))
+    layers["PALM_MOUNTS"] = [Point(xy).buffer(1.5, 32) for xy in palm_mounts(side, inner_wall)]
+    layers["FEET"] = feet(side, outer, layers.get("FLOOR_ACCESS", [])
+                          + [p.centroid.buffer(PALM_BRACKET_R) for p in layers["PALM_MOUNTS"]])
     return layers
 
 
