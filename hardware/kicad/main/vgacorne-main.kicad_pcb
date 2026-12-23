@@ -2684,7 +2684,7 @@
 				)
 			)
 		)
-		(property "Description" "6-pin 0.5 mm FFC to the TPS65's J1: 1 RDY, 2 NRST, 3 GND, 4 VDDHI, 5 SCL, 6 SDA. Same-side (type A) cable folded back under the module; check the pin order on a paper mock-up"
+		(property "Description" "6-pin 0.5 mm FFC to the TPS65's J1: 1 RDY, 2 NRST, 3 GND, 4 VDDHI, 5 SCL, 6 SDA. Same-side (type A) cable folded back under the module; check the pin order on a paper mock-up. The round Cirque's goes to J1 of vgacorne-cirque-adapter"
 			(at 0 0 0)
 			(unlocked yes)
 			(layer "F.Fab")

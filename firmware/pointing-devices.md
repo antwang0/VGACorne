@@ -103,7 +103,7 @@ about $6 and a few dozen in stock; [Keycapsss](https://keycapsss.com/Azoteq-Prox
 
 | Pad | Size | Fingers | To buy | QMK | On this board and case |
 |---|---|---|---|---|---|
-| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | an older generation, still restocked: ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | fits: plates drawn, needs a cable adapter (below) |
+| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | an older generation, still restocked: ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | fits: plates and cable adapter drawn (below) |
 | **[GR-Trackpad65](https://github.com/geek-rabb1t/GR-Trackpad65)** | as the TPS65 | up to four | a kit to solder, made in small batches ([BOOTH](https://geek-rabb1t.booth.pm/items/6697559), ¥5,000 in 2025); or have the open design built, its IQS550 chip is [stocked](https://www.digikey.com.au/en/products/detail/azoteq-pty-ltd/IQS550-BL-QNR/7165003) | yes, same driver | drops in: same size and pinout |
 | Azoteq TPS43 | 43 × 40 mm | several | ending too: [Mouser](https://www.mouser.fr/en/ProductDetail/Azoteq/TPS43-201A-S?qs=HXFqYaX1Q2z7cbVK%2F1FjpA%3D%3D) marks it end of life | yes | small enough; no plate drawn |
 | Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | the small one fits in outline (thickness not checked), the other is too big |
@@ -119,9 +119,12 @@ with Azoteq's USB programmer and PC tool, and those for the TPS65 don't fit it.
 **Neither has to be decided before ordering.** The case has a standard bay and the
 board one connector, so either can go in later ([how the bay
 works](../docs/mechanical.md#trackpad-right-half)). For the round Cirque:
-- **Wiring:** J5 already has everything it needs. J5 pins 3 GND, 4 +3V3, 5 SCL and
-  6 SDA go to the Cirque's 11, 12, 9 and 10, through a small adapter between the
-  6-pin and the 12-pin FFC (two breakout boards and four wires will do).
+- **Wiring:** a small board, `vgacorne-cirque-adapter`, joins J5's 6-pin cable to the
+  Cirque's 12-pin one. It lies on the floor of the tray under the pad ([how it goes
+  in](../docs/bring-up.md#round-cirque-instead)). It has just two connectors, so you can solder it yourself.
+  - Without it: [Keycapsss's FFC adapter](https://keycapsss.com/GlidePoint-Cirque-Trackpad-TM040040-TM035035/KC10079-40-A),
+    a 6-pin breakout board and four wires do the same: J5's 3 GND, 4 +3V3, 5 SCL and 6 SDA to the
+    Cirque's 11, 12, 9 and 10.
 - **Case:** two flat plates hold it flush, `trackpad-cirque40-plate` and `-back`
   in `hardware/mechanical/trackpad-plates/`.
 - **Firmware:** set `MODEL = PADS["cirque40"]` in `hardware/vgacorne/trackpad.py`,

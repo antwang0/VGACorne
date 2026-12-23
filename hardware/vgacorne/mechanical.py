@@ -24,7 +24,7 @@ from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygo
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
-from .trackpad import BAY, PADS
+from .trackpad import BAY, FFC_MOUTH, PADS
 
 HARDWARE = Path(__file__).resolve().parent.parent
 OUT = HARDWARE / "mechanical"
@@ -395,6 +395,20 @@ def pad_foam(side: str) -> Polygon | None:
     return pocket[0].buffer(-0.5) if pocket else None
 
 
+CABLE_SLOT_Z = STACK.pcb_bottom + STACK.pcb - 0.6  # its floor: the cable leaves J5 1 mm above the PCB
+
+
+def cable_slot(side: str, inner_wall: Polygon, pocket: Polygon) -> Polygon:
+    """A slot through the top of the wall between J5 and that pocket. The wall is
+    2.5 mm higher than the cable and 1.9 mm from J5, too close to bend its stiff end up."""
+    x, y = geo.corne(*BAY.j5)
+    w = BAY.j5_slot / 2
+    p = box(x - w, y + FFC_MOUTH, x + w, y + 15.0)
+    p = geo.mirror(p) if side == "right" else p
+    rest = p.difference(unary_union([inner_wall, pocket]).buffer(-0.5))
+    return max(getattr(rest, "geoms", [rest]), key=lambda g: g.area)
+
+
 PAD_PLATES = "trackpad-plates"
 
 
@@ -627,6 +641,7 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         layers["TRACKPAD"] = trackpad[:1]
         layers["TRACKPAD_WELL"] = trackpad[1:]
         layers["TRACKPAD_POCKET"] = [pad_pocket(outer, inner_wall, gasket_pockets)]
+        layers["CABLE_SLOT"] = [cable_slot(side, inner_wall, layers["TRACKPAD_POCKET"][0])]
     layers["MOUNTS"] = [Point(x, y).buffer(geo.MOUNT_BOSS / 2, 64) for x, y in geo.mounts(side)]
     layers["MOUNT_ZONE"] = [mount_zone(side)]
     # Left bare when anodising, so the case is one conductor and bonds to the

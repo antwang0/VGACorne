@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461398.2832638887
+2461398.308483796
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461398.283275463
+2461398.308483796
   9
 $TDUUPDATE
  40
@@ -549,7 +549,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-D0
+D2
   9
 $SURFTAB1
  70
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{8A0FDE92-FD57-4617-923E-AF18D0CCBA92}
+{A5CC52AE-33D9-4809-AF37-D7FCDF96813A}
   9
 $VERSIONGUID
   2
-{84B06BA1-E061-4056-8DA9-451D968DEA5D}
+{FC42AD9A-B6C2-41CA-8E98-9F8D6F046717}
   9
 $EXTNAMES
 290
@@ -2233,7 +2233,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-24
+25
   0
 LAYER
   5
@@ -2607,7 +2607,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-MOUNTS
+CABLE_SLOT
  70
 0
  62
@@ -2623,7 +2623,7 @@ Continuous
   0
 LAYER
   5
-B3
+B2
 330
 1
 100
@@ -2631,7 +2631,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-MOUNT_ZONE
+MOUNTS
  70
 0
  62
@@ -2655,7 +2655,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-BARE_POCKETS
+MOUNT_ZONE
  70
 0
  62
@@ -2671,7 +2671,7 @@ Continuous
   0
 LAYER
   5
-B8
+B7
 330
 1
 100
@@ -2679,7 +2679,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-BARE
+BARE_POCKETS
  70
 0
  62
@@ -2695,7 +2695,7 @@ Continuous
   0
 LAYER
   5
-BC
+BA
 330
 1
 100
@@ -2703,7 +2703,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-FLOOR_ACCESS
+BARE
  70
 0
  62
@@ -2719,7 +2719,7 @@ Continuous
   0
 LAYER
   5
-BF
+BE
 330
 1
 100
@@ -2727,7 +2727,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-FLOOR_POCKETS
+FLOOR_ACCESS
  70
 0
  62
@@ -2751,7 +2751,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-BARE_FLOOR
+FLOOR_POCKETS
  70
 0
  62
@@ -2767,7 +2767,7 @@ Continuous
   0
 LAYER
   5
-C4
+C3
 330
 1
 100
@@ -2775,7 +2775,7 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
-PALM_MOUNTS
+BARE_FLOOR
  70
 0
  62
@@ -2791,7 +2791,31 @@ Continuous
   0
 LAYER
   5
-C7
+C6
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+PALM_MOUNTS
+ 70
+0
+ 62
+1
+  6
+Continuous
+370
+-3
+390
+13
+347
+21
+  0
+LAYER
+  5
+C9
 330
 1
 100
@@ -2803,7 +2827,7 @@ FEET
  70
 0
  62
-1
+2
   6
 Continuous
 370
@@ -3613,7 +3637,7 @@ ACAD
   0
 APPID
   5
-CD
+CF
 330
 3
 100
@@ -3627,7 +3651,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-CE
+D0
 330
 3
 100
@@ -50305,6 +50329,50 @@ B1
 100
 AcDbEntity
   8
+CABLE_SLOT
+100
+AcDbPolyline
+ 90
+7
+ 70
+1
+ 10
+136.1
+ 20
+-56.2500000077289
+ 10
+145.4996730511334
+ 20
+-56.250000002197886
+ 10
+145.95295238686842
+ 20
+-56.27226754580413
+ 10
+146.1
+ 20
+-56.294079361646915
+ 10
+146.1
+ 20
+-52.25000000184465
+ 10
+136.1
+ 20
+-52.25000000772889
+ 10
+136.1
+ 20
+-56.2500000077289
+  0
+LWPOLYLINE
+  5
+B3
+330
+17
+100
+AcDbEntity
+  8
 MOUNTS
 100
 AcDbPolyline
@@ -51343,7 +51411,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-B2
+B4
 330
 17
 100
@@ -52387,7 +52455,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-B4
+B6
 330
 17
 100
@@ -53439,7 +53507,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-B6
+B8
 330
 17
 100
@@ -54003,7 +54071,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-B7
+B9
 330
 17
 100
@@ -54567,7 +54635,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-B9
+BB
 330
 17
 100
@@ -57079,7 +57147,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BA
+BC
 330
 17
 100
@@ -63943,7 +64011,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BB
+BD
 330
 17
 100
@@ -63979,7 +64047,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BD
+BF
 330
 17
 100
@@ -64383,7 +64451,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-BE
+C0
 330
 17
 100
@@ -64787,7 +64855,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C0
+C2
 330
 17
 100
@@ -65079,7 +65147,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C2
+C4
 330
 17
 100
@@ -65611,7 +65679,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C3
+C5
 330
 17
 100
@@ -66143,7 +66211,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C5
+C7
 330
 17
 100
@@ -66675,7 +66743,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C6
+C8
 330
 17
 100
@@ -67207,7 +67275,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C8
+CA
 330
 17
 100
@@ -67739,7 +67807,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-C9
+CB
 330
 17
 100
@@ -68271,7 +68339,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-CA
+CC
 330
 17
 100
@@ -68803,7 +68871,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-CB
+CD
 330
 17
 100
@@ -69335,7 +69403,7 @@ AcDbPolyline
   0
 LWPOLYLINE
   5
-CC
+CE
 330
 17
 100
@@ -70955,7 +71023,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-CF
+D1
   0
 DICTIONARYVAR
   5
@@ -70967,7 +71035,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-23T06:47:54.930067+00:00
+1.4.5 @ 2026-12-23T07:24:13.581245+00:00
   0
 VISUALSTYLE
   5
@@ -71671,7 +71739,7 @@ X-Ray
   0
 DICTIONARYVAR
   5
-CF
+D1
 330
 2D
 100
@@ -71679,7 +71747,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-23T06:47:55.001130+00:00
+1.4.5 @ 2026-12-23T07:24:13.635869+00:00
   0
 ENDSEC
   0

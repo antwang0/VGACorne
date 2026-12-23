@@ -51,7 +51,7 @@ from shapely.ops import substring, unary_union
 
 from . import geometry as geo
 from . import mechanical as mech
-from .trackpad import BAY, CANDIDATES, PADS
+from .trackpad import BAY, CANDIDATES, CIRQUE_ADAPTER, FFC_H, PADS
 
 ST = mech.STACK
 SEAM = ST.plate_bottom          # tray / frame split
@@ -475,6 +475,7 @@ class Half:
         part = part + prism(self.layers["MOUNTS"], ST.floor - 1.0, BOSS_TOP)  # overlaps the floor
         cutters = [prism(self.pockets, SEAM - GASKET_SET, SEAM + 1),
                    prism(self.layers.get("TRACKPAD_POCKET", []), ST.floor, SEAM + 1),
+                   prism(self.layers.get("CABLE_SLOT", []), mech.CABLE_SLOT_Z, SEAM + 1),
                    prism(self.layers.get("FLOOR_ACCESS", []), under - 1, ST.floor + 1),
                    prism(self.layers.get("FLOOR_POCKETS", []), ST.floor - mech.FLOOR_POCKET, ST.floor + 1),
                    *self._ports()]
@@ -559,6 +560,13 @@ def contents(side: str) -> dict[str, Part]:
             out[f"trackpad {pad.name}"] = body(pad.outline(side), TOP - pad.depth, under_plate)
             if pad.flush:
                 out[f"{pad.name}'s back plate"] = body(pad.back(side), TOP - BAY.recess - pad.BACK_T, TOP - BAY.recess)
+        a = CIRQUE_ADAPTER
+        z = ST.floor + a.tape + a.pcb
+        out["Cirque adapter"] = body(a.outline(side), ST.floor + a.tape, z)
+        out["Cirque adapter's connectors"] = body(a.connectors(side), z, z + FFC_H)
+        # The room the two cables need, not the cables: from above J5 to under the pad.
+        out["cable at J5"] = body(a.j5_cable(side), pcb_top + 0.5, pcb_top + 3.5)
+        out["the round Cirque's cable"] = body(a.pad_cable(side), ST.floor + 0.1, TOP - PADS["cirque40"].depth)
     else:
         x, y = geo.corne(*geo.ENCODER)
         if side == "right":
@@ -665,6 +673,7 @@ DRAWING_NOTES = [
     f"Back face behind the ports: {mech.PORT_WALL:g} +0/-0.1 thick (the plugs only mate fully through it).",
     f"Gasket pockets: depth +/-0.05 (tray {GASKET_SET:.2f} below the seam; frame to {ST.plate_top + GASKET_SET - SEAM:.2f} above it).",
     f"Trackpad counterbore (frame, right): {BAY.recess:g} +0.1/-0 deep.",
+    f"Slot for the trackpad's cable (tray, right): {BAY.j5_slot:g} wide, {SEAM - mech.CABLE_SLOT_Z:g} deep from the seam.",
     f"WORDMARK layer (frame, left): engrave {mech.WORDMARK_DEPTH:g} deep with a {mech.WORDMARK_STROKE:g} cutter, after anodising (bright letters).",
     "Inside corners r >= 1.5 except the port cutouts (r 1.0, through the 1.6 back face).",
     f"Outside edges as modelled: {TAPPED.palm_edge:g} x 45 deg along the frame's front and thumb edge, running out at both ends;",
@@ -731,8 +740,9 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
     holes = []
     # The seam face: the wall ring, where neither part has an opening for the trackpad.
     bare = [half.layers["BARE"][0]]
-    for opening in half.layers.get("TRACKPAD_WELL" if part == "frame" else "TRACKPAD_POCKET", []):
-        bare[0] = bare[0].difference(opening)
+    for name in ("TRACKPAD_WELL",) if part == "frame" else ("TRACKPAD_POCKET", "CABLE_SLOT"):
+        for opening in half.layers.get(name, []):
+            bare[0] = bare[0].difference(opening)
     if part == "frame":
         # Blind from the seam face, i.e. from below in the plan.
         holes += [("A", xy, f"{b.fastener}*, from the seam face") for xy in half.screws]

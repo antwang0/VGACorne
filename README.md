@@ -35,8 +35,8 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Part | State |
 |---|---|
 | Architecture, VGA link pinout, power budget | Done: [docs/architecture.md](docs/architecture.md) |
-| Schematics (main, satellite, VGA daughterboard, 2 MCU modules) | Done. KiCad 10, ERC clean |
-| PCBs | All placed and DRC clean, with module edge pads verified pin-for-pin against the landing pads. All five boards **routed**: the VGA daughterboard, both (4-layer) MCU modules and the satellite by Freerouting, the main board too except its USB pair, laid by hand as a differential pair (0.4 mm / 0.15 mm, lengths matched to 0.01 mm). `generate.py check` passes |
+| Schematics (main, satellite, VGA daughterboard, 2 MCU modules, optional trackpad cable adapter) | Done. KiCad 10, ERC clean |
+| PCBs | All placed and DRC clean, with module edge pads verified pin-for-pin against the landing pads. All six boards **routed**: the VGA daughterboard, both (4-layer) MCU modules and the satellite by Freerouting, the main board too except its USB pair, laid by hand as a differential pair (0.4 mm / 0.15 mm, lengths matched to 0.01 mm), and the small cable adapter for a round Cirque trackpad by script. `generate.py check` passes |
 | Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
 | QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad. **Builds** (43.9 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
@@ -60,7 +60,7 @@ hardware/
   generate.py         regenerates everything below (see hardware/README.md)
   vgacorne/           the generator: layout, circuits, schematic/PCB writers, checks
   lib/                project symbols/footprints (AT32F405RCT7, HE switch, M2 standoff...)
-  kicad/{main,satellite,link,module_at32,module_f446}/   KiCad 10 projects
+  kicad/{main,satellite,link,module_at32,module_f446,cirque_adapter}/   KiCad 10 projects
   mechanical/         plate, foam and case-plan DXFs (+ SVG previews), FR4 plate boards;
                       case-machined/ (STEP + hole drawings) and case-printed/ (STEP + STL)
   bom/                grouped BOM CSVs

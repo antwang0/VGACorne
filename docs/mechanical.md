@@ -76,7 +76,7 @@ polyurethane foam) for the gaskets, the case foam and the plate foam.
 |---|---|---|---|---|---|
 | **Gaskets:** a strip above and below each plate tab, 10 × 4.5 mm: 16 per half, plus two of 10 × 3.7 mm behind T (left) or Y (right) | tabs in `plate-*.dxf`, pockets in `case-plan-*.dxf` | **PORON 4701-30** (Very Soft, 320 kg/m³; 25 % CFD about 35 kPa) | 3.18 mm (Rogers' standard 0.125") | Softer: Rogers Inoac **LE-20**, 3.0 mm. Firmer: **PORON 4701-40**, 3.18 mm, or BISCO HT-800 silicone foam. | Solid silicone: 10–30× stiffer (table below). Silicone "socks" would need different tabs and cast 20A parts. |
 | **Case foam:** on the floor under the PCB | `foam-case-*.dxf` | **PORON** 4701-30 or -40 at 1.57 mm, or LE-20 sheet, adhesive on one side | 1.5 mm | 2 mm EVA, which is cheap | Anything that reaches the parts: a 2 mm sheet plus tolerance and adhesive leaves only about 0.3 mm of air. A solid silicone pad: heavy, overkill. |
-| **Trackpad foam** (optional): in the tray's pocket under the trackpad | `foam-trackpad-right.dxf` | any soft open-cell foam; it only stops the pocket sounding hollow | 5–8 mm | offcuts of the other foams, stacked | More than 9 mm: the pocket is 9.1 mm deep, and the trackpad's cable folds just above it. |
+| **Trackpad foam** (optional): in the tray's pocket under the trackpad | `foam-trackpad-right.dxf` | any soft open-cell foam; it only stops the pocket sounding hollow. Leave it out with the round Cirque: its cable adapter lies there | 5–6 mm | offcuts of the other foams, stacked | More than 6 mm: J5's cable comes through the wall 6.6 mm above the pocket's floor. |
 | **Plate foam** (optional): between plate and PCB | `foam-plate-*.dxf` | **PORON LE-20** 3.5 mm plate-foam sheet, or 4701-30 at 3.18 mm, which leaves 0.3 mm | ≤ 3.5 mm | 3.5 mm EVA cut from the DXF by a service | Anything thicker than the 3.5 mm gap: 10 % oversize pushes plate and PCB apart with roughly 50–90 N per half, which can bow the PCB and shift the Hall readings. Firm EVA. |
 | **Switch pads** | – | **None** | – | – | IXPE/PE pads: the switches aren't soldered, so a pad pushes each one up against its plate clips, and the rest heights vary key to key. |
 | **Palm rest cover** (optional) | `foam-palm-rest-*.dxf` | cork, EVA foam or leather, self-adhesive | 3 mm: level with an aluminium case's top | – | hard or sharp-edged sheet |
@@ -203,7 +203,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `FLOOR_POCKETS` | 1 mm pockets in the floor top under the USB-C (right half: its courtyard + 1.0 mm) and the encoder's pins (left half: pads + 1.5 mm), corners r ≥ 1.5 |
 | `TRACKPAD` | counterbore for the trackpad's plate, 71.4 × 55.4 mm, 1.15 mm deep (right half) |
 | `TRACKPAD_WELL` | well under it for the pad and its cable, 66.4 × 50.4 mm, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
-| `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5): it only saves weight. 3 mm of wall all round, corners r 5 |
+| `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5). It saves weight and gives the pad's cable room. 3 mm of wall all round, corners r 5 |
+| `CABLE_SLOT` | slot through the top of the wall between J5 and that pocket, 10 mm wide, down to z 8.5: J5's cable goes straight out through it |
 | `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
 | `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
@@ -326,7 +327,7 @@ connector; the case and the boards never depend on which pad you pick.
   |---|---|---|
   | `trackpad-cover` | 1 mm | a TPS65 or another rectangular pad: glue it underneath, centred. Glass or acrylic feels best; a print will do to start with |
   | `trackpad-cirque40-plate` | 1 mm | the round Cirque: it sits flush in the hole |
-  | `trackpad-cirque40-back` | 2 mm | behind that plate: the Cirque's rim rests on it |
+  | `trackpad-cirque40-back` | 2 mm | behind that plate: the Cirque's rim rests on it. It needs `vgacorne-cirque-adapter` too (*Cable*, below) |
 
   - For the round one, cover the back plate with the same 0.15 mm tape and press the front
     plate and the Cirque onto it. Both are 1 mm thick, so they end up level.
@@ -338,7 +339,19 @@ connector; the case and the boards never depend on which pad you pick.
 - **Cable:** J5 sits on a PCB tongue under the bay, at the back edge nearer the keys. That
   suits the TPS65, whose ZIF connector is 9.2 mm in from a long edge and 25.3 mm from an
   end: turn the module so that is the back edge and the end nearer the keys, and a short
-  6-pin 0.5 mm FFC folds down into J5. Other pads need an adapter in the cable.
+  6-pin 0.5 mm FFC folds down into J5.
+  - J5's mouth faces the front, 1.9 mm from the tray's wall, and the wall is 2.5 mm higher than the
+    cable. The last few millimetres of an FFC are stiff, so a slot in the wall (`CABLE_SLOT`)
+    lets it straight out into the tray's pocket, where there is room to turn it back.
+- **Cable adapter for the round Cirque:** `vgacorne-cirque-adapter`, 45.6 × 21.7 mm, lies on the
+  floor of the tray's pocket, on 0.5 mm of foam tape. It goes in through the well.
+  - The Cirque's connector is upright, so its cable comes straight down. The pad stands right
+    way up, which puts that connector over the pocket (15.6 mm below the case top), not over the
+    wall (6.5) or the MCU module (7.3).
+  - **To J5:** 30 mm, 6 pins, bare on the same side at both ends (type A).
+  - **To the pad:** 50 mm (40 also fits), 12 pins, bare on opposite sides (type B). As a
+    springy strip it lies in the pocket without bending tighter than r 2. A 60 mm one would run
+    into the other cable.
 - J5 is bottom-contact and Azoteq doesn't say which side the pad's contacts are
   on. A paper mock-up decides between a same-side and an opposite-side FFC.
 - **Case:** the outside profile wraps the pad with the same 25 mm minimum
@@ -426,7 +439,7 @@ of the 2D plan.
 
 | Part | Height | Contents |
 |---|---|---|
-| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; the pocket under the trackpad (right half); two 1/4"-20 mounts in bosses; two M3 palm-rest threads in the front wall (`PALM_MOUNTS`); the lower part of the ports and both jackscrew U-slots |
+| Tray | 0 – 12.6 mm | 3.5 mm floor with `FLOOR_ACCESS` holes and 1 mm `FLOOR_POCKETS`; walls (`OUTER_WALL` − `INNER_WALL`); lower tab pockets, 2.4 mm deep; the pocket under the trackpad and the cable slot into it (right half); two 1/4"-20 mounts in bosses; two M3 palm-rest threads in the front wall (`PALM_MOUNTS`); the lower part of the ports and both jackscrew U-slots |
 | Frame | 12.6 – 19.1 mm | walls; upper tab pockets up to 16.5 mm; 1.5 mm roof over `ROOF`; the edge round the keys, down to 15.1 mm; the wordmark (left half); trackpad counterbore and well, right through (right half); the upper part of the DE-15 cutout, closing the jackscrew slots |
 
 - **Seam:** at the plate's underside, so the tab sits in the frame's pocket and
@@ -487,6 +500,7 @@ of the 2D plan.
   - the daughterboard;
   - the MCU module;
   - the trackpad plate, and every pad the bay is meant to take;
+  - the round Cirque's cable adapter, and the room both its cables need;
   - the encoder, its collar and the knob;
   - the keycaps, pressed, up to 0.5 mm off centre.
 

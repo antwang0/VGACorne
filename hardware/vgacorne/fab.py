@@ -75,6 +75,7 @@ LCSC: dict[str, str] = {
     "HRO TYPE-C-31-M-12": "C165948",
     "SM10B-SRSS-TB": "C160409",  # not C5306083, a discontinued duplicate
     "AFC07-S06FCA-00": "C262553",  # trackpad FFC connector J5, top side: two-sided assembly
+    "AFC07-S12FCA-00": "C262559",  # the same with 12 pins: J2 on the Cirque adapter
     "PEC12R-4220F-N0024": "C143785",  # encoder ENC1, THT on top; LCSC stock was 0 in 2025, JLC may pre-order
     "TS-1187A-B-A-B": "C318884",  # Basic
     "KT-0603R": "C2286",  # Basic; red 0603, cathode on pad 1 as in KiCad's footprint
@@ -104,6 +105,7 @@ CORRECTION: dict[str, tuple[int, tuple[float, float]]] = {
     "C47090415": (270, (0, 0)),  # AT32F405, LQFP-64_..-BL
     "C165948": (0, (0, -1.571)),  # USB-C: EasyEDA's origin is 1.571 mm nearer the signal pads
     "C262553": (180, (0, -0.516)),  # FFC J5: EasyEDA's origin is 0.516 mm nearer the contacts
+    "C262559": (180, (0, -0.516)),  # the 12-pin one: taken over from the 6-pin, check JLC's preview
     "C160409": (0, (0, -0.0625)),  # JST SH: EasyEDA's origin is the pads' centre
     "C143785": (270, (3.75, 2.5)),  # PEC12R: EasyEDA's origin is midway between pins and lugs
 }

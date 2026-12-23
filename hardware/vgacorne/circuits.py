@@ -9,6 +9,8 @@
                    socket screwed to the case wall, wired to the half's PCB
                    with a 10-pin JST-SH pigtail.
 * ``module_*``  -- the castellated MCU modules, soldered onto the main PCB.
+* ``cirque_adapter`` -- only with the round Cirque trackpad: joins the cable from
+                   the main PCB's J5 to the pad's own.
 
 Only the main half has a microcontroller. The satellite's three mux outputs
 travel to the MCU's ADC over the VGA cable's three 75-ohm coax pairs; the three
@@ -21,7 +23,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .geometry import MAIN_SIDE, MODULE_SIZE, SATELLITE_SIDE, all_keys, frame_keys
-from .trackpad import BAY
+from .trackpad import BAY, CIRQUE_ADAPTER
 from .schematic import Circuit, Part
 
 REV = "0.1"
@@ -725,5 +727,42 @@ def module_f446() -> Circuit:
                     "QMK: GENERIC_STM32_F446XE board, 8 MHz HSE. libhmk: driver stm32f446xx, hse_value 8000000."])
 
 
+# ---------------------------------------------------------------------------
+# Adapter for the round Cirque trackpad (optional)
+# ---------------------------------------------------------------------------
+
+def cirque_adapter() -> Circuit:
+    """J5's 6-pin cable to the 12-pin one of Cirque's TM040040 (trackpad.CirqueAdapter)."""
+    a = CIRQUE_ADAPTER
+    known = set(a.nets.values())
+    # The cable from J5 comes across pin for pin, and J1 faces the other way.
+    n5 = max(int(k) for k in BAY.j5_pins if k.isdigit())
+    j1 = {str(n5 + 1 - int(k)): net for k, net in BAY.j5_pins.items() if net in known and k.isdigit()}
+    j2 = {k: a.nets[f] for k, f in a.pad_j_pins.items() if f in a.nets}
+    p = [
+        Part("J1", f"Connector_Generic_MountingPin:Conn_01x{n5:02d}_MountingPin", "To J5", BAY.j5_fp,
+             {**j1, "MP": "GND"}, "conn", fields={"MPN": BAY.j5_mpn},
+             description=f"{a.j1_cable[0]} mm 6-pin 0.5 mm FFC, bare on the {a.j1_cable[1]} (type A), to J5 on the main "
+                         "PCB. Numbered the other way round from J5: 1 here is 6 there"),
+        Part("J2", f"Connector_Generic_MountingPin:Conn_01x{len(a.pad_j_pins)}_MountingPin", "To the Cirque", a.j2_fp,
+             {**j2, "MP": "GND"}, "conn", fields={"MPN": a.j2_mpn},
+             description=f"{a.j2_cable[0]} mm 12-pin 0.5 mm FFC, bare on {a.j2_cable[1]} (type B), to J1 on Cirque's "
+                         "TM040040: same pin numbers as the pad's. 1 SCK, 2 MISO, 3 SS and 5 MOSI are SPI, "
+                         "6-8 buttons: not used"),
+        *[Part(f"TP{i + 1}", "Connector:TestPoint", net, "TestPoint:TestPoint_Pad_D1.5mm", {"1": net}, "test",
+               in_bom=False, description="Test pad, or for a wire") for i, net in enumerate(EXPANSION)],
+    ]
+    blocks = [
+        ("conn", "Cable connectors, both bottom contact", (20.32, 38.1), 190),
+        ("test", "Test pads", (20.32, 120.0), 190),
+    ]
+    notes = [
+        ("Lies on the floor of the right tray's hollow, under the pad. The pad must be in I2C mode (its R1 not\n"
+         "fitted). The bus's pull-ups, series resistors and ESD clamps are at J5 on the main PCB.", (20.32, 170.0)),
+    ]
+    return Circuit("vgacorne-cirque-adapter", "VGACorne - cable adapter for the round Cirque trackpad", REV, p, blocks,
+                   notes, paper="A4")
+
+
 BOARDS = {"main": main, "satellite": satellite, "link": link,
-          "module_at32": module_at32, "module_f446": module_f446}
+          "module_at32": module_at32, "module_f446": module_f446, "cirque_adapter": cirque_adapter}

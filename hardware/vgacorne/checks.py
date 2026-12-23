@@ -9,6 +9,7 @@ final line rather than counted as passes.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import subprocess
@@ -211,6 +212,64 @@ def module_connector(module: str) -> bool:
     return not bad
 
 
+def cirque_adapter() -> bool:
+    """The round Cirque's cable adapter, from where things lie on the two boards and on
+    Cirque's drawing: which conductor meets which pin, and which sides the cables are bare on.
+
+    Neither cable is twisted, so a conductor keeps its place across the cable. J5, J1
+    and J2 take the bare side down, and the pad's own connector takes it towards the pad's rim.
+    """
+    import pcbnew
+    from . import geometry as geo
+    from .trackpad import CIRQUE_ADAPTER as ADAPTER, FFC_MOUTH, PADS
+
+    def pins(pcb: Path, ref: str) -> tuple[dict, tuple[float, float], bool]:
+        """{number: (x, y, signal)}, the direction the mouth faces, and whether it's on top."""
+        fp = next(f for f in pcbnew.LoadBoard(str(pcb)).GetFootprints() if f.GetReference() == ref)
+        turn = fp.GetOrientation().AsRadians()  # at 0 the mouth faces +y
+        out = {}
+        for p in fp.Pads():
+            net = p.GetNetname().removeprefix("/").replace("TP_", "I2C_")
+            if p.GetNumber() != "MP":
+                out[p.GetNumber()] = (pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y),
+                                      "" if net.startswith("unconnected-") else net)
+        return out, (round(math.sin(turn)), round(math.cos(turn))), fp.GetLayer() == pcbnew.F_Cu
+
+    bad = []
+    adapter = KICAD / "cirque_adapter" / "vgacorne-cirque-adapter.kicad_pcb"
+    j5, out5, top5 = pins(KICAD / "main" / "vgacorne-main.kicad_pcb", "J5")
+    j1, out1, top1 = pins(adapter, "J1")
+    j2, out2, top2 = pins(adapter, "J2")
+    if (out5, out1, out2) != ((0, 1), (0, -1), (1, 0)) or not (top5 and top1 and top2):
+        bad.append("a connector is turned the wrong way")
+    # J5 to J1: straight across, so the same x.
+    for n, (x, _, sig) in j5.items():
+        there = next((s for a, _, s in j1.values() if abs(a - x) < 0.1), None)
+        if there is None or (there or "I2C_NRST") != sig:
+            bad.append(f"J5 pin {n} ({sig}) meets {there or 'nothing'}")
+    if ADAPTER.j1_cable[1] != "same side":  # both face up, and the cable only bends
+        bad.append("J5's cable must be bare on the same side at both ends")
+    reach = abs(next(iter(j1.values()))[1] - next(iter(j5.values()))[1]) - 2 * (FFC_MOUTH + 1.6)
+    if not 6.5 <= ADAPTER.j1_cable[0] - reach <= 10.0:  # 3 to 4 mm goes into each connector, and it drops 3.5 mm
+        bad.append(f"J5's cable has {reach:.1f} mm to cross: {ADAPTER.j1_cable[0]} mm is the wrong length")
+    # The pad's connector, right way up on the real (right) half: at the pad's left
+    # edge, pin 1 at the front, 0.5 mm apart.
+    c = PADS["cirque40"].outline(geo.MAIN_SIDE).centroid
+    px, py = c.x - ADAPTER.pad_j[0], c.y + ADAPTER.pad_j[1]
+    for n, what in ADAPTER.pad_j_pins.items():
+        y = py + (6.5 - int(n)) * 0.5
+        there = next((s for _, b, s in j2.values() if abs(b - y) < 0.1), None)
+        want = ADAPTER.nets.get(what, "")
+        if there != want:
+            bad.append(f"the pad's pin {n} ({what}) meets {there or 'nothing'}")
+    # Down out of the pad with the bare side to the left, then to J2: to the left turns it up, J2 wants it down.
+    side = "opposite sides" if next(iter(j2.values()))[0] < px else "same side"
+    if ADAPTER.j2_cable[1] != side:
+        bad.append(f"the pad's cable must be bare on {side}")
+    print("  Cirque adapter: " + ("both cables meet the right pins" if not bad else "WRONG " + "; ".join(bad[:4])))
+    return not bad
+
+
 def case_fit() -> bool:
     """The 3D case against what goes inside it, and its STEP files up to date (needs build123d)."""
     try:
@@ -252,6 +311,7 @@ def run_all() -> bool:
     ok &= sensor_choice()
     for module in firmware.MODULES:
         ok &= module_connector(module)
+    ok &= cirque_adapter()
     ok &= firmware_config()
     ok &= qmk_host_test()
     ok &= libhmk_host_test()

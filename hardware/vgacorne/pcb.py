@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import geometry as geo
-from .trackpad import BAY
+from .trackpad import BAY, CIRQUE_ADAPTER
 from .circuits import MUX_REFS, key_index
 from .schematic import Circuit, symbol_uuid
 
@@ -545,8 +545,115 @@ def build_module(c: Circuit, pcb_path: Path) -> Builder:
     return b
 
 
+def _tracks(b: Builder, net: str, layer, points: list[tuple[float, float]], width: float = 0.2) -> None:
+    for p, q in zip(points, points[1:]):
+        if p == q:
+            continue
+        t = pcbnew.PCB_TRACK(b.board)
+        t.SetStart(vec(*p))
+        t.SetEnd(vec(*q))
+        t.SetLayer(layer)
+        t.SetWidth(mm(width))
+        t.SetNet(b.net(net))
+        b.board.Add(t)
+
+
+def _via(b: Builder, net: str, x: float, y: float) -> None:
+    v = pcbnew.PCB_VIA(b.board)
+    v.SetPosition(vec(x, y))
+    v.SetWidth(mm(0.6))
+    v.SetDrill(mm(0.3))
+    v.SetNet(b.net(net))
+    b.board.Add(v)
+
+
+def _route_cirque_adapter(b: Builder) -> None:
+    """Few enough tracks to place here rather than with route.py. SDA stays on top,
+    along the front edge; the rest cross under it on the bottom, along the back."""
+    F, B = pcbnew.F_Cu, pcbnew.B_Cu
+
+    def pad(ref: str, net: str) -> tuple[float, float, str]:
+        """Of the net on that connector's own pins, and the net's full name."""
+        for p in b.fps[ref].Pads():
+            if p.GetNumber() != "MP" and p.GetNetname().endswith(net):
+                return pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y), p.GetNetname()
+        raise KeyError((ref, net))
+
+    x0, y0, x1, y1 = b.outline.bounds
+    for ref in ("J1", "J2"):  # their fine ground pads get a track and a via, no spokes
+        for p in b.fps[ref].Pads():
+            if p.GetNumber() != "MP" and p.GetNetname() == "GND":
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)
+    # J1's pads, at the right, seen from below: down, spread, and a via each. dx: how far they spread.
+    vy = pad("J1", "GND")[1] + 1.8
+    ends = {}
+    for net, dx, w in (("RDY", -0.85, 0.2), ("GND", -0.6, 0.3), ("+3V3", -0.15, 0.3), ("SCL", 0.35, 0.2)):
+        x, y, name = pad("J1", net)
+        _tracks(b, name, F, [(x, y), (x, vy - 0.4 - abs(dx)), (x + dx, vy - 0.4), (x + dx, vy)], w)
+        _via(b, name, x + dx, vy)
+        ends[net] = x + dx
+    # J2's pads, at the left: to the right, then a via under the connector. Column and row on the bottom.
+    row = y1 - 7.3
+    for net, bend, dy, col, dr, w in (("+3V3", 1.0, 0.0, 2.65, 0.7, 0.3), ("SCL", 0.85, 1.0, 3.45, 0.0, 0.2),
+                                      ("RDY", 1.0, 0.0, 1.45, 1.35, 0.2)):
+        x, y, name = pad("J2", net)
+        _tracks(b, name, F, [(x, y), (x + bend, y), (x + bend + dy, y + dy), (x + col, y + dy)], w)
+        _via(b, name, x + col, y + dy)
+        r, e = row + dr, ends[net]
+        _tracks(b, name, B, [(x + col, y + dy), (x + col, r - 1.0), (x + col + 1.0, r), (e - (vy - r), r), (e, vy)], w)
+        tp = next((f for k, f in b.fps.items() if k.startswith("TP") and f.GetValue().endswith(net)), None)
+        if tp:
+            tx, ty = pcbnew.ToMM(tp.GetPosition().x), pcbnew.ToMM(tp.GetPosition().y)
+            _via(b, name, tx, r)
+            _tracks(b, name, F, [(tx, r), (tx, ty)], w)
+    x, y, name = pad("J2", "GND")
+    _tracks(b, name, F, [(x, y), (x + 1.5, y), (x + 1.85, y + 0.35)])
+    _via(b, name, x + 1.85, y + 0.35)
+    x, y, name = pad("J2", "SDA")
+    ex, ey, _ = pad("J1", "SDA")
+    col, low, up = x + 5.05, y1 - 0.9, ex + 0.95
+    _tracks(b, name, F, [(x, y), (x + 1.0, y), (x + 1.8, y + 0.8), (col - 0.5, y + 0.8), (col, y + 1.3),
+                         (col, low - 1.0), (col + 1.0, low), (up - 0.7, low), (up, low - 0.7), (up, ey + 1.7),
+                         (ex, ey + 0.75), (ex, ey)])
+    tp = b.fps["TP3"]
+    assert tp.GetValue().endswith("SDA")
+    tx = pcbnew.ToMM(tp.GetPosition().x)
+    _tracks(b, name, F, [(tx, low), (tx, pcbnew.ToMM(tp.GetPosition().y))])
+    # Both ground pours, tied together all round.
+    for x, y in ((x0 + 1.0, y0 + 0.8), (col + 1.2, y0 + 1.2), (col + 1.2, y0 + 8.5), (x0 + 0.8, y1 - 6.5), (x0 + 0.8, y1 - 0.8),
+                 (x0 + 14.6, y1 - 2.0), (x1 - 15.8, y1 - 1.9), (x1 - 0.8, y1 - 0.8), (x1 - 0.8, y1 - 6.4)):
+        _via(b, "GND", x, y)
+
+
+def build_cirque_adapter(c: Circuit, pcb_path: Path) -> Builder:
+    """Drawn where it lies under the pad, in the main PCB's coordinates (like the modules)."""
+    a, side = CIRQUE_ADAPTER, geo.MAIN_SIDE
+    outline = a.outline(side)
+    b = Builder(c, side, outline, pcb_path, has_keys=False)
+    b.face("J1", *geo.corne(*a.j1), a.j1_mouth, layer="F")
+    b.face("J2", *geo.corne(*a.j2), a.j2_mouth, layer="F")
+    x0, _, x1, y1 = outline.bounds
+    # Silkscreen on the bar: which cable goes where, and the test pads' nets.
+    for ref, x, y, lines in (("J1", x1 - 7.7, y1 - 3.4, ("J1 to main J5:", "{} mm, {}".format(*a.j1_cable))),
+                             ("J2", x0 + 7.2, y1 - 5.1, ("J2 to Cirque:", f"{a.j2_cable[0]} mm cable,", a.j2_cable[1]))):
+        b.fps[ref].Reference().SetVisible(False)
+        for i, line in enumerate(lines):
+            b.text(line, x, y + 1.55 * i, pcbnew.F_SilkS, size=1.0)
+    for i in range(4):
+        fp, x = b.fps[f"TP{i + 1}"], (x0 + x1) / 2 + (i - 1.5) * 3.7 - 0.8
+        b.put(f"TP{i + 1}", x, y1 - 2.6, 0, "F", mirror=False)
+        fp.Reference().SetVisible(False)
+        b.text(fp.GetValue().removeprefix("I2C_"), x, y1 - 4.6, pcbnew.F_SilkS, size=1.0)
+    b.edge(outline)
+    b.ground_zones(outline)
+    _route_cirque_adapter(b)
+    pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
+    return b
+
+
 BUILDERS = {"main": build_main, "satellite": build_satellite, "link": build_link,
-            "module_at32": build_module, "module_f446": build_module}
+            "module_at32": build_module, "module_f446": build_module,
+            "cirque_adapter": build_cirque_adapter}
 
 
 def sync_fields(c: Circuit, pcb_path: Path) -> list[str]:

@@ -45,10 +45,12 @@ because they're read back from the schematics.
 - that the schematics' sensors match `circuits.SENSOR`, which sets the
   firmware's `invert_adc`, and that the cable-unplugged pulls are R11-R13 only
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
+- which conductor of the round Cirque's two cables meets which pin, from where the connectors
+  lie on the main board, the adapter and Cirque's drawing
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
 - the 3D case's fit check, the tent wedges' and palm rests' screws and feet,
-  that every trackpad fits the bay, that
+  that every trackpad and the Cirque's cable adapter fit the bay, that
   the CAD kernel built each part soundly, and that the STEP files are current
   (needs build123d 0.14.0: 0.15.0 fails on the left frame's 1.5 mm round)
 
@@ -109,7 +111,7 @@ thermal spokes (tracks fence off its patch of pour) gets a solid connection and
 a via of its own.
 
 Route on a copy, then copy the board back and run `generate.py check`. Every
-board is routed this way. The main board only routed completely once the parts
+board is routed this way, except the Cirque adapter, whose few tracks `vgacorne/pcb.py` draws itself. The main board only routed completely once the parts
 beside the module were spread out (`LINK_GAP` in `vgacorne/pcb.py`, 1.0 mm
 between courtyards instead of 0.15 mm): packed tight, every router tried left
 1–11 connections open in that cluster, Freerouting 2.4.1 and 2.5.0 alike, and
@@ -161,7 +163,8 @@ number, each found by fitting the EasyEDA footprint onto the KiCad pads, and
 parts not listed fall back to a turn by package (SOT-23 180, SOIC/TSSOP/QFP
 270, anything else 0). Bottom parts get JLC's bottom-side angle, 180 minus
 KiCad's, before the correction. Still look over the hall sensors, the LQFP,
-the USB-C socket J1, the FFC connector J5, the encoder ENC1 and the modules'
+the USB-C socket J1, the FFC connector J5 (and J1/J2 on the Cirque adapter: J2's correction is
+taken over from J5's), the encoder ENC1 and the modules'
 LED D1 (anode towards the pin-1 edge) in JLC's placement preview
 before paying.
 
@@ -191,8 +194,8 @@ constants at the top of the script.
 | Module | Contents |
 |---|---|
 | `vgacorne/geometry.py` | Corne v4 key positions, `MAIN_SIDE`, the left half's mouse column and rotary encoder, PCB outline, VGA bay, USB ear, MCU module and pad tongue, standoffs, anchors |
-| `vgacorne/trackpad.py` | the optional trackpad: `BAY` (the opening in the case and J5, the same for every pad), `PADS` (Azoteq TPS65, Cirque TM040040) and `MODEL` |
-| `vgacorne/circuits.py` | the five circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules), `SENSOR`, mux channels, the VGA, link and module pinouts |
+| `vgacorne/trackpad.py` | the optional trackpad: `BAY` (the opening in the case and J5, the same for every pad), `PADS` (Azoteq TPS65, Cirque TM040040), `MODEL` and `CIRQUE_ADAPTER` (where the cable adapter and its connectors lie) |
+| `vgacorne/circuits.py` | the six circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules, cable adapter for the round Cirque), `SENSOR`, mux channels, the VGA, link and module pinouts |
 | `vgacorne/schematic.py` | label-based `.kicad_sch` writer (library symbols embedded and flattened) |
 | `vgacorne/pcb.py` | pcbnew placement: per-key clusters, muxes, MCU, connectors, collision-aware auto-placer |
 | `vgacorne/firmware.py` | netlist tracer → libhmk `keyboard.json`, default keymap |

@@ -19,6 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from shapely.geometry import Point, Polygon, box
+from shapely.ops import unary_union
 
 from . import geometry as geo
 
@@ -52,15 +53,19 @@ class Bay:
     # MCU module at 7.3 and J5 at 8.
     depth: float = 6.4
     # J5, on the PCB tongue under the pad. Its place and pin order suit the TPS65,
-    # whose own connector sits right over it; other pads take an adapter in the cable.
+    # whose own connector sits right over it; the round Cirque takes CirqueAdapter.
     j5: tuple[float, float] = (8.9, -12.8)
     j5_mouth: tuple[float, float] = (0, 1)
     j5_fp: str = "Connector_FFC-FPC:Jushuo_AFC07-S06FCA-00_1x6-1MP_P0.50_Horizontal"
     j5_mpn: str = "AFC07-S06FCA-00"  # LCSC C262553 (fab.py)
     j5_pins: dict[str, str] = field(default_factory=lambda: {
         "1": "I2C_RDY", "2": "TP_NRST", "3": "GND", "4": "+3V3", "5": "I2C_SCL", "6": "I2C_SDA", "MP": "GND"})
+    # The tray's wall stands 1.9 mm in front of J5 and 2.5 mm above its cable, whose
+    # end is stiff: a slot this wide lets it straight out into the tray's hollow.
+    j5_slot: float = 10.0
     j5_note: str = ("6-pin 0.5 mm FFC to the TPS65's J1: 1 RDY, 2 NRST, 3 GND, 4 VDDHI, 5 SCL, 6 SDA. "
-                    "Same-side (type A) cable folded back under the module; check the pin order on a paper mock-up")
+                    "Same-side (type A) cable folded back under the module; check the pin order on a paper mock-up. "
+                    "The round Cirque's goes to J1 of vgacorne-cirque-adapter")
 
     @property
     def recess(self) -> float:
@@ -80,6 +85,97 @@ class Bay:
 
 
 BAY = Bay()
+
+# The FFC connectors' KiCad footprints, mouth down at 0 degrees: origin to the mouth, and to the pads' far ends.
+FFC_MOUTH, FFC_TAIL = 3.65, 2.25
+FFC_H = 2.0                         # height above the board
+FFC_SLOT = 1.0                      # the cable's
+
+
+@dataclass(frozen=True)
+class CirqueAdapter:
+    """The board between J5's cable and the round Cirque's own: tape it to the
+    floor of the tray's hollow, under the pad.
+
+    Both cables run straight, without a twist, so the order of the pins follows
+    from the places alone (checks.cirque_adapter works it out on the boards):
+    - J1 faces J5 across the tray's wall, same x. Both take the cable's bare side
+      down: a same-side (type A) cable, 30 mm. It crosses pin for pin in place, so
+      J1's numbers run the other way round.
+    - J2 is level with the pad's connector, 22 mm to the side away from the keys.
+      That connector is upright (Molex 78127-1128): the cable comes straight down
+      out of the pad with its bare side to the pad's rim, and turns away from the
+      keys, which leaves the bare side up. J2 wants it down: an opposite-side
+      (type B) cable. 50 mm leaves room to plug it in with the pad lifted; 40 also
+      does, 60 would run into J5's. J2 has the pad's own pin numbers.
+    With the wrong type of cable nothing touches, so nothing can burn.
+    """
+    j1: tuple[float, float] = (8.9, 16.4)
+    j1_mouth: tuple[float, float] = (0, -1)
+    j2: tuple[float, float] = (46.65, 9.5)
+    j2_mouth: tuple[float, float] = (-1, 0)
+    j2_fp: str = "vgacorne:Jushuo_AFC07-S12FCA-00_1x12-1MP_P0.50_Horizontal"
+    j2_mpn: str = "AFC07-S12FCA-00"  # LCSC C262559 (fab.py)
+    j1_cable: tuple[int, str] = (30, "same side")       # length in mm, and which sides its two ends are bare on
+    j2_cable: tuple[int, str] = (50, "opposite sides")
+    pcb: float = 1.6
+    tape: float = 0.5               # under it: thin foam tape
+    # The pad's own connector, from the pad's centre: 15.1 and 15.9 mm on the two
+    # drawings in Cirque's TM040040 specification 1.1, right way up. Pin 1 is at the front.
+    pad_j: tuple[float, float] = (15.5, 0.0)
+    pad_j_pins: dict[str, str] = field(default_factory=lambda: {
+        "1": "SCK", "2": "MISO", "3": "SS", "4": "DR", "5": "MOSI", "6": "BTN2", "7": "BTN3", "8": "BTN1",
+        "9": "SCL", "10": "SDA", "11": "GND", "12": "VDD"})
+    # What J5 calls the ones this board uses. DR is high while there is data, as the TPS65's RDY.
+    nets: dict[str, str] = field(default_factory=lambda: {
+        "DR": "I2C_RDY", "SCL": "I2C_SCL", "SDA": "I2C_SDA", "GND": "GND", "VDD": "+3V3"})
+
+    def outline(self, side: str = geo.MAIN_SIDE) -> Polygon:
+        """A bar with a connector at each end: the pad's cable bends down to the tray's floor beside it."""
+        (ax, ay), (bx, by) = geo.corne(*self.j1), geo.corne(*self.j2)
+        front = ay + 8.2
+        back, end = ay - FFC_MOUTH - 0.5, ax + 4.8
+        j1 = box(ax - 5.2, back, end, front)
+        j1 = j1.difference(Polygon([(end - 1.5, back), (end, back), (end, back + 1.5)]))  # clear of the pad's cable
+        p = unary_union([j1,
+                         box(bx - FFC_MOUTH - 2.0, by - 6.6, bx + FFC_TAIL + 0.4, front),  # J2
+                         box(ax - 5.2, by + 6.0, bx + FFC_TAIL + 0.4, front)])    # the bar
+        p = p.buffer(-1.0).buffer(2.0).buffer(-1.0)  # corners r 1, for a 2 mm router
+        return geo.mirror(p) if side == "right" else p
+
+    def connectors(self, side: str = geo.MAIN_SIDE) -> Polygon:
+        (ax, ay), (bx, by) = geo.corne(*self.j1), geo.corne(*self.j2)
+        p = unary_union([box(ax - 4.3, ay - FFC_MOUTH, ax + 4.3, ay + 0.75),
+                         box(bx - FFC_MOUTH, by - 5.8, bx + 0.75, by + 5.8)])
+        return geo.mirror(p) if side == "right" else p
+
+    def j5_cable(self, side: str = geo.MAIN_SIDE) -> Polygon:
+        """Room for the cable between J5 and J1: 3.5 mm wide."""
+        (ax, ay), (_, y) = geo.corne(*self.j1), geo.corne(*BAY.j5)
+        p = box(ax - 2.25, y + FFC_MOUTH, ax + 2.25, ay - FFC_MOUTH)
+        return geo.mirror(p) if side == "right" else p
+
+    def pad_cable(self, side: str = geo.MAIN_SIDE, beyond: float = 0.0) -> Polygon:
+        """Room for the one between J2 and the pad: 6.5 mm wide. A 50 mm cable with 3 mm
+        of stiff end bulges 7.2 mm past the pad's connector, or not at all with more (worked
+        out as a springy strip, bending no tighter than r 2). ``beyond`` leaves out that much at J2."""
+        (x, y), (bx, by) = PADS["cirque40"].centre(), geo.corne(*self.j2)
+        p = box(x + self.pad_j[0] - 7.2, min(y, by) - 3.75, bx - FFC_MOUTH - beyond, max(y, by) + 3.75)
+        return geo.mirror(p) if side == "right" else p
+
+    def problems(self) -> list[str]:
+        side, out = geo.MAIN_SIDE, []
+        if not BAY.hollow(side).contains(self.outline(side)):
+            out.append("Cirque adapter: doesn't go in through the well")
+        bend = self.pad_cable(side, beyond=2.0)  # the board reaches 2 mm past J2
+        for what, there in (("the adapter", self.outline(side)), ("the main PCB", geo.pcb_outline(side)),
+                            ("the MCU module", geo.module_rect(side)), ("J5's cable", self.j5_cable(side))):
+            if bend.intersection(there).area > 0.01:
+                out.append(f"Cirque adapter: {what} is in the way of the pad's cable")
+        return out
+
+
+CIRQUE_ADAPTER = CirqueAdapter()
 
 
 @dataclass(frozen=True)
@@ -103,11 +199,14 @@ class Pad:
     BACK_GAP = 0.3                  # from the back plate to the well
     BACK_T = 2.0
 
+    def centre(self) -> tuple[float, float]:
+        return geo.corne(BAY.centre[0] + self.offset[0], BAY.centre[1] + self.offset[1])
+
     def outline(self, side: str = geo.MAIN_SIDE, grow: float = 0.0) -> Polygon:
         """The module."""
         centre = (BAY.centre[0] + self.offset[0], BAY.centre[1] + self.offset[1])
         if self.shape == "circle":
-            p = Point(*geo.corne(*centre)).buffer(self.size[0] / 2 + grow, 64)
+            p = Point(*self.centre()).buffer(self.size[0] / 2 + grow, 64)
             return geo.mirror(p) if side == "right" else p
         return _rect(centre, self.size, self.corner_r, side, grow)
 
@@ -154,15 +253,15 @@ PADS = {
         qmk_driver="azoteq_iqs5xx",
         qmk_defines=["AZOTEQ_IQS5XX_TPS65 // landscape; if both axes come out reversed add AZOTEQ_IQS5XX_ROTATION_180"],
     ),
-    # Cirque Pinnacle Gen2, 40 mm round, flat overlay (TM040040 spec 1.2): 0.99 mm
-    # board + overlay, 4.1 mm of parts kept 2 mm in from the rim. It sits at the
-    # keys' end of the bay, level with the H row. Cirque asks for no metal bezel:
-    # the aluminium is 4 mm away at the surface, 1.9 mm at the ledge under the plate.
-    # J5 to its 12-pin 0.5 mm FFC: 3 GND to 11, 4 +3V3 to 12, 5 SCL to 9, 6 SDA to 10
-    # (pad-side numbering; check pin 1 against your FFC type).
+    # Cirque Pinnacle Gen2, 40 mm round, flat overlay (TM040040 spec 1.1): 0.99 mm
+    # board + overlay, 5.15 +/-0.2 in all, the parts kept 2 mm in from the rim. It
+    # sits at the keys' end of the bay, level with the H row, right way up: that
+    # puts its connector over the tray's hollow, which its cable needs
+    # (CirqueAdapter). Cirque asks for no metal bezel: the aluminium is 4 mm away at
+    # the surface, 1.9 mm at the ledge under the plate.
     "cirque40": Pad(
         name="Cirque TM040040 (Gen2, flat overlay)", mpn="TM040040-2023-302",
-        shape="circle", size=(40.0, 40.0), corner_r=20.0, depth=5.1,
+        shape="circle", size=(40.0, 40.0), corner_r=20.0, depth=5.35,
         flush=True, rim=2.0, offset=(-11.0, 3.3),
         qmk_driver="cirque_pinnacle_i2c",
         qmk_defines=["CIRQUE_PINNACLE_DIAMETER_MM 40", "CIRQUE_PINNACLE_TAP_ENABLE",

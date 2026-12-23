@@ -342,8 +342,15 @@ fitted, QMK looks for it five times after power-up and then stops.
 - It must be a Gen2 Pinnacle module:
   - TM040040-2023-xx2: I2C.
   - TM040040-2024-xx2: the SPI version. Remove R1 to put it in I2C mode.
-- Its 12-pin FFC carries SCL on 9, SDA on 10, GND on 11 and VDD on 12, so it needs
-  a small adapter from J5's 6 pins (not drawn yet).
+- Its 12-pin 0.5 mm FFC carries DR on 4, SCL on 9, SDA on 10, GND on 11 and VDD on 12.
+  `vgacorne-cirque-adapter` joins it to J5's cable: two connectors and four test pads.
+  - The pad's connector (Molex 78127-1128) is upright: the cable comes straight down out
+    of the pad and needs about 10 mm to bend. Right way up, the pad has it on the side away from the keys, over
+    the tray's hollow, and the adapter lies on the hollow's floor.
+  - Neither cable is twisted, so which conductor meets which pin follows from where the
+    connectors lie. `generate.py check` works that out from both boards and from Cirque's drawing.
+  - Cirque's DR goes to J5's RDY. Both are high while there is data; the firmware
+    doesn't use it with the Cirque yet.
 - Cirque's current "Gen6s" modules aren't supported by QMK.
 - It sits flush in a plate of its own at the keys' end of the bay, level with H.
   Cirque asks for no metal bezel; the plate keeps the aluminium 4 mm away.

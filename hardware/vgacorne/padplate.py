@@ -21,7 +21,7 @@ from build123d import Solid, extrude
 from . import mechanical as mech
 from .case3d import _face, sound
 from .tent import check_parts, write_parts
-from .trackpad import CANDIDATES, PADS
+from .trackpad import CANDIDATES, CIRQUE_ADAPTER, PADS
 
 
 class Plate:
@@ -45,7 +45,7 @@ def plates() -> list[Plate]:
 
 
 def _bay() -> list[str]:
-    return [p for pad in [*PADS.values(), *CANDIDATES.values()] for p in pad.problems()]
+    return [p for part in [*PADS.values(), *CANDIDATES.values(), CIRQUE_ADAPTER] for p in part.problems()]
 
 
 def write(out: Path) -> tuple[list[Path], list[str]]:

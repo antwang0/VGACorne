@@ -279,8 +279,14 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [ ] Ask Cirque about the TM065049-2 (65 x 49 mm, multi-touch): is there an I2C
       version, what does it cost, do they sell one or two? And which chip version
       the TM5957 has ([why](firmware/pointing-devices.md#alternatives-to-the-tps65)).
-- [ ] Buy a TPS65 and a spare while Mouser has them. If that fails: draw the
-      6-to-12-pin FFC adapter for a round Cirque.
+- [ ] Buy a TPS65 and a spare while Mouser has them. If that fails: a round Cirque
+      and its cable adapter ([how](docs/bring-up.md#round-cirque-instead)).
+- [x] Cable adapter for the round Cirque (2026-12-23): `vgacorne-cirque-adapter`, a small board in the
+      tray under the pad. The Cirque's connector turned out to be upright, so its cable
+      needs the tray's hollow. J5's cable got a slot in the tray's wall, for any pad.
+- [ ] Cirque adapter, before ordering it: hold the pad and check which side of its
+      connector has the contacts (Cirque: towards the pad's rim), and look at J2's
+      place and turn in JLC's preview (taken over from the 6-pin connector).
 - [x] Trackpad as a swappable part (2026-12-23): one fixed bay in the case, one
       connector on the board, and flat plates per pad (`mechanical/trackpad-plates/`).
       Only the firmware depends on the pad.

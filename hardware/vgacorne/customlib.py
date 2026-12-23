@@ -8,7 +8,8 @@
   a separate SOT-23 on B.Cu directly under the switch centre. Also the MCU
   module's castellated edge and the matching landing pads on the main PCB, the
   VGA socket's footprint adapted to the Amphenol part, the grounded M2 plate
-  standoff and the case-grounding spring finger (docs/grounding.md).
+  standoff, the case-grounding spring finger (docs/grounding.md) and a 12-pin
+  FFC connector for the round Cirque's adapter.
 * ``RotaryEncoder_SH`` -- KiCad's RotaryEncoder with a pin for the mounting
   legs, so the knob's frame can be grounded.
 """
@@ -390,6 +391,40 @@ def dsub_amphenol_footprint() -> tuple[str, str]:
     return DSUB_NAME, text
 
 
+FFC_STOCK = "Connector_FFC-FPC.pretty/Jushuo_AFC07-S{n:02d}FCA-00_1x{n}-1MP_P0.50_Horizontal.kicad_mod"
+
+
+def _ffc_shapes(text: str) -> list[tuple]:
+    """A footprint's pads and lines as numbers, to compare two of them."""
+    num = r"(-?[\d.]+)"
+    pads = re.findall(rf'\(pad "(\w+)" smd rect\s*\(at {num} {num}\)\s*\(size {num} {num}\)', text)
+    lines = re.findall(rf"\(fp_line\s*\(start {num} {num}\)\s*\(end {num} {num}\).*?\(layer \"([\w.]+)\"\)", text, re.S)
+    return sorted((p[0], *(round(float(v), 3) for v in p[1:])) for p in pads) + \
+        sorted((l[4], *(round(float(v), 3) for v in l[:4])) for l in lines)
+
+
+def ffc_footprint(n: int = 12) -> tuple[str, str]:
+    """Jushuo's AFC07 FFC connector with ``n`` pins. KiCad has it with 6 and 24: this
+    pulls the 6-pin one apart, and makes sure that gives KiCad's own 24-pin one too."""
+    def make(n: int) -> str:
+        text = (STOCK_FP / FFC_STOCK.format(n=6)).read_text()
+        shift = (n - 6) * 0.25
+
+        def move(m):
+            x = float(m[2])
+            return f"({m[1]} {round(x + math.copysign(shift, x), 3) if x else 0:g} {m[3]}"
+        text = re.sub(r'\n\t\(pad "[1-6]" smd rect.*?\n\t\)', "", text, flags=re.S)
+        text = re.sub(r"\((start|end|at) (-?[\d.]+) (-?[\d.]+)", move, text)
+        pads = "".join(f'\n\t(pad "{i + 1}" smd rect\n\t\t(at {(i - (n - 1) / 2) * 0.5:g} -1.6)\n\t\t(size 0.3 1.3)'
+                       '\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n\t\t(uuid "")\n\t)' for i in range(n))
+        text = text.replace('\n\t(pad "MP"', pads + '\n\t(pad "MP"', 1)
+        return re.sub(r'\n\t\(model .*?\n\t\)', "", text, flags=re.S)  # KiCad has no 3D model of it
+    assert _ffc_shapes(make(24)) == _ffc_shapes((STOCK_FP / FFC_STOCK.format(n=24)).read_text())
+    old, name = (Path(FFC_STOCK.format(n=k)).stem for k in (6, n))
+    text = make(n).replace(old, name).replace("AFC07-S06FCA-00, 6 Pins", f"AFC07-S{n:02d}FCA-00, {n} Pins")
+    return name, re.sub(r'\(uuid "[^"]*"\)', lambda _: f'(uuid "{_uid()}")', text)
+
+
 def write_footprints() -> Path:
     pretty = LIB_DIR / "vgacorne.pretty"
     pretty.mkdir(parents=True, exist_ok=True)
@@ -407,6 +442,8 @@ def write_footprints() -> Path:
     (pretty / f"{name}.kicad_mod").write_text(text)
     name, fp = finger_footprint()  # last: the pad UUIDs count up, so earlier footprints stay as committed
     (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
+    name, text = ffc_footprint()
+    (pretty / f"{name}.kicad_mod").write_text(text)
     return pretty
 
 

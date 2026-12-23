@@ -61,6 +61,7 @@ What it comes to: [cost.md](cost.md).
 | Azoteq TPS65-201A-S trackpad (optional) | 1 + 1 spare | at its end of life, so buy both now: Mouser and Keycapsss still had it in December 2026. If you can't get one, see the [alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65) |
 | Trackpad cover, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | `mechanical/trackpad-plates/trackpad-cover.dxf`. Non-metal, matte/etched top; laser-cut black acrylic works, and a print from the `.stl` will do to start with. Plus **removable** 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
+| Round Cirque instead of the TPS65 (optional) | 1 | TM040040-2023-302 (I2C), or `-2024-` and remove its R1. Plus: `trackpad-cirque40-plate` and `-back` instead of the cover; the adapter board `fab/vgacorne-cirque-adapter/` (2-layer, 1.6 mm); a 30 mm 6-pin 0.5 mm FFC, contacts on the **same side** (type A); a 50 mm 12-pin 0.5 mm FFC, contacts on **opposite sides** (type B) |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 | Conductive fabric-over-foam gasket, ~3.2 mm thick | 4 × 10 × 4.5 mm | aluminium case and plate only: under two plate tabs per half ([grounding.md](grounding.md#3-plate)) |
 | Tag-Connect TC2030-CTX-NL cable and an SWD probe (optional) | 1 | only needed if the USB bootloader won't start; plugs onto J2 under the main PCB |
@@ -101,7 +102,8 @@ pigtail are out of reach once the plate and the tray are on.
      ones go behind T and Y.
    - Aluminium case: the tray's two bare pockets (`BARE_POCKETS` in the case
      plan) take the conductive strips instead.
-   - Right half: drop the trackpad foam into the pocket beside the keys.
+   - Right half: drop the trackpad foam into the pocket beside the keys (not with a round Cirque: its
+     [cable adapter](#round-cirque-instead) goes there).
 6. **Lower the sandwich into the tray.**
    - **Plug the pigtail into J3 first.** It's on the PCB's underside.
    - Printed case: also solder the braid from the DE-15 to the G1 pads now
@@ -400,14 +402,35 @@ For the default Azoteq TPS65:
    Clean the old tape off the ledge.
 3. Prepare the new one. A TPS65 or another rectangular pad goes under a new
    `trackpad-cover`; the round Cirque goes in its own two plates
-   ([mechanical.md](mechanical.md#trackpad-right-half)). A pad other than the TPS65 also
-   needs an adapter in the cable.
-   - Cirque: remove its R1 if it is the SPI version (`-2024-`), and check for
-     3.3 V on its FFC pin 12 before you connect it.
+   ([mechanical.md](mechanical.md#trackpad-right-half)), with its
+   [cable adapter](#round-cirque-instead).
 4. A different model: set `MODEL` in `hardware/vgacorne/trackpad.py`, run
    `generate.py firmware`, build and flash.
 5. Lead the FFC up through the opening, put the frame back, and test the pad before you tape it
    down.
+
+### Round Cirque instead
+
+Its cable adapter lies in the tray under the pad. Nothing here has been tried on real parts yet, so
+measure before you power it.
+
+1. If the pad is the SPI version (`-2024-`), remove its R1.
+2. With the frame off ([steps 1 and 2 above](#swapping-the-trackpad)), take the trackpad foam out and lay
+   the adapter in the tray's pocket: **J1** (6 pins) towards J5, **J2** (12 pins) away from the
+   keys. Don't stick it down yet.
+3. **30 mm cable, J5 to J1.** Bare side down in both. It runs straight through the slot in the
+   tray's wall. Now stick the adapter down with thin foam tape, where that cable lies straight.
+4. **50 mm cable, J2 to the pad.** Bare side down in J2. Lead the other end up through the
+   opening and put the frame back. Hold the pad right way up: its connector is on the side away
+   from the keys. Push the cable in with its bare side to the pad's edge; that connector has no
+   latch. No twist anywhere.
+5. **Unplugged, check with a meter** from the adapter's test pads to the labelled ones on the back of
+   the pad: GND to GND, +3V3 to VDD, SDA to SDA, SCL to SCL, and no short from +3V3 to GND.
+   If nothing connects at all, a cable is the wrong type: with these connectors that is
+   harmless.
+6. Plug USB in, and look for 3.3 V between the adapter's +3V3 and GND.
+7. Set `MODEL = PADS["cirque40"]` ([step 4 above](#swapping-the-trackpad)), flash, and move a finger
+   up, down, left and right before you tape the pad in.
 
 ## Sleep (QMK)
 
