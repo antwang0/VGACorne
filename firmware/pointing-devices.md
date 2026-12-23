@@ -109,7 +109,8 @@ about $6 and a few dozen in stock; [Keycapsss](https://keycapsss.com/Azoteq-Prox
 | Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | too big, or a new pocket |
 | Azoteq IQS9151 pads | large | several | development kits | no driver | too big |
 
-**Recommendation: the Cirque.** It is the only ready-made pad here that QMK supports
+**Recommendation: the round Cirque, unless Cirque will sell you a TM065049-2** (see *Which
+Cirque* below). The round one is the only ready-made pad here that QMK supports
 as it stands and that isn't marked end of life. What you give up is the size and two-finger gestures: right
 click moves to the mouse column beside T, and scrolling to the rim or the knob.
 The GR-Trackpad65 keeps both, but its chip comes blank. It needs settings written
@@ -131,26 +132,43 @@ take a Cirque later:
 A board made for the Cirque alone (`MODEL` changed before ordering, J5 re-placed and
 routed) makes the right half 31 mm narrower, 171 mm instead of 202.
 
-**Which Cirque.** QMK's driver is for the older Pinnacle chip (Gen2), which Cirque
-sells in three round sizes, each reporting one finger:
+**Which Cirque.** [Cirque's list](https://www.cirque.com/glidepointspecification) has 33 entries (December
+2026), 26 of them rectangular. This board needs I2C. Of those that have it:
 
-| | Size | Here |
-|---|---|---|
-| **TM040040** | 40 mm | the largest, so the choice |
-| TM035035 | 35 mm | a quarter less area, nothing gained |
-| TM023023 | 23 mm | meant for a thumb, too small for a pointer beside Y/H/N |
+| Pad | Size | Fingers | QMK | To buy |
+|---|---|---|---|---|
+| **TM040040**, Gen2 | 40 mm round | one | yes | Mouser |
+| TM035035, TM023023, Gen2 | 35, 23 mm round | one | yes | Mouser, but smaller for no gain |
+| **[TM065049-2](https://www.cirque.com/glidepoint-gen4-tm065049-2-trackpad)**, Gen4 | **65 × 49 mm, as the TPS65** | five; two-finger scroll done in the pad | no driver; the protocol is [published](https://static1.squarespace.com/static/53233e4be4b044fa7626c453/t/599de46a46c3c46d332081f5/1503519851619/GP-AN-130823_I2C_Gen4_Interface_DocVer135.pdf) and simple | ask Cirque |
+| [TM5957](https://www.cirque.com/glidepoint-tm5957-trackpad), Gen2 and Gen3 | 65.8 × 49.8 mm | one | same chip family as the round Gen2 ones | ask Cirque |
+| TM080048, TM5960 | 80 × 48 mm | five / one | as the two above | ask Cirque; needs a wider case |
+| TM105065 | 105 × 65 mm | five | no | ask Cirque; too big |
+| Gen6s round ones | 16 to 40 mm | not checked | no | ask Cirque |
 
-- **Version:** the one Mouser stocks is TM040040-2024-302: flat overlay, SPI until its R1
-  is removed. TM040040-2023-302 is the same pad set to I2C; we found no stock of it.
+The other rectangular ones speak only PS/2, USB, or SPI (TM050025), which this board doesn't wire up. That
+includes the newer Gen6 TM065049, the same size with PS/2 and USB.
+
+- **The rectangular ones aren't in shops.** Mouser has only the round ones; for the rest
+  Cirque says to [contact them](https://www.cirque.com/how-to-buy), and some are built to order. We have no price and
+  don't know whether they sell one or two.
+- **TM065049-2 is the best match** if they do. To settle first:
+  - *I2C version:* its product page and one datasheet title say USB or I2C, but Cirque's list and the
+    [datasheet we could read](https://static1.squarespace.com/static/53233e4be4b044fa7626c453/t/5a022264085229249239140d/1510089317822/TM065049-2_Specification_USB_Ver1-1-2.pdf)
+    only say USB (or PS/2).
+  - *Depth:* 5.5 mm at its connector with Cirque's own plastic overlay. That fits the
+    5.85 mm pocket with its own surface flush and a frame round it, but under our 1 mm
+    overlay it is about half a millimetre too deep.
+  - *Wiring:* a 10-pin connector, so an adapter from J5. Its data-ready line is low when there is
+    data, the opposite of the TPS65's.
+  - *Firmware:* a small driver of our own: one 8-byte packet with buttons, movement
+    and both scroll directions, at the same I2C address as the round ones.
+- **TM5957:** the pocket would have to be about 0.5 mm longer and wider. Its chip comes in two
+  versions (Pinnacle 2.2 and AG 1.4) that put the readings in different registers. QMK reads
+  the first; the second needs a small change. Which pad has which is a question for Cirque.
+- **TM040040 version:** the one Mouser stocks is TM040040-2024-302: flat overlay, SPI until
+  its R1 is removed. TM040040-2023-302 is the same pad set to I2C; we found no stock of it.
   A last digit of 3 instead of 2 is the curved overlay, which wouldn't sit flush.
-- **Newer Gen6s pads** (TM040040-1-306I and other round sizes) are what
-  [Cirque now lists](https://www.cirque.com/glidepoint-circle-trackpads). They have a different
-  6-pin connector and no driver in QMK, so they don't replace the Gen2 one here.
-- **Rectangular ones:** Cirque also lists a [50 × 25 mm](https://www.cirque.com/glidepointspecification)
-  pad, no more area than the 40 mm round one, and a
-  [larger one](https://www.cirque.com/glidepoint-tm099078-trackpad) with PS/2 and USB only. QMK has
-  no driver for either.
-- **How long:** we found no end-of-life notice for the Gen2 pads, but Cirque files their
+- **How long:** we found no end-of-life notice for the Gen2 round ones, but Cirque files their
   [development kit](https://www.cirque.com/development-kits/) under "Legacy". Buy a spare of these too.
 
 ## libhmk: rotary encoder

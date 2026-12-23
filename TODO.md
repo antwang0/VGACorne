@@ -276,6 +276,9 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [x] TPS65 trackpad at its end of life (Azoteq's notice of May 2024):
       alternatives compared (2026-12-23), the Cirque TM040040 recommended
       ([comparison](firmware/pointing-devices.md#alternatives-to-the-tps65)).
+- [ ] Ask Cirque about the TM065049-2 (65 x 49 mm, multi-touch): is there an I2C
+      version, what does it cost, do they sell one or two? And which chip version
+      the TM5957 has ([why](firmware/pointing-devices.md#alternatives-to-the-tps65)).
 - [ ] Buy a TPS65 and a spare while Mouser has them. If that fails: draw the
       printed insert that holds a Cirque in the TPS65's pocket, and the 6-to-12-pin
       FFC adapter.
