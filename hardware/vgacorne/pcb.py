@@ -340,6 +340,10 @@ def build_main(c: Circuit, pcb_path: Path) -> Builder:
         b.autoplace(ref, (ux, uy + 9), rot, max_r=26)
     for ref in ("U2", "U3", "C2", "C3", "C4", "C5"):
         b.autoplace(ref, (ux, uy + 14), 0, max_r=30)
+    # The ADC reference's regulator shares C1; the sensor switch's parts sit near
+    # U8, whose enable is one of the two pins they drive.
+    for ref in ("U10", "C28"):
+        b.autoplace(ref, (ux - 18, uy + 14), 0, max_r=30)
     for ref in ("C9", "C10"):
         b.autoplace(ref, (mx, my), 0, max_r=20)
     for ref in ("SW22", "SW23"):
@@ -349,6 +353,8 @@ def build_main(c: Circuit, pcb_path: Path) -> Builder:
     # pulls at the module's front-edge ADC pads, which they serve.
     for ref in ("U8", "C18", "D1", "C15", "U6", "U7"):
         b.autoplace(ref, (lx - 4, ly + 3), 0, max_r=26, gap=LINK_GAP)
+    for ref in ("R27", "R28", "C27"):
+        b.autoplace(ref, (lx + 12, ly + 9), 90, max_r=26, gap=LINK_GAP)
     for ref in ("R5", "R6", "R7", "R17", "R18"):
         b.autoplace(ref, (lx - 9, ly + 6), 90, max_r=26, gap=LINK_GAP)
     adc = [p for p in b.fps["J4"].Pads() if p.GetNetname().lstrip("/").startswith("ADC_R")]
@@ -490,7 +496,7 @@ def place_beside_pins(b: Builder, cx: float, cy: float) -> None:
         p = xpads[next(n for n in nets_of(ref) if n in xpads)]
         b.autoplace(ref, (pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)), 0,
                     layer="F", max_r=8, mirror=False)
-    power = {"+3V3", "+3.3VA", "/VCAP"}
+    power = {"+3V3", "+3.3VADC", "/VCAP"}
     single = [r for r in rest if r not in crystal + load and any(n not in power for n in nets_of(r))]
     for ref in single:
         pads = [p for n in nets_of(ref) if n not in power for p in net_pads.get(n, [])]

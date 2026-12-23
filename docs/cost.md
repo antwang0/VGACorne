@@ -55,7 +55,7 @@ the order remarks, or scrape the few bare spots after anodising
 | Hand-fit parts: 4 × DE-15 (two spare), jackscrews, pigtails, encoder, knob, 5 spring fingers | 35-55 | distributor prices |
 | 44 HE switches | 25-40 | |
 | Keycaps (Corne set with 1.5u thumbs, and two extra 1u) | 30-80 | |
-| Trackpad TPS65, overlay, FFC (optional) | 45-60 | Keycapsss or Mouser; on Azoteq's end-of-life notice, 2024. A spare module, worth having for that reason, isn't in the total |
+| Trackpad TPS65, overlay, FFC (optional) | 45-60 | Keycapsss or Mouser; at its end of life ([alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65)). A spare module, worth having for that reason, isn't in the total |
 | Plate, 2 × 1.5 mm aluminium, laser or waterjet | 30-60 | FR4 from JLC would be cheaper, but only comes 1.6 mm thick |
 | Standoffs, screws, feet, VGA cable | 35-50 | includes 2 bags of NBK SNSS-M2-3-SD small-head plate screws (about ¥1,780 a bag) |
 | PORON gaskets and foams | 15-25 | or CustomKBD 3 mm PORON cut from the DXFs, ~6 a side |

@@ -39,6 +39,9 @@
 // #define HE_HYSTERESIS 8
 // #define HE_ODD_REST 120
 // #define HE_HELD 64
+// Looking for a key while the computer sleeps, also there:
+// #define HE_WAKE_CALLS 3
+// #define HE_WAKE_DISTANCE 96
 // The gaming profile's default actuation point, see he_config.c:
 // #define HE_GAMING_ACTUATION 64
 // Trackpad touches this close to a key press are ignored, see trackpad_thread.c:

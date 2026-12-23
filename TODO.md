@@ -273,10 +273,12 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       line on Standard (fix fab.py's comment too); satellite may be one-sided
       (Economic if ENC1 is hand-fitted); shipping, duties; 10 daughterboards
       for five sets; F446 module line; the module line for the 2 × 2 panel.
-- [ ] TPS65 trackpad: the audit found it isn't on Azoteq's September 2026
-      end-of-life list (Mouser ~$6), but Azoteq's notice of May 2024 does list
-      the TPS65-201X, and Mouser showed stock in 2026. The docs say so. Check
-      Azoteq's current list before relying on a later purchase.
+- [x] TPS65 trackpad at its end of life (Azoteq's notice of May 2024):
+      alternatives compared (2026-12-23), the Cirque TM040040 recommended
+      ([comparison](firmware/pointing-devices.md#alternatives-to-the-tps65)).
+- [ ] Buy a TPS65 and a spare while Mouser has them. If that fails: draw the
+      printed insert that holds a Cirque in the TPS65's pocket, and the 6-to-12-pin
+      FFC adapter.
 - [x] ✓ "The right half's analog muxes" in the three keyboard READMEs: it's
       the left half.
 - [ ] Electrical doc fixes: LA-LC rest voltage (~1.4-1.55 V), RA-RC level with
@@ -413,11 +415,16 @@ the hardware checks are in [bring-up.md](docs/bring-up.md).
       Modifiers, layer keys and mod-taps start without rapid trigger. libhmk has
       its own.
 - [ ] Try the gaming profile's defaults (1.0 mm, 0.3 mm) on real switches.
-- [ ] Measure USB current during enumeration, typing, idle and suspend.
+- [x] Sensors of both halves off while the computer sleeps (2026-12-23): U2 and U8
+      switched from SWDIO, the ADC reference on its own regulator (U10), QMK
+      looks at the keys every 55 ms ([asleep](docs/architecture.md#asleep)).
+      About 25-55 mA estimated, from 180-360.
+- [ ] Sleep on a real board: current, supply ramp times, waking from both halves
+      ([steps](docs/bring-up.md#sleep-qmk)). Then the MCU's STOP mode, to get under
+      USB's 2.5 mA, and the same switch in libhmk.
+- [ ] Measure USB current during enumeration, typing and idle.
       Compare with the [power budget](docs/architecture.md#power-budget-usb-500-ma),
-      including the older DRV5055 estimate of 550 mA worst case. Evaluate
-      switchable satellite power and a low-power sensor mode for the next
-      revision, including wake and recalibration behaviour.
+      including the older DRV5055 estimate of 550 mA worst case.
 - [ ] On the printed case, check that no keycap rubs on the frame's edge round
       the keys (0.87 mm away; `mechanical.LIP`), and how the front chamfer feels
       under the palms (2.0 mm printed, 2.5 in aluminium).

@@ -139,9 +139,9 @@ qmk/keyboards/vgacorne/
   status_led.c/.h    what the module's LED shows
   vgacorne.c         glue: early pin setup, QMK's hooks, bring-up console output
   keyboard.json      generated: layout with matrix positions traced from the schematics
-  he_wiring.h        generated: pins, ADC channels, remote rows, cable detect, the sensor's
-                     filter and setting floors, curve table, rotary encoder channel and
-                     levels, status LED, trackpad settings
+  he_wiring.h        generated: pins, ADC channels, remote rows, cable detect, the sensors'
+                     power switch, the sensor's filter and setting floors, curve table,
+                     rotary encoder channel and levels, status LED, trackpad settings
   rules.mk           generated: the sources + the trackpad's QMK driver
   config.h, halconf.h, mcuconf.h, keymaps/default (keymap.c, rules.mk)
 qmk/tests/           host tests against simulated sensors, storage, clock and trackpad (./run.sh)
@@ -204,6 +204,29 @@ keys is judged. So is one with a lost analog line, a stuck select line or a
 sagging supply ([the checks](../docs/architecture.md#signal-chain-details));
 `HE_DBG` prints which one last dropped it. All of them must hold for 3 ms (`HE_LINK_DEBOUNCE_MS`); a shorter
 glitch only freezes the left half's keys as they are.
+
+### Sleep
+
+While the computer sleeps, QMK switches the sensors of both halves off (PA13,
+[how](../docs/architecture.md#asleep)), which is most of what the keyboard draws.
+- **Looking for a key:** at every third of QMK's scans, one every 55 ms or so, the
+  sensors come on for about 4 ms and each key is read once. A key held for 60 ms or
+  longer is always seen; a shorter tap may fall between two looks.
+- **What wakes it:** a key 1.5 mm down (`HE_WAKE_DISTANCE`), whatever its own
+  actuation point, still down in a second look 4 ms later. The knob and the
+  trackpad don't wake the computer.
+- **Held since before:** a key that something lies on when the sleep begins, such as
+  a closed laptop, doesn't count until it has been up once.
+- **After waking** both halves work at once, with the rest values from before. The
+  left half's detect line comes back up to 0.6 s late, because its supply
+  supervisor waits that long; until then the readings alone say whether it is there.
+- **Calibrating:** if the computer goes to sleep during a calibration, that finishes
+  first.
+- **With a debugger attached** the sensors stay on, because PA13 is also SWDIO. The
+  chip can keep believing that until USB is unplugged.
+
+libhmk has none of this: its sensors stay on. Host-tested only, not yet run on a
+board ([what to check](../docs/bring-up.md#sleep-qmk)).
 
 **Early pin setup.** QMK's generic F446 board is ST's Nucleo-64, whose board
 file drives PA5 (its LED) low and gives PA2/PA3 to USART2. Those are mux
@@ -301,8 +324,8 @@ make vgacorne:default:flash                     # hold BOOT while plugging in fi
 Built against QMK master (September 2026) with GCC 15: 38.1 KB with the
 TPS65 driver and the rotary encoder, no warnings. Rebuilt on 2026-12-22 (QMK
 `8994cbe`, GCC 13.2) with the profiles, trackpad thread and light patterns, and
-on 2026-12-23 with the typing rule for the trackpad: 43.9 KB, no warnings; also
-with the Cirque pad and with `CONSOLE_ENABLE = yes`.
+on 2026-12-23 with the typing rule for the trackpad and the sensors off in sleep:
+44.6 KB, no warnings; also with the Cirque pad and with `CONSOLE_ENABLE = yes`.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |

@@ -270,10 +270,10 @@ MODULE_PINS = {
     "1": "NRST", "3": "BOOT",  # BOOT: carrier button pulls it to +3V3; the module decides what that means
     "5": "I2C_SDA", "7": "I2C_SCL",  # trackpad bus; pulled up on the carrier
     "9": "I2C_RDY", "11": "+3V3",  # the trackpad's data-ready line; was GND, and +5V before that
-    "13": "SWCLK", "15": "SWDIO",
+    "13": "SWCLK", "15": "SWDIO",  # SWDIO also switches the sensors' supplies, see R27
     "17": "GND", "19": "USB_DP", "21": "USB_DN", "23": "GND",
     "2": "MUX_S0", "4": "MUX_S1", "6": "MUX_S2",
-    "8": "GND", "10": "+3.3VA",
+    "8": "GND", "10": "+3.3VADC",
     "12": "ADC_L_A", "14": "ADC_L_B", "16": "ADC_L_C",
     "18": "ADC_R_A", "20": "ADC_R_B", "22": "ADC_R_C",
     "24": "DET",
@@ -363,12 +363,29 @@ def main() -> Circuit:
              {"1": "USB_CONN_DN", "6": "USB_DN", "3": "USB_CONN_DP", "4": "USB_DP", "2": "GND",
               "5": "+5V"}, "power", fields={"MPN": "USBLC6-2SC6"}),
         Part("U2", "Regulator_Linear:TLV75733PDBV", "TLV75733PDBVR", "Package_TO_SOT_SMD:SOT-23-5",
-             {"IN": "+5V", "EN": "+5V", "GND": "GND", "OUT": "+3.3VA"}, "power",
-             fields={"MPN": "TLV75733PDBVR"}, description="Analog 3.3 V: sensors, muxes, module VDDA (ADC reference)"),
+             {"IN": "+5V", "EN": "SENSOR_ON", "GND": "GND", "OUT": "+3.3VA"}, "power",
+             fields={"MPN": "TLV75733PDBVR"},
+             description="Sensors' and muxes' 3.3 V; the firmware switches it off while the computer sleeps"),
         Part("U3", "Regulator_Linear:TLV75733PDBV", "TLV75733PDBVR", "Package_TO_SOT_SMD:SOT-23-5",
              {"IN": "+5V", "EN": "+5V", "GND": "GND", "OUT": "+3V3"}, "power",
              fields={"MPN": "TLV75733PDBVR"},
              description="Digital 3.3 V: MCU module and trackpad (the AT32 with its USB HS PHY draws up to ~0.1 A)"),
+        # The ADC reference is also the MCU's VDDA, which has to stay up while the sensors
+        # are off. A few mA; C1, beside it, is its input capacitor too.
+        Part("U10", "Regulator_Linear:TLV75733PDBV", "TLV75733PDBVR", "Package_TO_SOT_SMD:SOT-23-5",
+             {"IN": "+5V", "EN": "+5V", "GND": "GND", "OUT": "+3.3VADC"}, "power",
+             fields={"MPN": "TLV75733PDBVR"}, description="Module VDDA (ADC reference), always on"),
+        C("C28", "2.2u", "+3.3VADC", "GND", "power", fp=C0603, description="At U10 OUT"),
+        # The sensors draw 2 to 6 mA each, awake or not, and USB allows a sleeping keyboard
+        # 2.5 mA in all, so the MCU can switch both halves' off (U2, and U8 for the
+        # satellite). It does so by driving SWDIO low, which needs no module pad of its
+        # own. The line is otherwise high, by R28 and by the MCU's own pull-up in reset, in
+        # the ROM bootloader and in firmware that leaves the pin alone: the sensors are on
+        # unless something asks for off. R27 and C27 (0.5 ms) hide SWD traffic from the two
+        # enable pins, and R27 keeps the line to them off the debug bus.
+        R("R28", "100k", "SWDIO", "+3V3", "power", description="Sensors on unless the MCU says otherwise"),
+        R("R27", "100k", "SWDIO", "SENSOR_ON", "power"),
+        C("C27", "4.7n", "SENSOR_ON", "GND", "power", description="With R27: keeps SWD traffic out of the enables"),
         # 2 x 4.7u nominal keeps VBUS under USB's 10 uF and damps the hot-plug ring
         # (cable L against these caps, with F1's resistance) to ~5.5 V, under the
         # TLV757's and TPS2051C's 6 V absolute maximum.
@@ -390,7 +407,7 @@ def main() -> Circuit:
              description="Landing pads for the castellated MCU module (2x12, 1.27 mm), top side under "
                          "the trackpad; the module is soldered on"),
         C("C9", "10u", "+3V3", "GND", "mcu", fp=C0805),
-        C("C10", "1u", "+3.3VA", "GND", "mcu", fp=C0603),
+        C("C10", "1u", "+3.3VADC", "GND", "mcu", fp=C0603),
         Part("SW22", "Switch:SW_Push", "BOOT", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
              {"1": "+3V3", "2": "BOOT"}, "mcu", fields={"MPN": "TS-1187A-B-A-B"}),
         Part("SW23", "Switch:SW_Push", "RESET", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A",
@@ -428,10 +445,10 @@ def main() -> Circuit:
     p += [
         link_connector(),
         Part("U8", "Power_Management:TPS2051CDBV", "TPS2051CDBVR", "Package_TO_SOT_SMD:SOT-23-5",
-             {"IN": "+5V", "EN": "+5V", "GND": "GND", "OUT": "LINK_5V_F"}, "link",
+             {"IN": "+5V", "EN": "SENSOR_ON", "GND": "GND", "OUT": "LINK_5V_F"}, "link",
              fields={"MPN": "TPS2051CDBVR"},
              description="Satellite supply switch: 0.55 ms soft start and a 0.65-1.05 A limit, so plugging "
-                         "in the VGA cable can't drag +5V down (and brown out the MCU)"),
+                         "in the VGA cable can't drag +5V down (and brown out the MCU); off in sleep, like U2"),
         C("C18", "100n", "+5V", "GND", "link"),
         C("C19", "100n", "LINK_5V_F", "GND", "link", description="At U8 OUT"),
         Part("D1", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123",
@@ -446,9 +463,9 @@ def main() -> Circuit:
         # With no cable or a broken wire these hold the ADC inputs at a rail, where no
         # sensor's output gets, so either firmware sees that the line is dead. Which rail
         # doesn't matter, nor which way the sensors read. R14-R16 are spare places.
-        R("R11", "100k", "ADC_R_A", "+3.3VA", "link"),
-        R("R12", "100k", "ADC_R_B", "+3.3VA", "link"),
-        R("R13", "100k", "ADC_R_C", "+3.3VA", "link"),
+        R("R11", "100k", "ADC_R_A", "+3.3VADC", "link"),
+        R("R12", "100k", "ADC_R_B", "+3.3VADC", "link"),
+        R("R13", "100k", "ADC_R_C", "+3.3VADC", "link"),
         R("R14", "100k", "ADC_R_A", "GND", "link", dnp=True),
         R("R15", "100k", "ADC_R_B", "GND", "link", dnp=True),
         R("R16", "100k", "ADC_R_C", "GND", "link", dnp=True),
@@ -481,7 +498,7 @@ def main() -> Circuit:
         ("keys", "Hall-effect sensors (on B.Cu, centred under each switch)", (20.32, 292.1), 800),
     ]
     notes = [
-        ("Cable unplugged: R11-R13 hold the remote ADC inputs at +3.3VA, out of the sensors' range,\n"
+        ("Cable unplugged: R11-R13 hold the remote ADC inputs at +3.3VADC, out of the sensors' range,\n"
          "whichever way they read. R14-R16 stay empty.", (596.9, 250.0)),
     ]
     return Circuit("vgacorne-main", f"VGACorne - main ({MAIN_SIDE}) half", REV, p, blocks, notes)
@@ -646,7 +663,7 @@ AT32_BOOT_RX = [("52", "BOOT_PC11", "receive pins (PC11, PB10, PB3, PA8, PB4)"),
 def module_at32() -> Circuit:
     """AT32F405RCT7: libhmk with USB high-speed (8 kHz)."""
     pins = {**MCU_SIGNAL_PINS,
-            "1": "+3V3", "36": "+3V3", "64": "+3V3", "13": "+3.3VA",
+            "1": "+3V3", "36": "+3V3", "64": "+3V3", "13": "+3.3VADC",
             "31": "GND", "63": "GND", "12": "GND",
             "5": "HSE_IN", "6": "HSE_OUT", "33": "OTGHS_R", "34": "USB_DN", "35": "USB_DP",
             "43": "USART1_RX", **{n: net for n, net, _ in AT32_BOOT_RX}}
@@ -655,7 +672,7 @@ def module_at32() -> Circuit:
     parts = [
         C("C1", "100n", "+3V3", "GND", "mcu"), C("C2", "100n", "+3V3", "GND", "mcu"),
         C("C3", "100n", "+3V3", "GND", "mcu"), C("C4", "4.7u", "+3V3", "GND", "mcu", fp=C0603),
-        C("C5", "100n", "+3.3VA", "GND", "mcu"), C("C6", "1u", "+3.3VA", "GND", "mcu", fp=C0603),
+        C("C5", "100n", "+3.3VADC", "GND", "mcu"), C("C6", "1u", "+3.3VADC", "GND", "mcu", fp=C0603),
         Part("Y1", "Device:Crystal_GND24", "12MHz", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",
              {"1": "HSE_IN", "3": "HSE_OUT", "2": "GND", "4": "GND"}, "mcu",
              fields={"MPN": "X322512MOB4SI"}, description="12 MHz, CL 12 pF (libhmk's AT32 port requires 12 MHz)"),
@@ -678,7 +695,7 @@ def module_at32() -> Circuit:
 def module_f446() -> Circuit:
     """STM32F446RET6: QMK, or libhmk at USB full speed."""
     pins = {**MCU_SIGNAL_PINS,
-            "1": "+3V3", "19": "+3V3", "32": "+3V3", "48": "+3V3", "64": "+3V3", "13": "+3.3VA",
+            "1": "+3V3", "19": "+3V3", "32": "+3V3", "48": "+3V3", "64": "+3V3", "13": "+3.3VADC",
             "18": "GND", "31": "GND", "47": "GND", "63": "GND", "12": "GND",
             "30": "VCAP", "5": "HSE_IN", "6": "HSE_OUT", "44": "USB_DN", "45": "USB_DP",
             "28": "BOOT1", "43": "USART1_RX", "52": "USART3_RX"}
@@ -688,7 +705,7 @@ def module_f446() -> Circuit:
         C("C1", "100n", "+3V3", "GND", "mcu"), C("C2", "100n", "+3V3", "GND", "mcu"),
         C("C3", "100n", "+3V3", "GND", "mcu"), C("C4", "100n", "+3V3", "GND", "mcu"),
         C("C5", "4.7u", "+3V3", "GND", "mcu", fp=C0603),
-        C("C6", "100n", "+3.3VA", "GND", "mcu"), C("C7", "1u", "+3.3VA", "GND", "mcu", fp=C0603),
+        C("C6", "100n", "+3.3VADC", "GND", "mcu"), C("C7", "1u", "+3.3VADC", "GND", "mcu", fp=C0603),
         C("C8", "4.7u", "VCAP", "GND", "mcu", fp=C0603,
           description="VCAP_1: low-ESR ceramic, value per ST datasheet for single-VCAP packages"),
         Part("Y1", "Device:Crystal_GND24", "8MHz", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm",

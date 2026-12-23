@@ -58,7 +58,7 @@ What it comes to: [cost.md](cost.md).
 | M2 hex standoffs 3.5 mm, brass, **female–female** | 15 | plus 30 × M2 × 3 mm screws. The 15 on the plate side need a head ≤ Ø3.4 mm (the switch housings leave 1.72 mm radius at H7): NBK SNSS-M2-3-SD small-head socket cap (Ø3.0 × 2.0, 10 per bag, also via Misumi). The 15 under the PCB can be any M2 × 3 with a head up to Ø3.8 |
 | 10-pin JST-SH (1.0 mm) pigtail, ~5 cm, plug on one end and bare wires on the other | 2 | plugs into J3, right in front of the daughterboard |
 | VGA cable, male–male, fully wired | 1 | the classic blue monitor cable, **with pin 9**: some cheap ones leave it out ([which cable](architecture.md#which-cable)). Both ends plug into the back of the case, so 30 cm is enough; up to 3 m is fine |
-| Azoteq TPS65-201A-S trackpad (optional) | 1 + 1 spare | on Azoteq's end-of-life notice of May 2024, so buy both now. In 2026 Mouser and Keycapsss still sold it. GR-Trackpad65 is an open clone |
+| Azoteq TPS65-201A-S trackpad (optional) | 1 + 1 spare | at its end of life, so buy both now: Mouser and Keycapsss still had it in December 2026. If you can't get one, see the [alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65) |
 | Trackpad overlay, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | non-metal, matte/etched top; laser-cut black acrylic works. Plus 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
@@ -161,8 +161,10 @@ pigtail are out of reach once the plate and the tray are on.
 ## First power-up (main half alone)
 
 1. **Before soldering the module:** plug in USB through a USB meter and
-   measure +5V, +3V3 (U3) and +3.3VA (U2). Both 3.3 V rails are also on J4
-   pads 11 and 10.
+   measure +5V, +3V3 (U3), +3.3VA (U2, the sensors) and +3.3VADC (U10, the
+   ADC reference). +3V3 is also on J4 pad 11 and +3.3VADC on pad 10.
+   - If only +3.3VA is missing, measure J4 pad 15 (SWDIO): it must be at 3.3 V,
+     through R28. Low, it switches the sensors off.
    - The current now is almost all the 21 sensors. Divide it by 21: about
      2 mA each means LBC9 parts, about 6 mA the older LBC8 ones.
    - Much more than 6 mA each means the [power budget](architecture.md#power-budget-usb-500-ma)
@@ -187,8 +189,8 @@ assembled they are reachable with the tray off.
 |---|---|---|
 | `5V` | +5V after the fuse | 4.75–5.25 V |
 | `3V3` | digital 3.3 V (U3) | 3.3 V |
-| `3VA` | analog 3.3 V (U2): sensors, muxes, ADC reference | 3.3 V |
-| `5VL` | +5 V to the satellite, after U8 and D1 | about 0.3–0.4 V under `5V` with the satellite drawing current; 0 V means U8 is off or limiting |
+| `3VA` | analog 3.3 V (U2): sensors and muxes | 3.3 V; asleep with QMK, 0 V with a pulse of about 4 ms every 55 ms |
+| `5VL` | +5 V to the satellite, after U8 and D1 | about 0.3–0.4 V under `5V` with the satellite drawing current; 0 V means U8 is limiting, or off for sleep like `3VA` |
 | `GND` | ground | scope ground clip: solder a wire loop on |
 | `S0` `S1` `S2` | mux select lines at the MCU | 3.3 V square waves, `S0` fastest; all low in reset or DFU |
 | `LA` `LB` `LC` | this half's three mux outputs at the ADC | a staircase of eight levels per scan, each typically 1.1–1.4 V at rest and lower when pressed (higher, if the polarity turns out reversed) |
@@ -393,6 +395,28 @@ For the default Azoteq TPS65:
 A Cirque pad (the `cirque40` entry) needs its R1 removed if it is the SPI
 version (`-2024-`). Check 3.3 V on its FFC pin 12.
 
+## Sleep (QMK)
+
+QMK switches the sensors off while the computer sleeps
+([how](architecture.md#asleep)). Nothing here has run on a real board yet.
+
+1. If you flashed or debugged over SWD, unplug USB for a moment first. The chip
+   may still think a debugger is attached, and then the sensors stay on.
+2. Note the current on a USB meter with nobody typing, then put the computer to
+   sleep. It should fall to about 25–55 mA. The meter averages the short looks at
+   the keys, so give it a few seconds. If it hardly falls, either the computer
+   keeps the port active (try another port or computer) or `3VA` isn't switching.
+3. Scope `3VA` on both halves: 3.3 V must be there within 2 ms of the start of a
+   pulse on the right half and within 4 ms on the left. If not, raise
+   `HE_POWER_UP_MS` or `HE_POWER_UP_REMOTE_MS`.
+4. Wake the computer with a quick tap on a key of each half, a mouse-button key too. A
+   knock on the desk, the knob and the trackpad shouldn't wake it. If nothing does,
+   check that the computer lets a keyboard wake it (a setting in the BIOS or the
+   device's power options).
+5. Right after waking, both halves should type at once, with no flicker of the
+   status LED: that would mean it is calibrating again.
+6. Leave it asleep for a night. If it woke by itself, raise `HE_WAKE_DISTANCE`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |
@@ -406,6 +430,8 @@ version (`-2024-`). Check 3.3 V on its FFC pin 12.
 | Trackpad ignores a touch now and then | it began within 200 ms of a key press, so it was taken for a hand brushing the pad: lift and touch again, or lower `TRACKPAD_TYPING_MS` |
 | Trackpad moves but a tap doesn't click | taps are switched off: press `TP_TAP` |
 | Keys actuate too deep, or never reach full travel, after changing switches | the old switches' depth is still stored: `HE_CALB`, then press every key to the bottom three times |
+| Sensors dead, or both halves cut out, with an SWD probe on J2 | the probe holds SWDIO low, which is also the sensors' power switch: unplug it |
+| Still draws its full current while the computer sleeps | a debugger was attached since power-up (re-plug USB), the computer doesn't suspend that port, or it runs libhmk, which keeps the sensors on |
 | Status LED blinks | see *Status LED*: the rhythm says what is wrong. One blink and a pause is normal with the cable out |
 | A key lets go when it shouldn't, or triggers too easily | the gaming profile is on (rapid trigger): press `HE_PROF`; or that key was tuned: `HE_KEY`, then `HE_DFLT` |
 | Knob scrolls in bursts or backwards on some detents | a missing level on `ENC` (see *Rotary encoder*) |

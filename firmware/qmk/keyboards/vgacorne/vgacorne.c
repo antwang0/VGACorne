@@ -63,7 +63,8 @@ bool shutdown_kb(bool jump_to_bootloader) {
     return shutdown_user(jump_to_bootloader);
 }
 
-// The computer sleeps: no light, and no trackpad traffic. Runs over and over until it wakes.
+// The computer sleeps: no light, no trackpad traffic, and the sensors off but for a
+// look at the keys now and then. Runs over and over until it wakes.
 void suspend_power_down_kb(void) {
 #ifdef STATUS_LED_PIN
     gpio_write_pin_low(STATUS_LED_PIN);
@@ -71,6 +72,7 @@ void suspend_power_down_kb(void) {
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_pause(true);
 #endif
+    he_sleep();
     suspend_power_down_user();
 }
 
@@ -123,9 +125,11 @@ static void print_values(void) {
 }
 #endif
 
+// Not run while the computer sleeps, so the first run after that is where it wakes.
 void housekeeping_task_kb(void) {
+    he_wake();
 #ifdef POINTING_DEVICE_ENABLE
-    trackpad_thread_pause(false); // not run while the computer sleeps
+    trackpad_thread_pause(false);
     trackpad_thread_tap_clicks(he_config_tap_clicks());
 #endif
     he_config_task();

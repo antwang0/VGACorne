@@ -7,9 +7,9 @@ files that must track the hardware:
 * ``keyboard.json`` -- layout with matrix positions traced from the schematics
   (matrix row = ADC input, column = mux channel), USB IDs, EEPROM, keycodes.
 * ``he_wiring.h``   -- select/ADC pins, which inputs arrive over the VGA cable,
-  the cable-detect pin, calibration defaults, the travel-curve table, the
-  rotary encoder's channel and levels, and the trackpad's I2C bus and driver
-  settings.
+  the cable-detect pin, the sensors' supply switch, calibration defaults, the
+  travel-curve table, the rotary encoder's channel and levels, and the trackpad's
+  I2C bus and driver settings.
 * ``rules.mk``      -- the keyboard's sources and the trackpad driver.
 """
 
@@ -155,6 +155,10 @@ def wiring_h(w) -> str:
                   f"#define HE_DEAD_SPREAD {SILENT_SPREAD}",
                   "// Two channels this close may be one and the same: a select or an analog line at fault.",
                   f"#define HE_SAME_SPREAD {SAME_SPREAD}"]
+    if w.sensor_power_pin:
+        lines += ["// High: both halves' sensors have power; low: neither, and no muxes. The pin is SWDIO,",
+                  "// pulled up here and by the MCU out of reset, so they are on unless driven low.",
+                  f"#define HE_SENSOR_POWER_PIN {w.sensor_power_pin}"]
     lines += [
         "",
         f"// Sensor: {SENSOR.mpn}. 1 = its reading falls as a key is pressed; the matrix flips it",

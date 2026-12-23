@@ -797,7 +797,7 @@
 			(size 1.55 0.3)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "+3.3VA")
+			(net "+3.3VADC")
 			(uuid "06d4dd73-0c92-48ad-928f-593f81db40ac")
 		)
 		(pad "14" smd roundrect
@@ -1673,7 +1673,7 @@
 			(size 0.56 0.62)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "+3.3VA")
+			(net "+3.3VADC")
 			(uuid "980b33e1-ad51-4a68-99d2-9d734f500843")
 		)
 		(pad "2" smd roundrect
@@ -1823,7 +1823,7 @@
 			(size 0.9 0.95)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(roundrect_rratio 0.25)
-			(net "+3.3VA")
+			(net "+3.3VADC")
 			(uuid "481da826-cda3-4769-bc5c-146ab3b2ef25")
 		)
 		(pad "2" smd roundrect
@@ -2361,7 +2361,7 @@
 			(property pad_prop_castellated)
 			(layers "*.Cu" "*.Mask")
 			(remove_unused_layers no)
-			(net "+3.3VA")
+			(net "+3.3VADC")
 			(zone_connect 2)
 			(uuid "78c26676-de6c-4e55-b980-c18fcb1c3dcb")
 		)
@@ -6147,7 +6147,7 @@
 		(end 162.6325 61.6)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "30a283f2-a938-445b-93cd-748b8eb6cfa9")
 	)
 	(segment
@@ -6155,7 +6155,7 @@
 		(end 157.4 60.55)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "819def12-3439-450c-a969-e92d495a49e8")
 	)
 	(segment
@@ -6163,7 +6163,7 @@
 		(end 162.332499 60.55)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "8aa98a29-3882-4191-aa50-16f20d759649")
 	)
 	(segment
@@ -6171,7 +6171,7 @@
 		(end 156.4 59.55)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "91c8cfd5-ab78-4f4b-9242-1acb68ee3a5e")
 	)
 	(segment
@@ -6179,7 +6179,7 @@
 		(end 156.4 52.525)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "9be1f387-90a1-49b5-96a5-d3430d4e5d48")
 	)
 	(segment
@@ -6187,7 +6187,7 @@
 		(end 156.42 51.9)
 		(width 0.25)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "ab252211-c1a8-4578-a2ab-42e7f8408523")
 	)
 	(segment
@@ -6195,7 +6195,7 @@
 		(end 156.4 51.9)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "ad64d9e4-b06c-4e62-9903-7ac8aceaf231")
 	)
 	(segment
@@ -6203,7 +6203,7 @@
 		(end 162.6325 60.849999)
 		(width 0.2)
 		(layer "F.Cu")
-		(net "+3.3VA")
+		(net "+3.3VADC")
 		(uuid "bbeee214-b4b6-410b-8b68-413b0c7e3cc4")
 	)
 	(segment

@@ -19,6 +19,9 @@
 #define HE_DEAD_SPREAD 24
 // Two channels this close may be one and the same: a select or an analog line at fault.
 #define HE_SAME_SPREAD 8
+// High: both halves' sensors have power; low: neither, and no muxes. The pin is SWDIO,
+// pulled up here and by the MCU out of reset, so they are on unless driven low.
+#define HE_SENSOR_POWER_PIN A13
 
 // Sensor: DRV5055A3QDBZR. 1 = its reading falls as a key is pressed; the matrix flips it
 // so that pressing always increases the value.

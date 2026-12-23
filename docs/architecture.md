@@ -12,14 +12,17 @@
    │             │  AT32F405 (libhmk, 8 kHz)  or │                      │      │     (followers)
    │             │  STM32F446 (QMK / libhmk)     │ ─ MUX_S ─► 470 Ω ─┐  │      │          │ 75 Ω
    │             └───────────────────────────────┘                   │  │      │          │
-   ├─► TLV75733 ─► +3.3VA (sensors, muxes, module VDDA)              ▼  │      │          ▼
-   ├─► TLV75733 ─► +3V3   (module)                          J3 (JST-SH 10) ··· J3 ─► TLV75733 ─► +3.3VA
-   └─► TPS2051C ─► Schottky ─► +5V_LINK ─────────────────────────►  │                 ▲
+   ├─► TLV75733 ─► +3.3VA* (sensors, muxes)                          ▼  │      │          ▼
+   ├─► TLV75733 ─► +3.3VADC (module VDDA)                   J3 (JST-SH 10) ··· J3 ─► TLV75733 ─► +3.3VA
+   ├─► TLV75733 ─► +3V3   (module, trackpad)                            │                 ▲
+   └─► TPS2051C* ─► Schottky ─► +5V_LINK ─────────────────────────►  │                    │
                                     pigtail ─► VGA daughterboard ═══ VGA cable ═══ VGA daughterboard
 
  I2C1 (PB6/PB7) ─► 4.7 kΩ pull-ups ─► J5 ─ FFC ─► trackpad          rotary encoder ─► R ladder ─► mux C ch 7
                                                       (optional: Azoteq TPS65 or Cirque)
 ```
+
+\* off while the computer sleeps ([asleep](#asleep)).
 
 The satellite has no firmware at all, and the main PCB is only a carrier: the
 microcontroller lives on a small module soldered onto it (see [below](#mcu-modules)).
@@ -124,9 +127,14 @@ The supply current depends on which silicon you get.
 Other sensors, including TMR, and the field the common switches give at the
 sensor are compared in [sensors.md](sensors.md).
 
-**Local ADC path.** Mux outputs go straight to PA0–PA2, as on the HE60. On
-the main half, VDDA (the ADC reference) is the same +3.3VA rail that feeds the
-sensors, so LDO drift cancels out ratiometrically.
+**Local ADC path.** Mux outputs go straight to PA0–PA2, as on the HE60. The
+ADC reference (the module's VDDA, +3.3VADC) has a regulator of its own, U10,
+because the sensors' one (U2) is off while the computer sleeps. So the two no
+longer drift together, and the right half is now in the same position as the
+left, whose sensors always had their own regulator. Each is within about 1 %:
+the fixed difference goes into the calibrated rest values, and a drift of 0.3 %
+(5 mV at mid-supply, out of about 700 mV of travel) is six counts, which QMK's
+rest tracking follows.
 
 **Remote ADC path.** A TLV9064 follower (10 MHz, rail-to-rail) buffers each
 satellite mux output and drives the coax through a 75 Ω back-termination. On
@@ -153,7 +161,7 @@ main board, 100 kΩ pull-downs (R21–R23) hold the selects low while the MCU is
 in reset or DFU, when PC1–PC3 float; on the satellite, R8–R10 hold them low
 after R5–R7 when the cable is out.
 
-**Cable unplugged.** R11–R13 pull the three remote ADC inputs to +3.3VA, so
+**Cable unplugged.** R11–R13 pull the three remote ADC inputs to +3.3VADC, so
 an input that has lost its wire sits at the rail instead of floating. They are
 the same for every sensor: the firmware decides from `DET` and the readings
 whether the left half is there, so it doesn't matter which end of the range a
@@ -232,13 +240,47 @@ Two figures where the DRV5055's process matters (LBC9 / older LBC8 parts):
   about 5.5 V, under the 6 V absolute maximum of the TLV757 and TPS2051C.
   D2, an SMF-size TVS footprint on VBUS, is left unfitted: fit an SMF5.0CA
   there if the scope at bring-up shows more than that.
-- **Regulators:** both 3.3 V rails use a TLV75733 (1 A, SOT-23-5). With the old
+- **Regulators:** all three 3.3 V rails use a TLV75733 (1 A, SOT-23-5). U10, for
+  the ADC reference, carries only a few mA and shares C1 with U2. With the old
   LBC8 sensors the main half's analog one drops 1.7 V at ~0.2 A, about 0.36 W:
   that is ~125 °C at the junction at 40 °C ambient with minimal copper (JEDEC,
   231 °C/W), but about 75 °C with a generous copper pour (TI's EVM, 101 °C/W).
   U2 and U3 sit in ground pour with GND vias under their bodies, and their
   input and output caps within 2 mm of the pins.
 - No RGB.
+
+### Asleep
+
+USB allows a device 2.5 mA while the computer sleeps. The sensors draw their full
+current whether anyone types or not, so the firmware switches both halves' off
+and only looks at the keys now and then:
+
+| Load, computer asleep | QMK | libhmk |
+|---|---|---|
+| 44 × DRV5055 (LBC9 / older LBC8) | 7 / 21 mA: on for 8 % of the time | 88 / 264 mA |
+| MCU, waiting between interrupts with its clocks running | ~15–30 mA | ~65–87 mA (AT32) |
+| Trackpad, regulators, pull-ups | 3–5 mA | 1–2 mA |
+| **Total, estimated** | **≈ 25–55 mA (0.1–0.3 W)** | **≈ 155–355 mA (0.8–1.8 W)** |
+
+- **How:** one line, `SENSOR_ON`, drives the enables of U2 (the right half's
+  sensors and muxes) and U8 (the satellite's +5 V). It comes from the MCU's PA13
+  through R27 and C27 (100 kΩ, 4.7 nF).
+- **On by default:** R28 (100 kΩ) and the MCU's own pull-up keep the line high in
+  reset, in the ROM bootloader and in firmware that doesn't use it. Only a firmware
+  that drives it low turns the sensors off.
+- **It shares SWDIO** (J4 pad 15), so the modules needed no extra pad. R27 and C27
+  keep normal SWD traffic from reaching the enables. A debugger that holds SWDIO
+  low for more than about half a millisecond does turn the sensors off, and the
+  firmware leaves the pin alone while a debugger is attached.
+- **Waking:** QMK switches the sensors on for about 4 ms every 55 ms and wakes the
+  computer when a key is 1.5 mm down
+  ([firmware](../firmware/README.md#sleep)).
+- **Still over 2.5 mA.** What is left is mostly the MCU. Getting under the limit
+  takes its STOP mode, with a timer to wake it for each look at the keys, and that
+  can't be tried without a board.
+- **libhmk** doesn't use the switch: its sensors stay on, as before.
+
+These are estimates: [measure it](bring-up.md#sleep-qmk) on the first board.
 
 ## Trackpad (optional)
 
@@ -287,11 +329,9 @@ fitted, QMK looks for it five times after power-up and then stops.
   round. Azoteq warns that grounded metal within 5 mm of the electrodes costs
   sensitivity; the margin keeps the aluminium about 4 mm away. The case is
   grounded through the DE-15 shell, as Azoteq also asks.
-- **Availability:** Azoteq's end-of-life notice of May 2024 lists the TPS65-201X,
-  and LCSC is out of stock. In 2026 Mouser still listed stock and Keycapsss
-  still sold it. GR-Trackpad65 is an
-  open-source clone with the same pinout, but it needs Azoteq's programmer to
-  load its settings.
+- **Availability:** it is at its end of life (Azoteq's notice of May 2024) but
+  still sold in December 2026, for about $6 at Mouser. What to use once it is gone:
+  [alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65).
 
 **Cirque TM040040:** 40 mm round, one finger (move, tap, circular scroll), QMK
 `cirque_pinnacle_i2c`.
@@ -403,10 +443,10 @@ that reach it:
 | 3 | BOOT (carrier button pulls to +3V3) | 4 | MUX_S1 |
 | 5 | I2C_SDA (trackpad; pulled up on the carrier) | 6 | MUX_S2 |
 | 7 | I2C_SCL | 8 | GND |
-| 9 | I2C_RDY (trackpad: data ready) | 10 | +3.3VA (module VDDA = ADC reference) |
+| 9 | I2C_RDY (trackpad: data ready) | 10 | +3.3VADC (module VDDA = ADC reference) |
 | 11 | +3V3 (MCU supply) | 12 | ADC_L_A |
 | 13 | SWCLK | 14 | ADC_L_B |
-| 15 | SWDIO | 16 | ADC_L_C |
+| 15 | SWDIO; held low: sensors off | 16 | ADC_L_C |
 | 17 | GND | 18 | ADC_R_A |
 | 19 | USB D+ | 20 | ADC_R_B |
 | 21 | USB D− | 22 | ADC_R_C |
@@ -430,7 +470,7 @@ numbers for every keyboard signal, so both modules share one map:
 | 58, 59 | PB6, PB7 | `I2C_SCL/SDA` (trackpad; AF4 on the STM32, MUX4 on the AT32) | — |
 | 61 | PB8 | `I2C_RDY` (trackpad data ready, high = data to read) | — |
 | 7, 60 | NRST, BOOT0 | reset / boot (buttons on the carrier) | factory DFU |
-| 46, 49 | PA13, PA14 | SWD | |
+| 46, 49 | PA13, PA14 | SWD; PA13 also switches the sensors' supplies ([asleep](#asleep)) | — |
 
 They differ in supplies, USB and boot:
 - **AT32:** 12 kΩ 1% on OTGHS1_R and USB on OTGHS1_D−/D+ (pins 34/35).

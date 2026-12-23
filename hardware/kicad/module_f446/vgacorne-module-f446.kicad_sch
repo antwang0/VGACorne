@@ -2628,7 +2628,7 @@
 				)
 			)
 		)
-		(symbol "power:+3.3VA"
+		(symbol "power:+3.3VADC"
 			(power global)
 			(pin_numbers (hide yes))
 			(pin_names
@@ -2641,7 +2641,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "#PWR"
-				(at 0 -3.81 0)
+				(at 3.81 -1.27 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -2649,7 +2649,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Value" "+3.3VA"
+			(property "Value" "+3.3VADC"
 				(at 0 3.556 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2675,7 +2675,7 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+			(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 				(at 0 0 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -2693,7 +2693,23 @@
 					(font (size 1.27 1.27))
 				)
 			)
-			(symbol "+3.3VA_0_1"
+			(symbol "+3.3VADC_0_0"
+				(pin power_in line
+					(at 0 0 90)
+					(length 0)
+					(name ""
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+					(number "1"
+						(effects
+							(font (size 1.27 1.27))
+						)
+					)
+				)
+			)
+			(symbol "+3.3VADC_0_1"
 				(polyline
 					(pts
 						(xy -0.762 1.27)
@@ -2726,22 +2742,6 @@
 						(type default)
 					)
 					(fill (type none))
-				)
-			)
-			(symbol "+3.3VA_1_1"
-				(pin power_in line
-					(at 0 0 90)
-					(length 0)
-					(name ""
-						(effects
-							(font (size 1.27 1.27))
-						)
-					)
-					(number "1"
-						(effects
-							(font (size 1.27 1.27))
-						)
-					)
 				)
 			)
 			(embedded_fonts no)
@@ -3677,7 +3677,7 @@
 		(uuid "0e7145ad-0439-52d0-9d6f-24fb11aa3183")
 	)
 	(symbol
-		(lib_id "power:+3.3VA")
+		(lib_id "power:+3.3VADC")
 		(at 52.07 69.85 270)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3693,7 +3693,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+3.3VA"
+		(property "Value" "+3.3VADC"
 			(at 55.88 72.39 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -3714,7 +3714,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+		(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 			(at 52.07 69.85 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -4565,7 +4565,7 @@
 		(uuid "53c6df3a-0859-5af7-a51e-9c629c09cb4e")
 	)
 	(symbol
-		(lib_id "power:+3.3VA")
+		(lib_id "power:+3.3VADC")
 		(at 194.31 55.88 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -4581,7 +4581,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+3.3VA"
+		(property "Value" "+3.3VADC"
 			(at 196.85 57.15 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -4602,7 +4602,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+		(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 			(at 194.31 55.88 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6407,7 +6407,7 @@
 		(uuid "9a09981e-e833-51f1-9a40-efe54ccc7dde")
 	)
 	(symbol
-		(lib_id "power:+3.3VA")
+		(lib_id "power:+3.3VADC")
 		(at 336.55 55.88 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6423,7 +6423,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+3.3VA"
+		(property "Value" "+3.3VADC"
 			(at 339.09 57.15 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6444,7 +6444,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+		(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 			(at 336.55 55.88 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6602,7 +6602,7 @@
 		(uuid "cf3a44e3-40b8-5838-b2ed-a8d804404474")
 	)
 	(symbol
-		(lib_id "power:+3.3VA")
+		(lib_id "power:+3.3VADC")
 		(at 356.87 55.88 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -6618,7 +6618,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+3.3VA"
+		(property "Value" "+3.3VADC"
 			(at 359.41 57.15 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -6639,7 +6639,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+		(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 			(at 356.87 55.88 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8413,7 +8413,7 @@
 		(uuid "5c2550c2-8c69-5ee7-bff0-a0d66f581b93")
 	)
 	(symbol
-		(lib_id "power:+3.3VA")
+		(lib_id "power:+3.3VADC")
 		(at 25.4 27.94 180)
 		(unit 1)
 		(exclude_from_sim no)
@@ -8429,7 +8429,7 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+3.3VA"
+		(property "Value" "+3.3VADC"
 			(at 27.94 31.75 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -8450,7 +8450,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Power symbol creates a global label with name \"+3.3VA\""
+		(property "Description" "Power symbol creates a global label with name \"+3.3VADC\""
 			(at 25.4 27.94 0)
 			(effects
 				(font (size 1.27 1.27))

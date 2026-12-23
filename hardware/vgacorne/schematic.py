@@ -23,6 +23,7 @@ POWER_SYMBOLS = {
     "GND": "power:GND",
     "+3V3": "power:+3V3",
     "+3.3VA": "power:+3.3VA",
+    "+3.3VADC": "power:+3.3VADC",
     "+5V": "power:+5V",
     "VBUS": "power:VBUS",
 }

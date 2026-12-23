@@ -24,6 +24,8 @@ void     gpio_write_pin(pin_t pin, int level) { (void)pin; (void)level; }
 void     gpio_write_pin_low(pin_t pin) { (void)pin; }
 int      gpio_read_pin(pin_t pin) { (void)pin; return 0; }
 void     wait_us(uint32_t us) { (void)us; }
+void     wait_ms(uint32_t ms) { (void)ms; }
+CoreDebug_t core_debug;
 uint32_t timer_read32(void) { return now_ms; }
 uint32_t timer_elapsed32(uint32_t since) { return now_ms - since; }
 uint16_t timer_read(void) { return (uint16_t)now_ms; }
@@ -79,7 +81,7 @@ static bool tap_key(int row, int col) { // does it get through to QMK?
     const bool down = event(KC_A, row, col, true), up = event(KC_A, row, col, false);
     return down || up;
 }
-static void wait_ms(int ms) {
+static void pass_ms(int ms) {
     for (int i = 0; i < ms; i++, now_ms++) he_config_task();
 }
 static uint8_t act(int row, int col) { return he_get_key_settings(row, col).actuation; }
@@ -158,7 +160,7 @@ int main(void) {
     CHECK(act(LAYER) == HE_DEFAULT_ACTUATION && act(W) == 64, "picking: a second tap takes a key out again");
 
     // A forgotten pick lapses.
-    wait_ms(31000);
+    pass_ms(31000);
     tap(HE_ACTD);
     CHECK(act(W) == 58 && act(1, 2) == 64, "a pick lapses after 30 s without tuning");
 
@@ -171,12 +173,12 @@ int main(void) {
     CHECK(act(W) == 58 && rapid_keys() == ALL - 3, "gaming profile: as it was tuned");
 
     // Saved once the tuning pauses, only what changed, and there after a restart.
-    wait_ms(3000);
+    pass_ms(3000);
     written = 0;
     for (int i = 0; i < 5; i++) tap(HE_ACTU);
-    wait_ms(500);
+    pass_ms(500);
     CHECK(written == 0, "not saved while tuning goes on");
-    wait_ms(2000);
+    pass_ms(2000);
     CHECK(written == ALL * 4, "saved once it pauses, one time for all the steps");
     event(HE_KEY, TUNE_ROW, 0, true);
     tap_key(W);
@@ -212,7 +214,7 @@ int main(void) {
     CHECK(act(W) == HE_MAX_ACTUATION && sens(W) == HE_MAX_RT_SENSITIVITY, "and at the maximums");
 
     // Damaged or older storage.
-    wait_ms(3000);
+    pass_ms(3000);
     eeprom[sizeof(eeprom) - 1] = 7; // a profile that doesn't exist
     eeprom[0]                  = 1; // an actuation point under the floor
     he_config_load();
@@ -225,7 +227,7 @@ int main(void) {
     CHECK(he_config_tap_clicks(), "a tap on the trackpad clicks by default");
     tap(TP_TAP);
     CHECK(!he_config_tap_clicks(), "TP_TAP: it doesn't");
-    wait_ms(3000);
+    pass_ms(3000);
     he_config_load();
     CHECK(!he_config_tap_clicks(), "after a restart either");
     tap(HE_PROF);

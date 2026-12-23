@@ -34,6 +34,16 @@ static int      stuck_bits, stuck_level;          // select bits (mask) that don
 static int      stuck_line = -1;                  // a remote input that has lost its wire: its pull alone sets it
 static bool     pulled_down;                      // the pulls go to GND (R14-R16) rather than +3.3VA (R11-R13)
 static double   remote_rail = 1;                  // the other half's supply relative to nominal
+CoreDebug_t     core_debug;                       // a debugger is attached or not
+// The sensors' supplies, switched by one pin (high, as the MCU's pull-up leaves it, is on).
+static bool     sensors_on = true;
+static uint64_t switched_us, on_us;               // when last switched, and how long they were on until then
+static double   supply_slow = 1;                  // how long the supplies take to come up, times the typical
+static double   det_late_ms = 240;                // the supervisor's delay (140-560 ms) before DET says "here"
+static bool     held_back;                        // the other half's power hasn't been off: no such delay yet
+static int      tap_row = -1, tap_col;            // one key down for a while, whatever the code is doing then
+static uint64_t tap_from, tap_to;
+static bool     fed_when_off;                     // a select line was high while the muxes had no power
 
 // A DRV5055 reading as the magnet approaches: rest ~2400, bottom-out ~1500.
 // Pressing lowers the raw value (HE_INVERT_ADC = 1). The field grows faster as
@@ -65,12 +75,32 @@ static adcsample_t sensor_at(int row, int col) {
         return polarity(0); // as deep as it goes, whichever way the sensor reads
     }
     // Sensors rest tens of counts apart (offset and magnet tolerances).
-    const int v = polarity(2400 + 13 * ((5 * row + 3 * col) % 8) + offset[row][col] - 900.0 * field(travel[row][col])) - sag;
+    const bool   tapped = row == tap_row && col == tap_col && now_us >= tap_from && now_us < tap_to;
+    const double depth  = tapped ? 0.45 : travel[row][col];
+    const int    v = polarity(2400 + 13 * ((5 * row + 3 * col) % 8) + offset[row][col] - 900.0 * field(depth)) - sag;
     return (adcsample_t)(v < 0 ? 0 : v);
 }
 
+static bool cable_live(void) { return cable_plugged && satellite_powered; }
+// A half's supply, 0 to 1, since the switch: the enable's RC, then the regulator's ramp;
+// on the other half after the supply switch's own delay. Off again just as slowly.
+static double rail(bool remote) {
+    if (!switched_us) return 1;
+    const double ms = (double)(now_us - switched_us) / 1000, start = (remote ? 1.9 : 0.2) * supply_slow, ramp = 0.6 * supply_slow;
+    const double up = ms <= start ? 0 : ms >= start + ramp ? 1 : (ms - start) / ramp;
+    return sensors_on ? up : ms < 0.5 ? 1 : 0;
+}
+static bool sensors_ready(bool remote) { // and the sensors' own start, 0.33 ms
+    return !switched_us || (sensors_on && (double)(now_us - switched_us) / 1000 >= (remote ? 2.5 : 0.8) * supply_slow + 0.33);
+}
+
 static adcsample_t sensor(int row, int col) {
-    const bool live = ((HE_REMOTE_INPUTS >> row) & 1) && cable_plugged && satellite_powered && row != stuck_line;
+    const bool remote = (HE_REMOTE_INPUTS >> row) & 1;
+    const bool live = remote && cable_live() && row != stuck_line;
+    if ((live || !remote) && !sensors_ready(remote)) { // ratiometric: everything reads low until the rail is up
+        const double v = sensor_at(row, col) * rail(remote) * 0.9;
+        return live && rail(true) == 0 ? 600 : (adcsample_t)v; // the pulls into a dead half
+    }
     if (!live) return sensor_at(row, col);
     const double v = sensor_at(row, (col & ~stuck_bits) | (stuck_level & stuck_bits)) * remote_rail;
     return (adcsample_t)(v > 4095 ? 4095 : v);
@@ -81,6 +111,7 @@ void adcConvert(ADCDriver *d, const ADCConversionGroup *g, adcsample_t *buf, int
     (void)d; (void)depth;
     const pin_t sel[] = HE_SELECT_PINS;
     int ch = 0;
+    assert(d == &ADCD1);
     for (int b = 0; b < HE_SELECT_COUNT; b++) ch |= select_state[sel[b]] << b;
     // Decode the programmed sequence so a wrong SQR/SMPR setup shows up here.
     const uint8_t expect[] = HE_ADC_CHANNELS;
@@ -91,17 +122,40 @@ void adcConvert(ADCDriver *d, const ADCConversionGroup *g, adcsample_t *buf, int
     }
     now_us += 33; // 6 x (112 + 12) clocks at 22.5 MHz
 }
-void     palSetLineMode(pin_t pin, int mode) { (void)pin; (void)mode; }
-void     gpio_set_pin_output(pin_t pin) { (void)pin; }
+static void switch_sensors(bool on) {
+    if (on == sensors_on) return;
+    if (sensors_on) on_us += now_us - switched_us;
+    if (on) held_back = true;
+    sensors_on  = on;
+    switched_us = now_us;
+}
+static int power_mode = PAL_MODE_ALTERNATE(0) | PAL_STM32_PUPDR_PULLUP, power_level = 1;
+static void power_pin(void) { switch_sensors(power_mode == 1 ? power_level : (power_mode & PAL_STM32_PUPDR_PULLUP) != 0); }
+void     palSetLineMode(pin_t pin, int mode) {
+    if (pin == HE_SENSOR_POWER_PIN) power_mode = mode, power_pin();
+}
+void     gpio_set_pin_output(pin_t pin) {
+    if (pin == HE_SENSOR_POWER_PIN) power_mode = 1, power_pin();
+}
 void     gpio_set_pin_input(pin_t pin) { (void)pin; }
-void     gpio_write_pin(pin_t pin, int level) { select_state[pin] = level ? 1 : 0; }
+void     gpio_write_pin(pin_t pin, int level) {
+    if (pin == HE_SENSOR_POWER_PIN) {
+        power_level = level != 0;
+        power_pin();
+        return;
+    }
+    select_state[pin] = level ? 1 : 0;
+}
 void     gpio_write_pin_low(pin_t pin) { select_state[pin] = 0; }
 int      gpio_read_pin(pin_t pin) {
     if (pin != HE_DET_PIN) return 0;
     if (det_glitches > 0) return det_glitches--, 1;
+    if (!sensors_on) return 0; // pulled into the clamp of the other half's dead supply, cable or not
+    if (held_back && now_us - switched_us < det_late_ms * 1000) return 1;
     return !cable_plugged;
 }
 void     wait_us(uint32_t us) { now_us += us; }
+void     wait_ms(uint32_t ms) { now_us += 1000 * (uint64_t)ms; }
 uint16_t timer_read(void) { return (uint16_t)(now_us / 1000); }
 uint16_t timer_elapsed(uint16_t since) { return (uint16_t)(timer_read() - since); }
 
@@ -160,6 +214,27 @@ static he_key_info_t info(int row, int col) {
     return k;
 }
 
+// QMK's loop while the computer sleeps: the keyboard's hook, 17 ms, one scan. Any key in
+// the matrix then wakes the computer. Runs for `ms`, or until that; true if it did.
+static bool sleeping(int ms) {
+    const pin_t    sel[] = HE_SELECT_PINS;
+    const uint64_t end   = now_us + (uint64_t)ms * 1000;
+    while (now_us < end) {
+        he_sleep();
+        wait_ms(17);
+        for (int b = 0; b < HE_SELECT_COUNT; b++) fed_when_off |= !sensors_on && select_state[sel[b]];
+        matrix_scan_custom(matrix);
+        if (pressed_count()) return true;
+    }
+    return false;
+}
+static double share_on(void (*run)(void)) { // of the time that takes, the sensors' share
+    const uint64_t from = now_us, was = on_us + (sensors_on ? from - switched_us : 0);
+    run();
+    return (double)(on_us + (sensors_on ? now_us - switched_us : 0) - was) / (now_us - from);
+}
+static void sleep_10s(void) { sleeping(10000); }
+
 #define LINK_DEBOUNCE_MS 3 // he_matrix.c's HE_LINK_DEBOUNCE_MS
 
 #define CHECK(cond, msg)                                    \
@@ -170,6 +245,174 @@ static he_key_info_t info(int row, int col) {
         }                                                   \
         printf("ok   %s\n", msg);                           \
     } while (0)
+
+// The computer sleeps: sensors off, a short look at the keys now and then.
+static int test_sleep(void) {
+    uint8_t learned[HE_SPAN_COUNT]; // by typing: every key's full travel
+    memset(learned, 900 / HE_SPAN_UNIT, sizeof(learned));
+    he_set_spans(learned);
+    he_recalibrate(0xFF);
+    scan_ms(700);
+    he_wake(); // called all the time while awake
+    CHECK(sensors_on && !switched_us, "awake: the sensors' supplies are left alone");
+    uint16_t rest_before[MATRIX_ROWS][MATRIX_COLS];
+    const uint8_t mask[] = HE_USED_MASK;
+#define EACH_KEY(r, c)                     \
+    for (int r = 0; r < MATRIX_ROWS; r++)  \
+        for (int c = 0; c < MATRIX_COLS; c++) \
+            if ((mask[r] >> c) & 1)
+    EACH_KEY(r, c) rest_before[r][c] = info(r, c).rest;
+    double share = share_on(sleep_10s);
+    printf("     asleep, the sensors are on for %.1f%% of the time\n", 100 * share);
+    CHECK(!pressed_count() && share < 0.09, "asleep: nothing wakes it, sensors off over 91% of the time");
+    CHECK(!fed_when_off, "asleep: the selects stay low while the muxes are off");
+    supply_slow = 1.8;
+    CHECK(!sleeping(10000), "asleep: supplies that come up slowly wake nothing either");
+    supply_slow = 1;
+    for (int i = 0; i < 300; i++) { // one wild reading, in every look
+        spike_row = i % MATRIX_ROWS, spike_col = i % 5, spikes = 1;
+        if (sleeping(60)) share = 1;
+    }
+    spike_row = -1;
+    CHECK(share < 1, "asleep: nor does a single wild reading");
+
+    // Any key, pressed at any moment for 60 ms, wakes it; a touch or a bump doesn't.
+    int missed = 0, wrong = 0, bumps = 0;
+    EACH_KEY(r, c) {
+        for (int phase = 0; phase < 60; phase += 2) {
+            sleeping(120);
+            tap_row = r, tap_col = c;
+            tap_from = now_us + 1000 * (uint64_t)phase, tap_to = tap_from + 60000;
+            if (sleeping(200)) {
+                wrong += !down(r, c) || pressed_count() != 1;
+            } else {
+                missed++;
+            }
+            tap_row = -1;
+        }
+        travel[r][c] = 0.25; // 1 mm
+        sleeping(80);
+        bumps += sleeping(200);
+        travel[r][c] = 0;
+    }
+    CHECK(missed == 0 && wrong == 0, "asleep: each key wakes it, held 60 ms at 1.8 mm, whenever pressed");
+    CHECK(bumps == 0, "asleep: a key 1 mm down doesn't");
+    // A flat hand on one half, or on both.
+    for (int hand = 1; hand <= 3; hand++) {
+        EACH_KEY(r, c) travel[r][c] = (hand >> ((HE_REMOTE_INPUTS >> r) & 1)) & 1;
+        const bool woke = sleeping(150);
+        EACH_KEY(r, c) travel[r][c] = 0;
+        CHECK(woke && !sleeping(1000), "asleep: a hand flat on the keys wakes it, once");
+    }
+
+    // Woken by a key on each half: its press comes through, everything works at once,
+    // and nothing recalibrates although the detect line lags by up to 560 ms.
+    det_late_ms = 560;
+    for (int remote = 0; remote < 2; remote++) {
+        const int r = remote ? 4 : 1, c = 2;
+        sleeping(300);
+        travel[r][c] = 1;
+        CHECK(sleeping(200) && down(r, c), remote ? "left key: wakes it" : "right key: wakes it");
+        matrix_scan_custom(matrix); // QMK scans once more before the keyboard's hook
+        he_wake();
+        CHECK(power_mode == (PAL_MODE_ALTERNATE(0) | PAL_STM32_PUPDR_PULLUP) && sensors_on, "awake: the pin is SWDIO again, the sensors on");
+        scan_ms(12);
+        CHECK(down(r, c) && pressed_count() == 1, "awake: the key that woke it is down, alone");
+        travel[r][c] = 0;
+        int lost = 0, extra = 0;
+        for (int ms = 0; ms < 900; ms += 20) {
+            const int side = ms / 20 % 2 ? 3 : 0;
+            travel[side][3] = 1;
+            scan_ms(12);
+            lost += !down(side, 3) || !he_remote_connected() || he_calibrating();
+            travel[side][3] = 0;
+            scan_ms(8);
+            extra += pressed_count();
+        }
+        CHECK(!lost && !extra, "awake: both halves type from the first millisecond, without recalibrating");
+        det_glitches = 1000000; // low supply over there: the supervisor lets go of the line
+        scan_ms(10);
+        CHECK(!he_remote_connected() && he_link_fault() == HE_LINK_NO_CABLE, "awake for a second: the detect line counts again");
+        det_glitches = 0;
+        scan_ms(700);
+    }
+    int moved = 0;
+    EACH_KEY(r, c) moved = MAX(moved, abs((int)info(r, c).rest - (int)rest_before[r][c]));
+    CHECK(moved <= 4 && he_problem_count() == 0, "awake: the rest values are those from before");
+
+    // Something on a key as the sleep begins (a lid, a book) doesn't wake it, nor does
+    // taking it off; the other keys still do, and so does that one after.
+    travel[2][1] = travel[5][2] = 1;
+    scan_ms(50);
+    CHECK(!sleeping(5000) && pressed_count() == 0, "held into the sleep: doesn't wake it");
+    travel[0][0] = 1;
+    CHECK(sleeping(100) && down(0, 0) && pressed_count() == 1, "held into the sleep: another key does");
+    travel[0][0] = 0;
+    CHECK(!sleeping(500), "held into the sleep: still not");
+    travel[2][1] = travel[5][2] = 0;
+    CHECK(!sleeping(1000), "held into the sleep: nor when let go");
+    he_wake();
+    scan_ms(1);
+    CHECK(most_pressed(700) == 0 && !he_calibrating(), "held into the sleep, let go in it: no press on waking");
+    sleeping(300);
+    travel[2][1] = 1;
+    CHECK(sleeping(100) && down(2, 1), "pressed again in a later sleep: wakes it");
+    travel[2][1] = 0;
+    he_wake();
+    scan_ms(100);
+
+    // The cable goes, or comes, while the computer sleeps.
+    sleeping(1000);
+    cable_plugged = false;
+    CHECK(!sleeping(3000), "cable pulled in its sleep: doesn't wake it");
+    travel[0][1] = 1;
+    CHECK(sleeping(100) && down(0, 1), "cable out: this half's keys still wake it");
+    travel[0][1] = 0;
+    he_wake();
+    CHECK(most_pressed(1000) == 0 && !he_remote_connected(), "cable pulled in its sleep: gone on waking, no key pressed");
+    sleeping(1000);
+    cable_plugged = true;
+    CHECK(!sleeping(3000), "cable put in during its sleep: doesn't wake it");
+    he_wake();
+    CHECK(most_pressed(1500) == 0 && he_remote_connected() && !he_calibrating(), "... and that half is learned on waking");
+    press_to(4, 1, 1);
+    CHECK(down(4, 1), "... and works");
+    press_to(4, 1, 0);
+    // Out and in again within one sleep: as if nothing had happened.
+    sleeping(500);
+    cable_plugged = false;
+    sleeping(500);
+    cable_plugged = true;
+    sleeping(500);
+    he_wake();
+    scan_ms(20);
+    CHECK(he_remote_connected() && !he_calibrating() && pressed_count() == 0, "cable out and in during one sleep: back at once");
+    sleeping(500);
+    satellite_powered = false; // its supply dies in the sleep
+    CHECK(!sleeping(3000), "other half's supply lost in its sleep: doesn't wake it");
+    satellite_powered = true;
+    he_wake();
+    scan_ms(1500);
+    CHECK(he_remote_connected() && !he_calibrating(), "... and all is well once it is back");
+
+    // Asleep before the keys are calibrated: that comes first, then the sensors go off.
+    he_recalibrate(0xFF);
+    sleeping(200);
+    CHECK(sensors_on && he_calibrating(), "asleep while calibrating: the sensors stay on for it");
+    sleeping(6000);
+    CHECK(!he_calibrating() && share_on(sleep_10s) < 0.09, "... and go off once it is done");
+    he_wake();
+    core_debug.DHCSR = CoreDebug_DHCSR_C_DEBUGEN_Msk;
+    CHECK(!sleeping(2000) && sensors_on && !(power_mode == 1), "a debugger is attached: SWDIO is left alone");
+    travel[3][1] = 1;
+    CHECK(sleeping(400) && down(3, 1), "... and the keys wake the computer all the same");
+    travel[3][1]     = 0;
+    core_debug.DHCSR = 0;
+    det_late_ms      = 240;
+    scan_ms(200);
+    CHECK(!fed_when_off, "at no time was a select line high with the muxes off");
+    return 0;
+}
 
 int main(void) {
     he_settings_t s = HE_DEFAULT_SETTINGS;
@@ -809,6 +1052,8 @@ int main(void) {
     CHECK(he_remote_connected() && he_calibrating(), "power there: calibrating");
     scan_ms(700);
     CHECK(!he_calibrating() && he_problem_count() == 0 && pressed_count() == 0, "and done");
+
+    if (test_sleep()) return 1;
 
     printf("all passed\n");
     return 0;

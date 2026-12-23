@@ -104,6 +104,13 @@ typedef enum {
 } he_link_t;
 he_link_t he_link_fault(void);
 
+// The computer sleeps: call he_sleep() again and again while it does (it may still be
+// calibrating the first time) and he_wake() after. In between the sensors are off
+// but for a few milliseconds at every third scan, and the matrix shows a key only
+// in the scan that finds it newly pressed.
+void he_sleep(void);
+void he_wake(void);
+
 // Any key still learning its rest value.
 bool he_calibrating(void);
 // How many keys have a problem. Takes tens of microseconds: call it a few times a second.

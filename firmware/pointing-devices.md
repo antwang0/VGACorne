@@ -60,7 +60,8 @@ suspends only the thread that asked.
   ChibiOS checks for that in a busy loop, which `mcuconf.h` cuts from 50 to 10 ms.
 - **A pad that stops answering:** after ten refused reads in a row it is asked once
   a second until it answers. `HE_DBG` counts these reads as "unanswered".
-- **Sleep:** the pad is left alone while the computer sleeps.
+- **Sleep:** the pad is left alone while the computer sleeps. It keeps its power (2–4
+  mA), and a touch doesn't wake the computer.
 - **Shared bus:** a display or sensor on the expansion pads would need
   locking: nothing else uses I2C today.
 
@@ -92,6 +93,46 @@ beside Y/H/N. The thread does it instead:
 **To test on hardware:** RDY's level and rhythm, tap-to-click pressing and
 releasing, two-finger scroll, whether 200 ms suits real typing, and key timing
 with the pad busy ([bring-up](../docs/bring-up.md#trackpad-optional-qmk)).
+
+## Alternatives to the TPS65
+
+The Azoteq TPS65-201A-S is at its end of life. In December 2026 it could still be
+bought ([Mouser](https://www.mouser.com/en/ProductDetail/Azoteq/TPS65-201A-S?qs=pfd5qewlna5Lh8O0E8DcUQ%3D%3D),
+about $6 and a few dozen in stock; [Keycapsss](https://keycapsss.com/Azoteq-ProxSense-I2C-Touch-Sensor-Module-Capacitive-Trackpad/KC10195-65), €12), so
+**one plus a spare now is still the simplest choice**. After that:
+
+| Pad | Size | Fingers | To buy | QMK | On this board and case |
+|---|---|---|---|---|---|
+| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | in production, ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | `cirque40` entry, or an insert (below) |
+| **[GR-Trackpad65](https://github.com/geek-rabb1t/GR-Trackpad65)** | as the TPS65 | up to four | a kit to solder, made in small batches ([BOOTH](https://geek-rabb1t.booth.pm/items/6697559), ¥5,000 in 2025); or have the open design built, its IQS550 chip is [stocked](https://www.digikey.com.au/en/products/detail/azoteq-pty-ltd/IQS550-BL-QNR/7165003) | yes, same driver | drops in: same size and pinout |
+| Azoteq TPS43 | 43 × 40 mm | several | ending too: [Mouser](https://www.mouser.fr/en/ProductDetail/Azoteq/TPS43-201A-S?qs=HXFqYaX1Q2z7cbVK%2F1FjpA%3D%3D) marks it end of life | yes | new pocket |
+| Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | too big, or a new pocket |
+| Azoteq IQS9151 pads | large | several | development kits | no driver | too big |
+
+**Recommendation: the Cirque.** It is the only one that is both in production and in
+QMK as it stands. What you give up is the size and two-finger gestures: right
+click moves to the mouse column beside T, and scrolling to the rim or the knob.
+The GR-Trackpad65 keeps both, but its chip comes blank. It needs settings written
+with Azoteq's USB programmer and PC tool, and those for the TPS65 don't fit it.
+
+**Neither has to be decided before ordering.** The board and case for the TPS65 can
+take a Cirque later:
+- **Wiring:** J5 already has everything it needs. J5 pins 3 GND, 4 +3V3, 5 SCL and
+  6 SDA go to the Cirque's 11, 12, 9 and 10, through a small adapter between the
+  6-pin and the 12-pin FFC (two breakout boards and four wires will do).
+- **Case:** the pad and its parts are 5.1 mm deep and the pocket is 5.85 mm. A
+  printed insert the size of the overlay, with a 40 mm opening and a ledge under
+  the rim, would hold it flush. It would also keep the aluminium more than 7 mm
+  away, and Cirque asks for no metal bezel. The insert isn't drawn yet.
+- **Firmware:** set `MODEL = PADS["cirque40"]` in `hardware/vgacorne/trackpad.py`,
+  run only `generate.py firmware`, and build. The board and case files then no longer
+  match `MODEL`, so don't regenerate those.
+
+A board made for the Cirque alone (`MODEL` changed before ordering, J5 re-placed and
+routed) makes the right half 31 mm narrower, 171 mm instead of 202.
+
+Buy the I2C version (`-2023-`), or the SPI one (`-2024-`) and remove its R1. Cirque's
+newer Gen6 pads have no driver in QMK.
 
 ## libhmk: rotary encoder
 

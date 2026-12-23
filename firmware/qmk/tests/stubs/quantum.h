@@ -22,6 +22,7 @@ typedef uint16_t adcsample_t;
 #define A3 3
 #define A4 4
 #define A5 5
+#define A13 13
 #define C1 33
 #define C2 34
 #define C3 35
@@ -43,6 +44,12 @@ typedef struct {
 #define ADC_SAMPLE_112 5u
 #define ADC_SQR1_NUM_CH(n) (((n) - 1) << 20)
 #define PAL_MODE_INPUT_ANALOG 3
+#define PAL_MODE_ALTERNATE(n) (0x100 | (n))
+#define PAL_STM32_PUPDR_PULLUP 0x200
+typedef struct { uint32_t DHCSR; } CoreDebug_t; // set while a debugger is attached
+#define CoreDebug_DHCSR_C_DEBUGEN_Msk 1u
+extern CoreDebug_t core_debug;
+#define CoreDebug (&core_debug)
 extern ADCDriver ADCD1;
 
 void     adcStart(ADCDriver *d, const ADCConfig *c);
@@ -54,6 +61,7 @@ void     gpio_write_pin(pin_t pin, int level);
 void     gpio_write_pin_low(pin_t pin);
 int      gpio_read_pin(pin_t pin);
 void     wait_us(uint32_t us);
+void     wait_ms(uint32_t ms);
 uint16_t timer_read(void);
 uint16_t timer_elapsed(uint16_t since);
 uint32_t timer_read32(void);

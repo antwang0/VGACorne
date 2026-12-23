@@ -72,7 +72,7 @@ def out_path(module: str) -> Path:
 MUX_CHANNEL_PINS = {"13": 0, "14": 1, "15": 2, "12": 3, "1": 4, "5": 5, "2": 6, "4": 7}  # 4051 An
 MUX_SELECT_PINS = {"11": 0, "10": 1, "9": 2}  # S0, S1, S2
 MUX_COM_PIN = "3"
-POWER = {"GND", "+3V3", "+3.3VA", "+5V", "VBUS", "/+5V_LINK"}
+POWER = {"GND", "+3V3", "+3.3VA", "+3.3VADC", "+5V", "VBUS", "/+5V_LINK"}
 
 
 @dataclass
@@ -169,6 +169,8 @@ def key_order() -> list[tuple[str, str]]:
 
 MODULE_CONN = ("J4", "J1")  # carrier socket, module header
 LINK_CONN = "J3"            # JST-SH on both halves; the VGA path is 1:1
+VDDA_PAD = "10"             # of the module connector
+SENSOR_ENABLES = ("U2", "3"), ("U8", "4")  # main half: its sensors' regulator, the satellite's supply switch
 
 
 class Boards:
@@ -227,6 +229,7 @@ class Wiring:
     encoder: tuple[int, int] | None = None   # (input, mux channel) of the rotary encoder's level
     led_pin: str | None = None      # GPIO of the module's status LED (lit when high)
     rdy_pin: str | None = None      # GPIO that reads the trackpad's data-ready line
+    sensor_power_pin: str | None = None  # GPIO that switches both halves' sensor supplies (high = on)
 
 
 def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
@@ -253,7 +256,7 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
 
     # --- ADC inputs: each MCU pin that reaches exactly one mux common ------------------
     inputs, matrix, sides, encoder = [], [], [], None
-    mnl = g.nl["module"]
+    mnl, mainl = g.nl["module"], g.nl["main"]
     pins = sorted(((p, mnl.pin_net[(g.mcu, p)]) for r, p in mnl.pin_net if r == g.mcu),
                   key=lambda t: g.mcu_gpio(t[0]) or "")
     for pin, net in pins:
@@ -299,15 +302,28 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     rdy_pads = [p for p, net in PAD.connector_pins.items() if net == "I2C_RDY"]
     rdy = [g.mcu_gpio(pin) for pin, net in pins
            if g.reach("module", net, lambda b, r, p: b == "main" and r == "J5" and p in rdy_pads)]
+    # The sensors' supply switch: the MCU pin behind the resistor (R27) on U2's enable,
+    # which must be the net on U8's too, or one half would stay on.
+    on = mainl.pin_net[SENSOR_ENABLES[0]]
+    if any(mainl.pin_net[e] != on for e in SENSOR_ENABLES):
+        raise ValueError(f"the sensor supplies' enables {SENSOR_ENABLES} are not on one net")
+    if mainl.pin_net[(MODULE_CONN[0], VDDA_PAD)] == mainl.pin_net[(SENSOR_ENABLES[0][0], "5")]:
+        raise ValueError("the module's VDDA is on the switched sensor supply: the MCU would lose it in sleep")
+    behind = {mainl.pin_net[(ref, "2" if pin == "1" else "1")] for ref, pin, _ in mainl.net_pins[on]
+              if mainl.parts[ref]["part"] == "R"} - POWER
+    power = [g.mcu_gpio(pin) for pin, net in pins
+             if g.reach("module", net, lambda b, r, p: b == "main" and r == MODULE_CONN[0]
+                        and mainl.pin_net[(r, p)] in behind)]
     # Every board revision has these. If tracing stops finding one, the generated
     # firmware would quietly lose the feature, so stop instead.
     missing = [name for name, found in (("cable detect", det), ("trackpad I2C", i2c_pins),
                                         ("status LED", led), ("rotary encoder", encoder),
-                                        ("trackpad RDY", rdy or not rdy_pads)) if not found]
+                                        ("trackpad RDY", rdy or not rdy_pads),
+                                        ("sensor supply switch", power)) if not found]
     if missing:
         raise ValueError(f"tracing found no {', '.join(missing)}: check the schematics")
     return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0],
-                  rdy[0] if rdy else None)
+                  rdy[0] if rdy else None, power[0])
 
 
 def _check_sensor(board: str, nl: Netlist, net: str, key: str) -> None:

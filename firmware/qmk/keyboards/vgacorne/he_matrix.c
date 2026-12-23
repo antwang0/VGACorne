@@ -20,6 +20,9 @@
 // its two contacts summed into one of four levels. The scan keeps that reading,
 // and QMK's quadrature driver reads the contacts back through
 // encoder_quadrature_read_pin() below.
+//
+// While the computer sleeps the sensors, which draw 2 to 6 mA each, are off but for a
+// few milliseconds at a time to see whether a key is down: see "Sleep" below.
 
 #include "quantum.h"
 #include "he_matrix.h"
@@ -162,6 +165,33 @@
 #    define HE_RELEASE_DEADZONE 4 // continuous rapid trigger: "fully up" below this
 #endif
 
+#ifndef HE_WAKE_CALLS
+// Asleep, QMK asks for a scan every 17 ms; look at the keys on every nth of those.
+// At 3 a look comes every 55 ms and takes 4.4 of them, so a key held down for 60 ms
+// can't be missed, and the sensors are on for a twelfth of the time.
+#    define HE_WAKE_CALLS 3
+#endif
+#ifndef HE_POWER_UP_MS
+// From switching the sensors on to readings that hold: 0.2 ms for the enable line's
+// RC, 0.55 ms (typical) for the regulator to start and 0.33 ms for the sensors. On the
+// other half, whose supply switch takes up to 1.8 ms first, about 3.2 ms.
+#    define HE_POWER_UP_MS 2
+#endif
+#ifndef HE_POWER_UP_REMOTE_MS
+#    define HE_POWER_UP_REMOTE_MS 4
+#endif
+#ifndef HE_WAKE_DISTANCE
+// How far down a key wakes the computer (1.5 mm). Its own actuation point may be
+// shallow enough for a bumped desk.
+#    define HE_WAKE_DISTANCE 96
+#endif
+#ifndef HE_DET_LATE_MS
+// The other half's supply supervisor holds the cable-detect line off for this long
+// (at most 560 ms) after its power comes on. After a sleep that says nothing about
+// the cable; until then its readings alone tell whether the half is there.
+#    define HE_DET_LATE_MS 600
+#endif
+
 #define ADC_MAX 4095
 // No sensor's output gets closer to a supply rail than this many counts.
 #define HE_RAIL_MARGIN 150
@@ -209,6 +239,12 @@ static he_settings_t settings[HE_INPUT_COUNT][HE_CHANNELS] = {
     [0 ... HE_INPUT_COUNT - 1] = {[0 ... HE_CHANNELS - 1] = HE_DEFAULT_SETTINGS},
 };
 static uint16_t      last_track; // rest tracking's slow tick
+
+static bool         asleep;            // the sensors are off, but for a look at the keys now and then
+static uint8_t      wake_calls;        // scans asked for since the last look
+static matrix_row_t up[HE_INPUT_COUNT]; // keys seen up since: only those can wake the computer
+static bool         det_late;          // just woken: the cable-detect line isn't to be believed yet
+static uint16_t     woken_at;
 
 // The other half. `connected` changes only once `link_ok` (cable in and
 // answering sensibly) has held for HE_LINK_DEBOUNCE_MS; while the two disagree
@@ -471,10 +507,10 @@ static void track(uint8_t in, bool tick, bool held) {
 // Key logic
 // ---------------------------------------------------------------------------
 
-static uint8_t travel(const he_key_t *k) {
-    if (k->value <= k->rest || k->bottom <= k->rest) return 0;
-    if (k->value >= k->bottom) return HE_FULL_TRAVEL;
-    const uint32_t index = (uint32_t)(k->value - k->rest) * (HE_LUT_SIZE - 1) / (k->bottom - k->rest);
+static uint8_t travel(const he_key_t *k, uint16_t value) {
+    if (value <= k->rest || k->bottom <= k->rest) return 0;
+    if (value >= k->bottom) return HE_FULL_TRAVEL;
+    const uint32_t index = (uint32_t)(value - k->rest) * (HE_LUT_SIZE - 1) / (k->bottom - k->rest);
     return MIN(distance_lut[index], HE_FULL_TRAVEL);
 }
 
@@ -544,6 +580,8 @@ static bool actuate(he_key_t *k, const he_settings_t *s) {
 // ---------------------------------------------------------------------------
 
 static bool cable_in(void) {
+    if (det_late && timer_elapsed(woken_at) < HE_DET_LATE_MS) return true;
+    det_late = false;
 #ifdef HE_DET_PIN
     return !gpio_read_pin(HE_DET_PIN);
 #else
@@ -613,15 +651,18 @@ static bool sagging(void) {
     return true;
 }
 
-// What is wrong with the other half, from the detect line and the scan just read.
-static he_link_t check_link(void) {
-    if (HE_REMOTE_INPUTS == 0) return HE_LINK_OK;
-    if (!cable_in()) return HE_LINK_NO_CABLE;
+// What is wrong with the other half, from the scan just read.
+static he_link_t check_readings(void) {
     const he_link_t lines = check_lines();
     if (lines != HE_LINK_OK) return lines;
     if (select_stuck()) return HE_LINK_SELECT;
     if (sagging()) return HE_LINK_SAG;
     return HE_LINK_OK;
+}
+
+static he_link_t check_link(void) {
+    if (HE_REMOTE_INPUTS == 0) return HE_LINK_OK;
+    return cable_in() ? check_readings() : HE_LINK_NO_CABLE;
 }
 
 static void update_link(void) {
@@ -648,6 +689,117 @@ static void update_link(void) {
     }
 }
 
+static void read_all(void) {
+    for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+        select_channel(ch);
+        wait_us(HE_SETTLE_US);
+        adcConvert(&ADCD1, &adc_group, samples[ch], 1);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Sleep
+// ---------------------------------------------------------------------------
+
+// While the computer sleeps, QMK calls suspend_power_down_kb() and then the scan
+// every 17 ms, and wakes the computer when a scan finds a key down. The sensors
+// go off at the first of those calls and come on for a few milliseconds at every
+// HE_WAKE_CALLS'th scan. That one reading per key is held against the rest value
+// from before; the filters and calibration stand still, so waking needs none.
+
+#ifdef HE_SENSOR_POWER_PIN
+static void sensor_power(bool on) {
+    // The muxes must not be fed through their select lines while they are off.
+    if (!on) select_channel(0);
+    gpio_write_pin(HE_SENSOR_POWER_PIN, on);
+    gpio_set_pin_output(HE_SENSOR_POWER_PIN);
+}
+
+// The pin is SWDIO: with a debugger on it, leave it alone and the sensors on.
+static bool debugger_attached(void) {
+    return CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk;
+}
+
+void he_sleep(void) {
+    // Keys can only be judged with a rest value: finish calibrating first.
+    if (asleep || he_calibrating() || debugger_attached()) return;
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        up[in] = 0;
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+            // The filters start from rest on waking, wherever the key is now: one held
+            // as the sleep began and let go of meanwhile must not come back as a press.
+            he_key_t *k = &keys[in][ch];
+            k->last[0] = k->last[1] = k->value = k->rest;
+            k->acc                             = (uint16_t)(k->rest << HE_FILTER_FRAC);
+        }
+    }
+    wake_calls = 0;
+    asleep     = true;
+    sensor_power(false);
+}
+
+void he_wake(void) {
+    if (!asleep) return;
+    sensor_power(true);
+    wait_ms(HE_POWER_UP_REMOTE_MS);
+    palSetLineMode(HE_SENSOR_POWER_PIN, PAL_MODE_ALTERNATE(0) | PAL_STM32_PUPDR_PULLUP); // SWDIO again
+    asleep   = false;
+    det_late = remote_connected;
+    woken_at = last_track = link_since = fault_since = timer_read();
+}
+
+// One reading of every key that has a rest value: which are down?
+static bool keys_down(matrix_row_t down[]) {
+    read_all();
+    const bool remote = remote_connected && check_readings() == HE_LINK_OK;
+    bool       any    = false;
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        down[in] = 0;
+        if (is_remote(in) && !remote) continue;
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+            if (!is_used(in, ch)) continue;
+            const matrix_row_t bit = (matrix_row_t)1 << ch;
+            if (travel(&keys[in][ch], oriented(samples[ch][in])) >= HE_WAKE_DISTANCE) {
+                down[in] |= bit;
+            } else {
+                up[in] |= bit;
+            }
+        }
+        // Something that lies on a key all along (a closed lid) doesn't keep waking it.
+        down[in] &= up[in];
+        any |= down[in] != 0;
+    }
+    return any;
+}
+
+// The scan while asleep: a key shows as down only in the look that finds it so.
+static bool scan_asleep(matrix_row_t current_matrix[]) {
+    matrix_row_t down[HE_INPUT_COUNT] = {0};
+    if (++wake_calls >= HE_WAKE_CALLS) {
+        wake_calls = 0;
+        sensor_power(true);
+        const uint8_t settle = remote_connected ? HE_POWER_UP_REMOTE_MS : HE_POWER_UP_MS;
+        wait_ms(settle);
+        if (keys_down(down)) {
+            // Look again later before waking the computer: a supply that was slow to
+            // come up moves every reading.
+            matrix_row_t again[HE_INPUT_COUNT];
+            wait_ms(settle);
+            keys_down(again);
+            for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) down[in] &= again[in];
+        }
+        sensor_power(false);
+    }
+    const bool changed = memcmp(current_matrix, down, sizeof(down)) != 0;
+    memcpy(current_matrix, down, sizeof(down));
+    return changed;
+}
+#else
+void        he_sleep(void) {}
+void        he_wake(void) {}
+static bool scan_asleep(matrix_row_t current_matrix[]) { (void)current_matrix; return false; }
+#endif
+
 // ---------------------------------------------------------------------------
 // QMK custom matrix
 // ---------------------------------------------------------------------------
@@ -672,14 +824,11 @@ void matrix_init_custom(void) {
 }
 
 bool matrix_scan_custom(matrix_row_t current_matrix[]) {
+    if (asleep) return scan_asleep(current_matrix);
     bool changed = false;
     // Read everything first: whether the other half is there shows in the
     // whole scan, and has to be known before any of its keys is judged.
-    for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
-        select_channel(ch);
-        wait_us(HE_SETTLE_US);
-        adcConvert(&ADCD1, &adc_group, samples[ch], 1);
-    }
+    read_all();
     update_link();
     const bool tick = timer_elapsed(last_track) >= HE_REST_TRACK_MS;
     if (tick) last_track = timer_read();
@@ -713,7 +862,7 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
             he_key_t *k       = &keys[in][ch];
             bool      pressed = false;
             if (present && !inputs[in].calibrating) {
-                k->distance = travel(k);
+                k->distance = travel(k, k->value);
                 pressed     = actuate(k, &settings[in][ch]);
             }
             const matrix_row_t bit = (matrix_row_t)1 << ch;
