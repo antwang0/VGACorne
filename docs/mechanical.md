@@ -79,6 +79,7 @@ polyurethane foam) for the gaskets, the case foam and the plate foam.
 | **Trackpad foam** (optional): in the tray's pocket under the trackpad | `foam-trackpad-right.dxf` | any soft open-cell foam; it only stops the pocket sounding hollow | 5–8 mm | offcuts of the other foams, stacked | More than 9 mm: the pocket is 9.1 mm deep, and the trackpad's cable folds just above it. |
 | **Plate foam** (optional): between plate and PCB | `foam-plate-*.dxf` | **PORON LE-20** 3.5 mm plate-foam sheet, or 4701-30 at 3.18 mm, which leaves 0.3 mm | ≤ 3.5 mm | 3.5 mm EVA cut from the DXF by a service | Anything thicker than the 3.5 mm gap: 10 % oversize pushes plate and PCB apart with roughly 50–90 N per half, which can bow the PCB and shift the Hall readings. Firm EVA. |
 | **Switch pads** | – | **None** | – | – | IXPE/PE pads: the switches aren't soldered, so a pad pushes each one up against its plate clips, and the rest heights vary key to key. |
+| **Palm rest cover** (optional) | `foam-palm-rest-*.dxf` | cork, EVA foam or leather, self-adhesive | 3 mm: level with an aluminium case's top | – | hard or sharp-edged sheet |
 | **Feet** | `FEET` in `case-plan-*.dxf` | stick-on rubber or silicone bumpers, about 10 mm across | 2 mm at most | – | thicker ones: they lift every key ([key height](#stack-up)) |
 
 **Gasket options.** The figures are for 16 strips of 45 mm² squeezed 25 %;
@@ -462,7 +463,7 @@ of the 2D plan.
   - The holes mirror between the halves, so one bracket design fits both.
   - Nothing else underneath comes within 8 mm of a hole: a bracket can be 16 mm
     wide. A screw may go 6 mm in.
-  - The palm rest itself isn't designed yet.
+  - The [printable palm rests](#palm-rests) use them.
 - **Weight**, in 6061: about 280 g for the left half and 345 g for the right
   (the `tapped` build). The tray's pocket under the trackpad saves 71 g there.
 - **Fit check:** `generate.py case` and `check` build what goes inside as solids
@@ -552,7 +553,7 @@ Not modelled; tell the machinist or add them later:
   under its thumb cluster, which the corners and the mount zone left
   unsupported (pressing T2 tipped it forward). Use stick-on feet about 10 mm
   across and at most 2 mm thick.
-- A palm rest, brass weights.
+- Brass weights.
 
 ### Tent wedges
 
@@ -585,6 +586,35 @@ printed yet.
   fit, and no key press can tip it, with the keys leaning outwards as they do
   when tented.
 
+### Palm rests
+
+Also from `generate.py case`: a printable palm rest per half
+(`palm-rests/palm-rest-<side>-<flat|5|10|15>.{step,stl}`, from
+`vgacorne/palm.py`). It follows the case's front edge from the outer corner to
+the thumb cluster, 0.8 mm away, and ends 133 mm from the home row, so the heel of
+the hand lies on it and the wrist doesn't. None has been printed yet.
+
+- **On a wedge (5, 10, 15°):** two lobes reach through the wedge's slots to the
+  M3 threads, so the rest tilts with the half. Use the one with the wedge's
+  angle. Each takes two M3 × 8 **countersunk** screws (DIN 7991 or ISO 10642),
+  which reach 5 mm into the tray.
+- **Flat:** loose, on its own feet. The 2 mm under a flat keyboard leaves no room
+  for a bracket and a screw head. The step in the case's outline keeps the
+  rest from sliding sideways.
+- **It stands on the desk,** on four feet of its own (the same 2 mm ones), so
+  your hands' weight can't tip the keyboard. That's also why there is none for a
+  tripod or an arm.
+- **Height:** the bare top is 3 mm below an aluminium case's, 5 mm below a printed
+  one's. With a 3 mm cover it is 21 mm above the desk when flat, 10 mm below the
+  key tops.
+- **Print it** desk side down, without supports, at 10–15 % infill (up to 130 ×
+  102 mm and 47 mm tall). A tented one's top comes out in steps: the cover
+  hides them, or sand it. The front edge is an 8 mm round.
+- **Cover:** cut it from `foam-palm-rest-<side>.dxf`, which is the flat part of
+  the top, and round its edges a little.
+- **Checked** with the case: each is one sound solid, clears the case and its
+  wedge, and its screws and feet fit.
+
 ### Tenting and desk mounting
 
 Every tenting and mounting option uses the two 1/4"-20 sockets under each
@@ -605,7 +635,8 @@ Arca-Swiss quick-release plates, desk clamps and arms.
 
 Stands, ball heads, arms, trays and what each costs:
 [mounting.md](mounting.md). The short version:
-- **On the desk:** flat first, then the [printed wedges](#tent-wedges).
+- **On the desk:** flat first, then the [printed wedges](#tent-wedges), with or
+  without a [palm rest](#palm-rests).
 - **More tent than 15°:** a SmallRig BUT2664 or Manfrotto PIXI ball head on one
   socket.
 - **Above the desk:** a clamp and arm with an Arca quick release.

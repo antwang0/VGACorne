@@ -146,14 +146,15 @@ def do_mechanical(_force: bool) -> None:
 
 def do_case(_force: bool) -> None:
     try:
-        from vgacorne import case3d, tent
+        from vgacorne import case3d, palm, tent
     except ImportError:
         print("  skip: needs build123d (see README)")
         return
     from vgacorne import mechanical
 
     problems = []
-    for write in (lambda out: case3d.write("left", out), lambda out: case3d.write("right", out), tent.write):
+    for write in (lambda out: case3d.write("left", out), lambda out: case3d.write("right", out),
+                  tent.write, palm.write):
         written, fit = write(mechanical.OUT)
         problems += fit
         for p in written:

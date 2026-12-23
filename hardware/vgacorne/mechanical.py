@@ -425,6 +425,45 @@ def palm_mounts(side: str, inner_wall: Polygon) -> list[tuple[float, float]]:
     return out
 
 
+# The palm rest (palm.py) lies along the front edge from the outer corner to the
+# thumb cluster, where both halves have the same outline. Left half's board mm.
+PALM_REST_X1 = 126.0    # its inner end
+PALM_REST_Y1 = 200.0    # its front edge, 133 mm from the home row: the heel of the hand lies on it, the wrist past it
+PALM_REST_GAP = 0.8     # to the case
+PALM_REST_R = 22.0      # front corners
+PALM_REST_ROUND = 8.0   # round along the top of its front and ends
+PALM_REST_CHAMFER = 1.2  # and the chamfer beside the case
+PALM_LOBE_R = 7.0       # what goes under the tray to each thread, inside PALM_BRACKET_R
+
+
+def palm_rest(side: str) -> dict[str, Polygon | list[Polygon]]:
+    """The palm rest in plan: its body, the shape its rounded top is cut from
+    (which carries on under the case), a lobe to each M3 thread, and a cover for
+    the flat of its top."""
+    def mirrored(g):
+        return g if side == "left" else affinity.scale(g, -1, 1, origin=(geo.mirror_point(0.0, 0.0)[0] / 2, 0.0))
+
+    layers = case(side, floor_access=False)
+    outer = mirrored(layers["OUTER_WALL"][0])
+    threads = [mirrored(p).centroid for p in layers["PALM_MOUNTS"]]
+    x0 = outer.bounds[0]
+    edge = max(p[1] for p in outer.intersection(LineString([(threads[0].x, 0.0), (threads[0].x, 500.0)])).coords)
+    top = box(x0, edge - 60.0, PALM_REST_X1, PALM_REST_Y1).buffer(-PALM_REST_R).buffer(PALM_REST_R, 32)
+    # Square to the case's outer corner, which curves away from it.
+    body = top.difference(outer.buffer(PALM_REST_GAP, 32)).intersection(box(x0, edge + PALM_REST_GAP, 500.0, 500.0))
+    body = body.buffer(-4.0, 32).buffer(4.0, 32)
+    lobes = []
+    for t in threads:
+        near = outer.exterior.interpolate(outer.exterior.project(t))
+        d = t.distance(near)
+        reach = d + PALM_REST_GAP + 6.0  # well into the body
+        lobes.append(LineString([t, (t.x + (near.x - t.x) / d * reach, t.y + (near.y - t.y) / d * reach)])
+                     .buffer(PALM_LOBE_R, 32))
+    cover = top.buffer(-PALM_REST_ROUND, 32).intersection(body.buffer(-PALM_REST_CHAMFER - 0.8, 32))
+    cover = cover.buffer(-3.0, 32).buffer(3.0, 32)
+    return {"BODY": mirrored(body), "TOP": mirrored(top), "LOBES": [mirrored(p) for p in lobes], "COVER": mirrored(cover)}
+
+
 FOOT_TIP = 3.0  # a key centre this far outside the feet's support polygon can't tip the case
 
 
@@ -698,6 +737,7 @@ def write_all() -> list[Path]:
         out.append(_dxf(OUT / f"foam-case-{side}.dxf", {"OUTLINE": [co], "CUTOUTS": ccut}))
         if (po := pad_foam(side)) is not None:
             out.append(_dxf(OUT / f"foam-trackpad-{side}.dxf", {"OUTLINE": [po]}))
+        out.append(_dxf(OUT / f"foam-palm-rest-{side}.dxf", {"OUTLINE": [palm_rest(side)["COVER"]]}))
         out.append(_dxf(OUT / f"case-plan-{side}.dxf", case(side)))
         out.append(write_plate_pcb(side))
     return out

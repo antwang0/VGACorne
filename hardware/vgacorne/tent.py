@@ -48,20 +48,15 @@ PAD_R = mech.FOOT_D / 2 + 1.0   # solid under each foot
 ACCESS = 1.5                    # wider than the tray's BOOT and RESET holes by this all round
 
 
-class Wedge:
+class OnDesk:
+    """A part under or beside a tented half: where the desk is, in the case's coordinates."""
+
     def __init__(self, side: str, angle: float):
         self.side, self.angle = side, angle
-        self.name = f"tent-{side}-{angle:g}"
         self.tan = math.tan(math.radians(angle))
-        layers = mech.case(side)
-        self.outer = layers["OUTER_WALL"][0]
-        self.mounts = geo.mounts(side)
-        self.access = [p.buffer(ACCESS) for p in layers.get("FLOOR_ACCESS", [])]
-        # The palm rest's bracket goes flat against the tray, so the wedge stops short of it.
-        notches = [p.centroid.buffer(mech.PALM_BRACKET_R, 32) for p in layers["PALM_MOUNTS"]]
-        self.plan = self.outer.buffer(-INSET).difference(unary_union(notches)).buffer(-2.0).buffer(2.0)
-        self.feet = self._feet()
-        self.solid = self._solid()
+        self.edge = EDGE_T if angle else 0.0  # flat, the feet go straight on the tray
+        self.layers = mech.case(side)
+        self.outer = self.layers["OUTER_WALL"][0]
 
     def across(self, x: float) -> float:
         """Distance in from the case's outer edge, which stays down."""
@@ -73,19 +68,49 @@ class Wedge:
         return x0 + across if self.side == "left" else x1 - across
 
     def thickness(self, x: float) -> float:
-        return EDGE_T + self.across(x) * self.tan
+        """From the tray's underside down to the desk plane, where the feet go on."""
+        return self.edge + self.across(x) * self.tan
+
+    @property
+    def deep(self) -> float:
+        """Further down than any of the part."""
+        x0, _, x1, _ = self.outer.bounds
+        return self.edge + (x1 - x0) * self.tan + 5.0
+
+    def below(self, front: float = 5.0) -> Part:
+        """Everything below the desk plane, to ``front`` mm past the case: a big triangle seen from the front."""
+        x0, y0, x1, y1 = self.outer.bounds
+        ends = [self.board_x(-5.0), self.board_x(x1 - x0 + 5.0)]
+        desk = [(x, -self.thickness(x)) for x in ends]
+        return _through_back_poly(Polygon(desk + [(ends[1], -self.deep - 5.0), (ends[0], -self.deep - 5.0)]),
+                                  y0 - 5.0, y1 + front)
+
+    def straight_down(self, x: float, z: float) -> float:
+        """Board x where a weight on a point ``z`` above the tray's underside
+        meets the desk plane. Tented parts lean outwards, so what is high up
+        hangs further out than its base."""
+        cos, sin = math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle))
+        return self.board_x((self.across(x) * cos - (z + self.edge) * sin) * cos)
+
+
+class Wedge(OnDesk):
+    def __init__(self, side: str, angle: float):
+        super().__init__(side, angle)
+        self.name = f"tent-{side}-{angle:g}"
+        layers = self.layers
+        self.mounts = geo.mounts(side)
+        self.access = [p.buffer(ACCESS) for p in layers.get("FLOOR_ACCESS", [])]
+        # The palm rest's bracket goes flat against the tray, so the wedge stops short of it.
+        notches = [p.centroid.buffer(mech.PALM_BRACKET_R, 32) for p in layers["PALM_MOUNTS"]]
+        self.plan = self.outer.buffer(-INSET).difference(unary_union(notches)).buffer(-2.0).buffer(2.0)
+        self.feet = self._feet()
+        self.solid = self._solid()
 
     def _loads(self) -> list[Point]:
         """Where each key's press meets the wedge's underside, seen along the
-        key and seen straight down. Tented keys lean outwards, so their tops hang
-        further out than their bases."""
+        key and seen straight down."""
         top = mech.STACK.plate_top + mech.KEYCAP_SKIRT + mech.KEYCAP_TOP
-        cos, sin = math.cos(math.radians(self.angle)), math.sin(math.radians(self.angle))
-        out = []
-        for k in geo.keys_for(self.side):
-            down = (self.across(k.x) * cos - (top + EDGE_T) * sin) * cos
-            out += [Point(k.x, k.y), Point(self.board_x(down), k.y)]
-        return out
+        return [Point(x, k.y) for k in geo.keys_for(self.side) for x in (k.x, self.straight_down(k.x, top))]
 
     def _feet(self) -> list[Polygon]:
         keep = [Point(m).buffer(HEAD_D / 2 + PAD_R) for m in self.mounts] + [a.buffer(PAD_R) for a in self.access]
@@ -110,18 +135,13 @@ class Wedge:
         return solid.intersection(self.plan)
 
     def part(self) -> Part:
-        x0, y0, x1, y1 = self.outer.bounds
-        deep = EDGE_T + (x1 - x0) * self.tan + 5.0
+        deep = self.deep
         hollow = self.plan.difference(self.solid).buffer(-1.0).buffer(1.0)
-        # Everything below the desk plane: a big triangle seen from the front.
-        ends = [self.board_x(-5.0), self.board_x(x1 - x0 + 5.0)]
-        desk = [(x, -self.thickness(x)) for x in ends]
-        below = Polygon(desk + [(ends[1], -deep - 5.0), (ends[0], -deep - 5.0)])
         part = prism(self.plan, -deep, 0.0)
         cutters = [prism(hollow, -deep - 1.0, -SKIN), prism(self.access, -deep - 1.0, 1.0)]
         for x, y in self.mounts:
             cutters += [_hole(x, y, SCREW_CLEAR, -deep - 1.0, 1.0), _hole(x, y, HEAD_D, -deep - 1.0, -WEB)]
-        return _cut(part, [*cutters, _through_back_poly(below, y0 - 5.0, y1 + 5.0)])
+        return _cut(part, [*cutters, self.below()])
 
     def height(self, key: str, bottom: float = 0.0) -> float:
         """How far the top of a key's cap is above the desk (``bottom``: the case build's extra floor)."""
@@ -145,17 +165,15 @@ class Wedge:
         return out
 
 
-def _wedges():
+def wedges() -> list[Wedge]:
     return [Wedge(side, angle) for side in ("left", "right") for angle in ANGLES]
 
 
-def write(out: Path) -> tuple[list[Path], list[str]]:
-    """Write ``tent-wedges/tent-<side>-<angle>.step`` and ``.stl``; return the
-    paths written and any problems."""
+def write_parts(parts, folder: Path) -> tuple[list[Path], list[str]]:
+    """Write each part's ``<name>.step`` and ``.stl``; return the paths written and any problems."""
     written, problems = [], []
-    folder = out / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
-    for w in _wedges():
+    for w in parts:
         part = w.part()
         path = folder / f"{w.name}.step"
         stl = path.with_suffix(".stl")
@@ -168,18 +186,26 @@ def write(out: Path) -> tuple[list[Path], list[str]]:
     return written, problems
 
 
-def check() -> list[str]:
-    """Problems with the wedges, and any STEP file that is out of date."""
+def check_parts(parts, folder: Path) -> list[str]:
+    """Problems with the parts, and any STEP file that is out of date."""
     problems = []
-    for w in _wedges():
+    folder.mkdir(parents=True, exist_ok=True)
+    for w in parts:
         part = w.part()
-        path = mech.OUT / FOLDER / f"{w.name}.step"
+        path = folder / f"{w.name}.step"
         tmp = path.with_suffix(".check")
         part.label = path.stem
-        tmp.parent.mkdir(parents=True, exist_ok=True)
         export_step(part, str(tmp))
         if _step_body(tmp) != _step_body(path):
             problems.append(f"{path.name} is out of date: run generate.py case")
         tmp.unlink()
         problems += w.problems(part)
     return problems
+
+
+def write(out: Path) -> tuple[list[Path], list[str]]:
+    return write_parts(wedges(), out / FOLDER)
+
+
+def check() -> list[str]:
+    return check_parts(wedges(), mech.OUT / FOLDER)

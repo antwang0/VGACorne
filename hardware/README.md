@@ -25,7 +25,7 @@ symbol/footprint libraries; an older 10.0 reports satellite U5 as a mismatch (ov
 | `pcbs` | `kicad/*/…kicad_pcb` | **only with `--force`**, and never a routed board: on those it only copies values, fields and DNP flags from `circuits.py`, and refuses while the schematic is out of date with it |
 | `firmware` | libhmk `keyboard.json` per module; QMK `keyboard.json`, `he_wiring.h`, `rules.mk` | yes: traced from the schematics |
 | `mechanical` | `mechanical/*.dxf` (+ `.svg` previews), FR4 plate boards | yes |
-| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` (STEP + `.stl` per half and angle), plus `mechanical/case-*.svg` previews, after a fit check | yes |
+| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` and `mechanical/palm-rests/` (STEP + `.stl` per half and angle), plus `mechanical/case-*.svg` previews, after a fit check | yes |
 | `bom` | `bom/*.csv` from the schematics | yes |
 | `fab` | `fab/<board>/`: JLC Gerber/drill zip, BOM and CPL (git-ignored), after DRC with schematic parity passes on every board | yes |
 | `check` | nothing | — |
@@ -47,9 +47,9 @@ because they're read back from the schematics.
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
-- the 3D case's fit check, the tent wedges' screws and feet, that the CAD kernel
-  built each part soundly, and that the STEP files are current (needs build123d
-  0.14.0: 0.15.0 fails on the left frame's 1.5 mm round)
+- the 3D case's fit check, the tent wedges' and palm rests' screws and feet, that
+  the CAD kernel built each part soundly, and that the STEP files are current
+  (needs build123d 0.14.0: 0.15.0 fails on the left frame's 1.5 mm round)
 
 A check that can't run here is listed as skipped in the final line, not
 counted as a pass. `generate.py firmware` also stops if a mux channel's net
@@ -199,6 +199,7 @@ constants at the top of the script.
 | `vgacorne/mechanical.py` | stack-up, plate, gasket tabs, foams, case plan |
 | `vgacorne/case3d.py` | the 3D case: tray + frame per half in two builds (tapped aluminium, printed with inserts), hole drawings, fit check |
 | `vgacorne/tent.py` | the printable tent wedges, 5, 10 and 15° per half |
+| `vgacorne/palm.py` | the printable palm rests, flat and for each wedge |
 | `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff and pigtail-pad footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |

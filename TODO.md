@@ -382,8 +382,10 @@ the hardware checks are in [bring-up.md](docs/bring-up.md).
       15° wedges (`mechanical/tent-wedges/`), two M3 threads per tray for a palm
       rest, no advice to raise the back edge, and the trackpad is tested before
       it's bonded ([on the desk](docs/mounting.md#on-the-desk)).
-- [ ] Print the lowest wedge pair and try it: does it rock, slide or ring, and do
-      the screws seat? Then design a palm rest for the threads.
+- [x] Printable palm rests, flat and for each wedge (`mechanical/palm-rests/`).
+- [ ] Print the lowest wedge pair and its palm rests and try them: do they rock,
+      slide or ring, do the screws seat, and is the rest the right height and
+      depth for your hands (`palm.TOP`, `mechanical.PALM_REST_Y1`)?
 - [ ] On hardware: measure how far held neighbours pull a reading (calculated:
       up to 26 counts; `HE_PULL_MAX` is 64), and whether 200 ms suits typing beside
       the pad.
@@ -394,10 +396,9 @@ the hardware checks are in [bring-up.md](docs/bring-up.md).
       travel curve with the intended plate, PCB and switch. Repeat after
       warm-up to assess drift and whether compensation needs adjusting.
 - [ ] Before quoting CNC, try different gasket hardnesses and thumb positions
-      with printed mock-ups. Keep plate-to-sensor spacing fixed. Try palm rests
-      on the M3 threads, the printed wedges and a height-adjustable trackpad
-      surround. (No study backs extending the innermost thumb key: only do it if
-      the mock-up says so.)
+      with printed mock-ups. Keep plate-to-sensor spacing fixed. Try the printed
+      wedges and palm rests, and a height-adjustable trackpad surround. (No study
+      backs extending the innermost thumb key: only do it if the mock-up says so.)
 - [ ] Test a light pipe from the module LED: it sits under the trackpad, with no
       window in the case.
 - [x] Calibration, cable faults, key problems and profile changes each have
@@ -440,7 +441,6 @@ Details are in the linked docs.
       The grounding plan ([grounding.md](docs/grounding.md)) is in the boards
       and the drawings: order the four spring fingers and ask the shop to mask
       the `BARE` areas.
-      Not modelled yet: a palm rest.
 - [ ] **QMK:**
   - Add VIA and DKS/SOCD
     ([firmware/README.md](firmware/README.md)).

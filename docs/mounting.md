@@ -41,8 +41,15 @@ not the vendor's page, and "?" means no price was found. Check before buying.
    - In the 632-person study, armrests went with less neck and shoulder trouble,
      and a J key more than 12 cm from the desk's edge with less hand and arm
      trouble.
-5. **A palm rest has to tilt with the keyboard.** Screw it to the two M3 threads
-   under each front edge ([mechanical.md](mechanical.md#3d-case)).
+5. **Add a palm rest if your hands hover.** There is a
+   [printable one](mechanical.md#palm-rests) for the flat keyboard and for each
+   wedge; those screw on, so they tilt with it. Rest the heel of your hand on it,
+   not the wrist.
+   - The evidence is thin and mixed. A curved keyboard with a padded rest cut
+     the wrists' backward bend by 6° ([McLoone 2009][mcloone]). Wrist support
+     eased the shoulder muscles in one small study ([Cook 2004][cook], 13 people)
+     and loaded them in another ([Nag 2009][nag], 8 people).
+   - So treat it as comfort, and forearm support (4) as the priority.
 
 ## Tenting
 
@@ -277,6 +284,8 @@ the host needs to reach from under the desk: 1.5–2 m.
   - [Marklin 2004][marklin]: review; it notes that no trial had yet shown that
     straighter wrists prevent disorders
   - [Hedge 1995][hedge]: a tray that slopes away
+  - [McLoone 2009][mcloone], [Cook 2004][cook], [Nag 2009][nag]: wrist and palm
+    rests
 - **Tenting:**
   - [splitkb Tenting Puck](https://github.com/splitkb/tenting_puck), [Manfrotto Pocket at splitkb](https://splitkb.com/products/manfrotto-pocket-tripod)
   - [Manfrotto PIXI EVO](https://www.manfrotto.com/global-en/pixi-evo-2-section-mini-tripod-black-light-and-compact-mtpixievo-bk/), [SmallRig BUT2664](https://www.smallrig.com/smallrig-tabletop-mini-tripod-with-panoramic-ball-head-but2664.html)
@@ -303,3 +312,6 @@ the host needs to reach from under the desk: 1.5–2 m.
 [simoneau]: https://pubmed.ncbi.nlm.nih.gov/11592669/
 [marklin]: https://pubmed.ncbi.nlm.nih.gov/15552709/
 [hedge]: https://pubmed.ncbi.nlm.nih.gov/7729392/
+[mcloone]: https://pubmed.ncbi.nlm.nih.gov/19941185/
+[cook]: https://pubmed.ncbi.nlm.nih.gov/15145291/
+[nag]: https://pubmed.ncbi.nlm.nih.gov/18508029/

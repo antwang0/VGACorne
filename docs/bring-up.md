@@ -46,9 +46,10 @@ What it comes to: [cost.md](cost.md).
 | M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 16 | tray to frame, eight per half |
 | M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 16 | printed case only |
 | 1/4"-20 × 6.4 heat-set inserts (CNC Kitchen or ruthex "short") | 4 | printed case only: the tripod/Arca mounts |
-| M3 × 5.7 heat-set inserts (CNC Kitchen or ruthex "standard") | 4 | printed case only: for a palm rest later. Worth fitting while the iron is hot |
+| M3 × 5.7 heat-set inserts (CNC Kitchen or ruthex "standard") | 4 | printed case only: for a screwed-on palm rest. Worth fitting while the iron is hot, even without one |
 | Stick-on rubber feet, ~10 mm across, **2 mm thick at most** | 9 | at the `FEET` marks in the case plan (5 right, 4 left). Thicker ones lift every key ([why that matters](mounting.md#on-the-desk)) |
 | Tent wedges, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/tent-wedges/` once you've tried the keyboard flat. Plus four 1/4"-20 × 3/8" button-head screws, no longer, and nine more feet ([mechanical.md](mechanical.md#tent-wedges)) |
+| Palm rests, flat, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/palm-rests/`, the angle of your wedges. Plus eight more feet, a 3 mm soft cover cut from `foam-palm-rest-*.dxf` and, for the tented ones, four M3 × 8 countersunk screws (DIN 7991 or ISO 10642) ([mechanical.md](mechanical.md#palm-rests)) |
 | Steeper tent or desk mount (optional) | | a mini tripod with a ball head, or an arm with an Arca clamp ([mounting.md](mounting.md)) |
 | HE switches (Gateron KS-20 magnetic, GEON Raw HE, ...) | 44 | 42 + the two mouse-button keys |
 | Keycaps, MX stem | 42 × 1u + 2 × 1.5u | a Corne set has 40 × 1u: you need **two more**, for right click (top row) and left click (home row). Cherry or DSA profile, 18 mm wide: tall ones such as SA put the home row past 35 mm. The frame's edge is 0.9 mm away |

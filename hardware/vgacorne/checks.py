@@ -212,16 +212,30 @@ def module_connector(module: str) -> bool:
 
 
 def case_fit() -> bool:
-    """The 3D case against what goes inside it, the tent wedges, and their STEP files up to date (needs build123d)."""
+    """The 3D case against what goes inside it, and its STEP files up to date (needs build123d)."""
     try:
-        from . import case3d, tent
+        from . import case3d
     except ImportError:
         return _skip("3D case", "needs build123d")
-    problems = case3d.check() + tent.check()
+    problems = case3d.check()
     for p in problems:
         print(f"  3D case: {p}")
     if not problems:
-        print("  3D case and tent wedges: sound, fit, STEP files up to date")
+        print("  3D case: fits, STEP files up to date")
+    return not problems
+
+
+def desk_parts() -> bool:
+    """The printable tent wedges and palm rests, and their STEP files up to date (needs build123d)."""
+    try:
+        from . import palm, tent
+    except ImportError:
+        return _skip("tent wedges and palm rests", "needs build123d")
+    problems = tent.check() + palm.check()
+    for p in problems:
+        print(f"  tent wedges and palm rests: {p}")
+    if not problems:
+        print("  tent wedges and palm rests: sound, screws and feet fit, STEP files up to date")
     return not problems
 
 
@@ -242,6 +256,7 @@ def run_all() -> bool:
     ok &= qmk_host_test()
     ok &= libhmk_host_test()
     ok &= case_fit()
+    ok &= desk_parts()
     skipped = f" ({len(SKIPPED)} skipped: {', '.join(SKIPPED)})" if SKIPPED else ""
     print(("  PASS" if ok else "  FAIL") + skipped)
     return ok
