@@ -292,7 +292,8 @@ carries only the keyboard link.
 
 The pad is a separate part that you can swap later. The case has one standard bay for
 it ([mechanical.md](mechanical.md#trackpad-right-half)) and the board one connector,
-J5; neither depends on the pad. Only the firmware does: `MODEL` in
+J5; neither depends on the pad. [Clip-in modules](modules.md) use the same two, among them
+a trackball on the same three wires. Only the firmware depends on the pad: `MODEL` in
 `hardware/vgacorne/trackpad.py` picks one of `PADS`, `generate.py firmware` writes
 its QMK driver settings into `he_wiring.h` and `rules.mk`, and you rebuild. Any
 3.3 V I2C pad that fits the bay will do, given a QMK driver. One that speaks only
@@ -305,7 +306,7 @@ can push into the MCU's I2C pins, after U9 (SRV05-4) at J5 has clamped the
 bus and the TPS65's reset line to +3V3 and ground. The FFC must go in the right way up: flipped,
 some pads get GND and +3V3 swapped, so check with a meter before first use. Both are
 **QMK only**, since libhmk has no pointing-device support. Without a pad
-fitted, QMK looks for it five times after power-up and then stops.
+fitted, QMK looks for one, or for a trackball module, once a second.
 
 **Azoteq TPS65 (default):** 65 × 49 mm, IQS550, multi-touch.
 - **Gestures** (QMK `azoteq_iqs5xx`): tap for left click, two-finger tap for

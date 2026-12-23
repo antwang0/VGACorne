@@ -26,6 +26,8 @@ POWER_SYMBOLS = {
     "+3.3VADC": "power:+3.3VADC",
     "+5V": "power:+5V",
     "VBUS": "power:VBUS",
+    "+3V0": "power:+3V0",
+    "+1V8": "power:+1V8",
 }
 _GROUND_LIKE = {"GND"}
 

@@ -135,7 +135,8 @@ qmk/keyboards/vgacorne/
                      fixed actuation + rapid trigger per key, rotary encoder
   he_config.c/.h     the typing and gaming profiles, HE_* keycodes, and saving them and the
                      learned bottom-out spans
-  trackpad_thread.c/.h  the trackpad, read in a thread of its own
+  trackpad_thread.c/.h  the trackpad or the trackball module, read in a thread of its own
+  pmw3610.c/.h       the trackball's sensor, on the trackpad's three wires
   status_led.c/.h    what the module's LED shows
   vgacorne.c         glue: early pin setup, QMK's hooks, bring-up console output
   keyboard.json      generated: layout with matrix positions traced from the schematics
@@ -301,8 +302,10 @@ into `rules.mk` and `he_wiring.h`, and it runs on I2C1 (PB6/PB7) at 400 kHz.
 - **Tap switch:** `TP_TAP` (adjust layer, right half) turns clicking by tapping
   off and on, for both profiles. It is saved. The pointer, scrolling and the mouse
   keys are unaffected.
-- **Without a pad:** the thread looks for it five times, a second or so apart, then
-  ends. Booting doesn't wait for it.
+- **Without a pad:** the thread looks for one once a second. Booting doesn't wait for it.
+
+**Trackball module.** Any build finds it by itself, also when you clip it in while the keyboard
+runs, and scales it to match the sensor's angle: [modules.md](../docs/modules.md#in-the-firmware).
 
 **Rotary encoder.** Its two contacts are summed into one of four voltages on
 the left half's last spare mux channel (see
@@ -326,6 +329,7 @@ TPS65 driver and the rotary encoder, no warnings. Rebuilt on 2026-12-22 (QMK
 `8994cbe`, GCC 13.2) with the profiles, trackpad thread and light patterns, and
 on 2026-12-23 with the typing rule for the trackpad and the sensors off in sleep:
 44.6 KB, no warnings; also with the Cirque pad and with `CONSOLE_ENABLE = yes`.
+With the trackball module: 46.0 KB, no warnings.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |

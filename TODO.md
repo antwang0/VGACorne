@@ -290,6 +290,14 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [x] Trackpad as a swappable part (2026-12-23): one fixed bay in the case, one
       connector on the board, and flat plates per pad (`mechanical/trackpad-plates/`).
       Only the firmware depends on the pad.
+- [x] Clip-in modules for the bay (2026-12-23): dock, contact board and trackball sensor board, printed bodies
+      for a 25 mm trackball, the TPS65 and a blank, and firmware that finds them ([modules.md](docs/modules.md)).
+- [ ] Modules, before ordering their boards: get the drawings of the spring pin (YTC1P-4520-01: solder
+      pad, travel) and of the PMW3610's lens (height over the board), and compare them with `Pin` and `Trackball` in
+      `modules.py`. Find the sensor with its lens in stock. Look at the connectors in JLC's preview.
+- [ ] Modules, on the first printed case: does the latch hold and let go, and still after a week? Do all six pins meet
+      their pads? Is the ball, 8 mm above the keycaps, in the hand's way? Then the ball's directions, how much
+      forwards needs scaling (`TRACKBALL_FORWARD`), and whether the pointer drifts when pushed sideways.
 - [ ] Trackpad bay, on the first case: does the pad lose sensitivity at its
       edges, with the aluminium ledge 0.7 mm away? Does removable tape hold the cover,
       and does it come out again? Try a printed cover before paying for glass.
@@ -443,7 +451,7 @@ the hardware checks are in [bring-up.md](docs/bring-up.md).
       the keys (0.87 mm away; `mechanical.LIP`), and how the front chamfer feels
       under the palms (2.0 mm printed, 2.5 in aluminium).
 - [ ] Check recessed boot/reset access, engraved keyboard-link labels on both
-      VGA ports and an interchangeable trackpad blank in the printed case.
+      VGA ports and the blank module in the printed case.
       Consider a replaceable USB-C daughterboard for a future revision.
 
 ### P3 — Configurator

@@ -27,6 +27,8 @@ typedef uint16_t adcsample_t;
 #define C2 34
 #define C3 35
 #define C4 36
+#define B6 22
+#define B7 23
 #define B8 24
 
 typedef struct { int dummy; } ADCConfig;
@@ -67,6 +69,8 @@ uint16_t timer_elapsed(uint16_t since);
 uint32_t timer_read32(void);
 uint32_t timer_elapsed32(uint32_t since);
 void     gpio_set_pin_input_low(pin_t pin);
+void     gpio_set_pin_input_high(pin_t pin);
+void     gpio_write_pin_high(pin_t pin);
 
 // Keycodes and key events. The HE_* ones come in keyboard.json's order.
 enum {

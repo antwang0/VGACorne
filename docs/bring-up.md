@@ -62,6 +62,7 @@ What it comes to: [cost.md](cost.md).
 | Trackpad cover, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | `mechanical/trackpad-plates/trackpad-cover.dxf`. Non-metal, matte/etched top; laser-cut black acrylic works, and a print from the `.stl` will do to start with. Plus **removable** 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | Round Cirque instead of the TPS65 (optional) | 1 | TM040040-2023-302 (I2C), or `-2024-` and remove its R1. Plus: `trackpad-cirque40-plate` and `-back` instead of the cover; the adapter board `fab/vgacorne-cirque-adapter/` (2-layer, 1.6 mm); a 30 mm 6-pin 0.5 mm FFC, contacts on the **same side** (type A); a 50 mm 12-pin 0.5 mm FFC, contacts on **opposite sides** (type B) |
+| Clip-in modules: trackball, trackpad, blank (optional) | | their own [list](modules.md#what-to-order): a dock board, a contact board per module and printed parts |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 | Conductive fabric-over-foam gasket, ~3.2 mm thick | 4 × 10 × 4.5 mm | aluminium case and plate only: under two plate tabs per half ([grounding.md](grounding.md#3-plate)) |
 | Tag-Connect TC2030-CTX-NL cable and an SWD probe (optional) | 1 | only needed if the USB bootloader won't start; plugs onto J2 under the main PCB |
@@ -364,8 +365,7 @@ For the default Azoteq TPS65:
    The strip drops from the connector straight into J5. Check that module pin 4
    (VDDHI) lands on J5's +3V3 pin. The fold decides the order.
 3. With USB plugged in, measure 3.3 V between the module's VDDHI and GND pads.
-4. QMK looks for the pad five times in the first five seconds or so after
-   power-up. If both axes come out
+4. QMK looks for the pad once a second until it finds one. If both axes come out
    reversed, add `AZOTEQ_IQS5XX_ROTATION_180` to the TPS65's `qmk_defines` in
    `trackpad.py` and regenerate (`_90`/`_270` if they come out swapped). Build
    with `CONSOLE_ENABLE = yes` and QMK's `POINTING_DEVICE_DEBUG` to see what the
@@ -395,6 +395,8 @@ For the default Azoteq TPS65:
      layer, right half's bottom row) turns taps off.
 
 ### Swapping the trackpad
+
+This is for a pad that is taped in. [Clip-in modules](modules.md) come out by hand.
 
 1. Unplug USB. Take out the eight screws under the right half, lift the frame just
    far enough to release the FFC at J5, and take it off with the trackpad in it.

@@ -1,7 +1,8 @@
 // Copyright 2026 VGACorne contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The trackpad, read in a thread of its own when its data-ready line says so.
+// The trackpad, read in a thread of its own when its data-ready line says so, or the
+// trackball module in its place. Either may come and go while the keyboard runs.
 #pragma once
 
 #include <stdbool.h>
@@ -9,11 +10,15 @@
 
 #include "quantum.h"
 
+typedef enum { TRACKPAD_NONE, TRACKPAD_PAD, TRACKPAD_BALL } trackpad_kind_t;
+
 typedef struct {
-    bool     found; // it answered at start-up
-    uint32_t reads;
-    uint32_t unready; // of those, made without a sign from the data-ready line
-    uint32_t failed;  // ... and not answered
+    trackpad_kind_t found; // what is there now
+    uint32_t        reads;
+    uint32_t        unready; // of those, made without a sign from the data-ready line
+    uint32_t        failed;  // ... and not answered
+    uint8_t         squal;   // the trackball's sensor: see pmw3610.h
+    uint16_t        shutter;
 } trackpad_stats_t;
 
 // Put the thread in front of QMK's driver. Call before pointing_device_init().

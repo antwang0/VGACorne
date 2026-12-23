@@ -109,8 +109,12 @@ static void print_values(void) {
             faults[he_link_fault()]);
 #    ifdef POINTING_DEVICE_ENABLE
     const trackpad_stats_t pad = trackpad_thread_stats();
-    uprintf("trackpad: %s, %lu reads, %lu without its data-ready line, %lu unanswered\n", pad.found ? "found" : "none",
-            (unsigned long)pad.reads, (unsigned long)pad.unready, (unsigned long)pad.failed);
+    if (pad.found == TRACKPAD_BALL) {
+        uprintf("trackball: %lu reads, surface quality %u, shutter %u\n", (unsigned long)pad.reads, pad.squal, pad.shutter);
+    } else {
+        uprintf("trackpad: %s, %lu reads, %lu without its data-ready line, %lu unanswered\n", pad.found ? "found" : "none",
+                (unsigned long)pad.reads, (unsigned long)pad.unready, (unsigned long)pad.failed);
+    }
 #    endif
     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS; col++) {

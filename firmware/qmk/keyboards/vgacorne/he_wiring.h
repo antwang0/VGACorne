@@ -126,3 +126,4 @@
 #define I2C1_DUTY_CYCLE FAST_DUTY_CYCLE_2
 #define AZOTEQ_IQS5XX_TPS65 // landscape; if both axes come out reversed add AZOTEQ_IQS5XX_ROTATION_180
 #define TRACKPAD_RDY_PIN B8 // high while the pad has data to read, see trackpad_thread.c
+#define TRACKBALL_NCS_PIN B8 // the same line selects the trackball module's sensor, see pmw3610.c

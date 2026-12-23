@@ -25,7 +25,7 @@ symbol/footprint libraries; an older 10.0 reports satellite U5 as a mismatch (ov
 | `pcbs` | `kicad/*/…kicad_pcb` | **only with `--force`**, and never a routed board: on those it only copies values, fields and DNP flags from `circuits.py`, and refuses while the schematic is out of date with it |
 | `firmware` | libhmk `keyboard.json` per module; QMK `keyboard.json`, `he_wiring.h`, `rules.mk` | yes: traced from the schematics |
 | `mechanical` | `mechanical/*.dxf` (+ `.svg` previews), FR4 plate boards | yes |
-| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` and `mechanical/palm-rests/` (STEP + `.stl` per half and angle), `mechanical/trackpad-plates/`, plus `mechanical/case-*.svg` previews, after a fit check | yes |
+| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` and `mechanical/palm-rests/` (STEP + `.stl` per half and angle), `mechanical/trackpad-plates/`, `mechanical/modules/` (the clip-in modules' printed parts), plus `mechanical/case-*.svg` previews, after a fit check | yes |
 | `bom` | `bom/*.csv` from the schematics | yes |
 | `fab` | `fab/<board>/`: JLC Gerber/drill zip, BOM and CPL (git-ignored), after DRC with schematic parity passes on every board | yes |
 | `check` | nothing | — |
@@ -47,10 +47,13 @@ because they're read back from the schematics.
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - which conductor of the round Cirque's two cables meets which pin, from where the connectors
   lie on the main board, the adapter and Cirque's drawing
+- the clip-in modules' boards: every signal from J5 through the dock's pins and the module's
+  pads to the TPS65 or the ball's sensor, and holes and outlines where the printed parts have them
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
 - the 3D case's fit check, the tent wedges' and palm rests' screws and feet,
-  that every trackpad and the Cirque's cable adapter fit the bay, that
+  that every trackpad and the Cirque's cable adapter fit the bay, that each clip-in
+  module goes in, holds and comes out, that
   the CAD kernel built each part soundly, and that the STEP files are current
   (needs build123d 0.14.0: 0.15.0 fails on the left frame's 1.5 mm round)
 
@@ -111,7 +114,8 @@ thermal spokes (tracks fence off its patch of pour) gets a solid connection and
 a via of its own.
 
 Route on a copy, then copy the board back and run `generate.py check`. Every
-board is routed this way, except the Cirque adapter, whose few tracks `vgacorne/pcb.py` draws itself. The main board only routed completely once the parts
+board is routed this way, except the Cirque adapter, whose few tracks `vgacorne/pcb.py` draws itself, and
+the clip-in modules' three boards: `vgacorne/maze.py` routes those while they are built, the same way every time. The main board only routed completely once the parts
 beside the module were spread out (`LINK_GAP` in `vgacorne/pcb.py`, 1.0 mm
 between courtyards instead of 0.15 mm): packed tight, every router tried left
 1–11 connections open in that cluster, Freerouting 2.4.1 and 2.5.0 alike, and
@@ -164,7 +168,7 @@ parts not listed fall back to a turn by package (SOT-23 180, SOIC/TSSOP/QFP
 270, anything else 0). Bottom parts get JLC's bottom-side angle, 180 minus
 KiCad's, before the correction. Still look over the hall sensors, the LQFP,
 the USB-C socket J1, the FFC connector J5 (and J1/J2 on the Cirque adapter: J2's correction is
-taken over from J5's), the encoder ENC1 and the modules'
+taken over from J5's), J1 and J2 on the clip-in modules' boards, their JST-SH sockets (`C160405`, also taken over), the encoder ENC1 and the modules'
 LED D1 (anode towards the pin-1 edge) in JLC's placement preview
 before paying.
 
@@ -195,7 +199,7 @@ constants at the top of the script.
 |---|---|
 | `vgacorne/geometry.py` | Corne v4 key positions, `MAIN_SIDE`, the left half's mouse column and rotary encoder, PCB outline, VGA bay, USB ear, MCU module and pad tongue, standoffs, anchors |
 | `vgacorne/trackpad.py` | the optional trackpad: `BAY` (the opening in the case and J5, the same for every pad), `PADS` (Azoteq TPS65, Cirque TM040040), `MODEL` and `CIRQUE_ADAPTER` (where the cable adapter and its connectors lie) |
-| `vgacorne/circuits.py` | the six circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules, cable adapter for the round Cirque), `SENSOR`, mux channels, the VGA, link and module pinouts |
+| `vgacorne/circuits.py` | the six circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules, cable adapter for the round Cirque) and the clip-in modules' three, `SENSOR`, mux channels, the VGA, link and module pinouts |
 | `vgacorne/schematic.py` | label-based `.kicad_sch` writer (library symbols embedded and flattened) |
 | `vgacorne/pcb.py` | pcbnew placement: per-key clusters, muxes, MCU, connectors, collision-aware auto-placer |
 | `vgacorne/firmware.py` | netlist tracer → libhmk `keyboard.json`, default keymap |
@@ -205,6 +209,8 @@ constants at the top of the script.
 | `vgacorne/tent.py` | the printable tent wedges, 5, 10 and 15° per half |
 | `vgacorne/palm.py` | the printable palm rests, flat and for each wedge |
 | `vgacorne/padplate.py` | the flat plates that hold a trackpad in its bay |
+| `vgacorne/modules.py`, `module3d.py` | the clip-in modules ([guide](../docs/modules.md)): dimensions, and the printed parts with their fit check |
+| `vgacorne/maze.py` | the router for the clip-in modules' boards |
 | `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff and pigtail-pad footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |

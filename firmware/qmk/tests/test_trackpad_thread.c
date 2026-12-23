@@ -12,16 +12,17 @@
 #ifdef POINTING_DEVICE_DRIVER_azoteq_iqs5xx
 #    include "drivers/sensors/azoteq_iqs5xx.h"
 #endif
+#include "pmw3610.h"
 #include "trackpad_thread.h"
 
 void trackpad_thread_step(void);
-bool trackpad_thread_find(void);
+trackpad_kind_t trackpad_thread_find(void);
 
 // --- the pad, and ChibiOS around it ------------------------------------------
 #define CYCLE 10 // ms between readings
 #define WINDOW 6 // ms it waits to be read
 static uint32_t now, slept;
-static bool     locked, rdy_works = true, rdy_stuck, rdy_enabled, fitted = true;
+static bool     locked, rdy_works = true, rdy_stuck, rdy_enabled, fitted = true, dead_pad;
 static uint32_t taken = UINT32_MAX;   // the cycle that was read last
 static int      failures, refused, inits;
 static uint8_t  finger_buttons;       // what the pad reports ...
@@ -60,8 +61,20 @@ void chThdSleepMilliseconds(uint32_t ms) {
 }
 void chSysLock(void) { failures += locked, locked = true; }
 void chSysUnlock(void) { failures += !locked, locked = false; }
-void     gpio_set_pin_input_low(pin_t pin) { (void)pin; }
+void palDisableLineEvent(pin_t line) { rdy_enabled &= line != TRACKPAD_RDY_PIN; }
+static bool pulled_down; // the data-ready line
+void     gpio_set_pin_input_low(pin_t pin) { pulled_down |= pin == TRACKPAD_RDY_PIN; }
+void     gpio_set_pin_input_high(pin_t pin) { pulled_down &= pin != TRACKPAD_RDY_PIN; }
 uint32_t timer_read32(void) { return now; }
+// No trackball here: test_trackball.c has one.
+I2CDriver I2CD1;
+void     i2cStop(I2CDriver *d) { (void)d, failures++; }
+void     palSetLineMode(pin_t pin, int mode) { (void)pin, (void)mode; }
+int      gpio_read_pin(pin_t pin) { return pin == TRACKPAD_RDY_PIN && fitted; } // the pad drives it, whichever way it is pulled
+void     wait_us(uint32_t us) { (void)us; }
+bool     pmw3610_start(uint16_t cpi) { (void)cpi; return failures++, false; }
+bool     pmw3610_read(pmw3610_motion_t *m) { (void)m; return failures++, false; }
+uint16_t pmw3610_set_cpi(uint16_t cpi) { return failures++, cpi; }
 static uint8_t mods;
 uint8_t        get_mods(void) { return mods; }
 
@@ -70,7 +83,7 @@ uint8_t        get_mods(void) { return mods; }
 static int            init_outside; // the pad asked while it wasn't listening
 static bool           stock_init(void) {
     init_outside += fitted && rdy_works && !window_open();
-    return inits++, fitted;
+    return inits++, fitted && !dead_pad;
 }
 static report_mouse_t stock_report(report_mouse_t old) {
     report_mouse_t r = {.buttons = old.buttons};
@@ -153,10 +166,11 @@ int main(void) {
     trackpad_thread_setup();
     CHECK(pointing_device_driver != &stock, "the thread stands in for QMK's driver");
     CHECK(pointing_device_driver->init() && thread && thread_priority > NORMALPRIO && inits == 0, "start-up: only starts the thread, above the main loop");
+    CHECK(!pulled_down, "the trackball's select line isn't pulled low before it is known that a pad is there");
     CHECK(main_loop().x == 0 && !trackpad_thread_stats().found, "before the pad is found: nothing moves");
 
     now = 1008; // not listening just now
-    CHECK(trackpad_thread_find() && trackpad_thread_stats().found && inits == 1 && !init_outside, "the pad is found, asked while it listens");
+    CHECK(trackpad_thread_find() == TRACKPAD_PAD && trackpad_thread_stats().found == TRACKPAD_PAD && pulled_down && inits == 1 && !init_outside, "the pad is found, asked while it listens");
     CHECK(pointing_device_driver->get_cpi() == 600, "its resolution is read while it listens");
 
     // A second of steady movement.
@@ -335,14 +349,15 @@ int main(void) {
     taken               = UINT32_MAX;
     const uint32_t dead = trackpad_thread_stats().reads, t0 = now;
     finger_buttons      = 0;
-    for (rdy_stuck = true; now - t0 < 30000;) {
+    for (rdy_stuck = dead_pad = true; now - t0 < 30000;) {
         while (window_open()) now++; // never a moment it would answer
         trackpad_thread_step();
     }
     CHECK(main_loop().buttons == 0, "a pad that is gone lets go of the button");
-    CHECK(trackpad_thread_stats().reads - dead < 50, "a pad that stopped answering is asked once a second");
+    CHECK(trackpad_thread_stats().reads - dead < 50, "a pad that stopped answering is looked for once a second");
+    CHECK(!trackpad_thread_stats().found && !pulled_down, "and counts as gone");
     CHECK(trackpad_thread_stats().failed == (uint32_t)refused && refused > 10, "and those reads are counted, for HE_DBG");
-    rdy_stuck = false, rdy_works = true;
+    rdy_stuck = dead_pad = false, rdy_works = true;
     steps(3000);
     CHECK(moved(200) >= 5 * 15, "and works again when it does");
 #endif
@@ -351,8 +366,13 @@ int main(void) {
     // No pad fitted.
     fitted = false;
     inits  = 0;
+    CHECK(!trackpad_thread_find() && !trackpad_thread_stats().found, "no pad: none is found");
     const uint32_t start = now;
-    CHECK(!trackpad_thread_find() && inits == 5 && now - start < 10000, "no pad: a few tries, then the thread ends");
+    while (now - start < 10000) trackpad_thread_step();
+    CHECK(inits >= 7 && inits <= 11, "and it is looked for once a second");
+    fitted = true;
+    steps(2500);
+    CHECK(trackpad_thread_stats().found == TRACKPAD_PAD && moved(200) > 0, "one that is plugged in later works");
 
     printf("all passed\n");
     return 0;

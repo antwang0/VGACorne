@@ -22,7 +22,8 @@ echo "--- settings and profiles"; build_run "$kb" test_he_config he_config.c he_
 echo "--- status LED"; build_run "$kb" test_status_led status_led.c
 echo "--- trackpad thread, another pad"; build_run "$kb" test_trackpad_thread trackpad_thread.c
 echo "--- trackpad thread, the Azoteq"; flags=-DPOINTING_DEVICE_DRIVER_azoteq_iqs5xx
-build_run "$kb" test_trackpad_thread trackpad_thread.c; flags=
+build_run "$kb" test_trackpad_thread trackpad_thread.c
+echo "--- trackball module"; build_run "$kb" test_trackball trackpad_thread.c pmw3610.c; flags=
 
 # The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored,
 # and its filter and setting floors (as circuits.SENSOR would generate them).

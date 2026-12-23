@@ -62,6 +62,7 @@ MODULE_NETCLASSES = [
 # Net names from local labels carry the sheet path ("/HE_C0R0"); power symbols don't ("GND").
 PATTERNS = [
     ("Power", "GND"), ("Power", "+*"), ("Power", "VBUS"), ("Power", "/+5V_LINK"), ("Power", "/LINK_5V_F"),
+    ("Power", "/+3V3_MOD"), ("Power", "/V_RAMP"),
     ("USB", "/USB_*"),
     ("Analog", "/HE_*"), ("Analog", "/ADC_*"), ("Analog", "/MUX_[ABC]"), ("Analog", "/OPA_*"),
     ("Analog", "/LINK_[ABC]"), ("Analog", "/ENC"),

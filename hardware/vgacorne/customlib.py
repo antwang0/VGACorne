@@ -8,8 +8,10 @@
   a separate SOT-23 on B.Cu directly under the switch centre. Also the MCU
   module's castellated edge and the matching landing pads on the main PCB, the
   VGA socket's footprint adapted to the Amphenol part, the grounded M2 plate
-  standoff, the case-grounding spring finger (docs/grounding.md) and a 12-pin
-  FFC connector for the round Cirque's adapter.
+  standoff, the case-grounding spring finger (docs/grounding.md), a 12-pin
+  FFC connector for the round Cirque's adapter, and for the clip-in modules the
+  trackball's sensor, the dock's spring pin and the pads it presses on.
+* ``PMW3610DM-SUDU`` -- the trackball's sensor.
 * ``RotaryEncoder_SH`` -- KiCad's RotaryEncoder with a pin for the mounting
   legs, so the knob's frame can be grounded.
 """
@@ -126,10 +128,44 @@ def rotary_encoder_sh_symbol() -> list:
     return node
 
 
+# The trackball's sensor, PixArt PMW3610DM-SUDU: (number, name, electrical type)
+PMW3610_PINS = [
+    (1, "+VCSEL", "passive"), (2, "SDIO", "bidirectional"), (3, "SCLK", "input"), (4, "NC", "no_connect"),
+    (5, "NCS", "input"), (6, "VDDIO", "power_in"), (7, "NRESET", "input"), (8, "MOTION", "output"),
+    (9, "VCP", "passive"), (10, "PASS_T", "passive"), (11, "GND", "power_in"), (12, "CP", "passive"),
+    (13, "CN", "passive"), (14, "VDD", "power_in"), (15, "XYLASER", "passive"), (16, "-VCSEL", "passive"),
+]
+PMW3610_NAME = "PMW3610DM-SUDU"
+
+
+def pmw3610_symbol() -> list:
+    w, top = 12.7, 8.89
+    body = []
+    for n, name, et in PMW3610_PINS:
+        left = n <= 8
+        y = top - ((n - 1) if left else (16 - n)) * 2.54
+        body.append(S("pin", Sym(et), Sym("line"), S("at", -w - 2.54 if left else w + 2.54, y, 0 if left else 180),
+                      S("length", 2.54), S("name", name, FONT), S("number", str(n), FONT)))
+    rect = S("rectangle", S("start", -w, top + 2.54), S("end", w, top - 7 * 2.54 - 2.54),
+             S("stroke", S("width", 0.254), S("type", Sym("default"))), S("fill", S("type", Sym("background"))))
+    return S("symbol", PMW3610_NAME,
+             S("exclude_from_sim", Sym("no")), S("in_bom", Sym("yes")), S("on_board", Sym("yes")),
+             _prop("Reference", "U", -w, top + 3.81), _prop("Value", PMW3610_NAME, 0, top + 3.81),
+             _prop("Footprint", f"vgacorne:{PMW3610_NAME}", 0, -15.24, True),
+             _prop("Datasheet", PMW3610_DATASHEET, 0, -17.78, True),
+             _prop("Description", "PixArt low-power laser motion sensor, 1.8 V, 3-wire SPI; needs an LM18-LSI lens", 0, 0, True),
+             S("symbol", f"{PMW3610_NAME}_0_1", rect), S("symbol", f"{PMW3610_NAME}_1_1", *body),
+             S("embedded_fonts", Sym("no")))
+
+
+PMW3610_DATASHEET = ("https://atta.szlcsc.com/upload/public/pdf/source/20250805/"
+                     "5683F7E84178FEFE1E76BD4C4B33C995.pdf")
+
+
 def write_symbol_lib() -> Path:
     LIB_DIR.mkdir(parents=True, exist_ok=True)
     lib = S("kicad_symbol_lib", S("version", 20241209), S("generator", "vgacorne"),
-            S("generator_version", "1.0"), at32_symbol(), rotary_encoder_sh_symbol())
+            S("generator_version", "1.0"), at32_symbol(), rotary_encoder_sh_symbol(), pmw3610_symbol())
     path = LIB_DIR / "vgacorne.kicad_sym"
     path.write_text(dumps(lib) + "\n")
     return path
@@ -297,6 +333,71 @@ def wire_pads_footprint(n: int = 10, pitch: float = 1.6) -> tuple[str, list]:
     return name, fp
 
 
+def _header(name: str, descr: str, tags: str, attr: str, ref_y: float, *more: str) -> list:
+    return S("footprint", name, S("version", 20241229), S("generator", "vgacorne"),
+             S("generator_version", "1.0"), S("layer", "F.Cu"), S("descr", descr), S("tags", tags),
+             _text_prop("Reference", "REF**", 0, ref_y, "F.SilkS"),
+             _text_prop("Value", name, 0, -ref_y, "F.Fab", hidden=True),
+             _text_prop("Footprint", "", 0, 0, "F.Fab", hidden=True),
+             _text_prop("Datasheet", "", 0, 0, "F.Fab", hidden=True),
+             _text_prop("Description", "", 0, 0, "F.Fab", hidden=True),
+             S("attr", Sym(attr), *(Sym(m) for m in more)))
+
+
+def pmw3610_footprint() -> tuple[str, list]:
+    """PixArt's Fig. 5, seen from the sensor's side of the board, round its optical centre.
+    The lens comes through the cutout from the other side."""
+    name = PMW3610_NAME
+    fp = _header(name, "PixArt PMW3610DM-SUDU with an LM18-LSI lens: 16 pins in two rows 10.7 mm apart, 1.78 mm pitch, "
+                 "and a 16.96 x 8.6 mm cutout. 0, 0 is the optical centre. " + PMW3610_DATASHEET,
+                 "optical motion sensor trackball mouse", "through_hole", -7.2)
+    x0, x1, y = -11.0, 5.96, 4.3
+    for a, b in (((x0, -y), (x1, -y)), ((x1, -y), (x1, y)), ((x1, y), (x0, y)), ((x0, y), (x0, -y))):
+        fp.append(_line(*a, *b, "Edge.Cuts", 0.1))
+    fp.append(_rect(-10.6, -5.45, 5.6, 5.45, "F.Fab", 0.1))
+    fp.append(_rect(-11.3, -6.15, 6.26, 6.15, "F.CrtYd"))
+    fp.append(_rect(-11.3, -4.6, 6.26, 4.6, "B.CrtYd"))
+    fp.append(_line(4.4, -5.9, 4.4, -4.8, "F.SilkS"))  # beside pin 1
+    fp.append(_line(-0.5, 0, 0.5, 0, "Dwgs.User", 0.1))
+    fp.append(_line(0, -0.5, 0, 0.5, "Dwgs.User", 0.1))
+    for n, *_ in PMW3610_PINS:
+        x, py = (3.18 - 1.78 * (n - 1), -5.35) if n <= 8 else (2.29 - 1.78 * (16 - n), 5.35)
+        fp.append(S("pad", str(n), Sym("thru_hole"), Sym("rect" if n == 1 else "circle"), S("at", round(x, 3), py),
+                    S("size", 1.1, 1.1), S("drill", 0.7), S("layers", "*.Cu", "*.Mask"),
+                    S("remove_unused_layers", Sym("no")), S("uuid", _uid())))
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
+def spring_pin_footprint() -> tuple[str, list]:
+    """One of the dock's spring pins (modules.Pin)."""
+    from .modules import PIN
+    name, r = f"SpringPin_{PIN.mpn}", PIN.pad / 2
+    fp = _header(name, f"YIYUAN {PIN.mpn} spring-loaded pin, SMD: {PIN.free:g} mm tall, {PIN.work:g} pressed", "pogo pin spring contact",
+                 "smd", -r - 1.0)
+    fp.append(_circle(PIN.barrel / 2, "F.Fab", 0.1))
+    fp.append(_circle(r + 0.25, "F.CrtYd"))
+    fp.append(S("pad", "1", Sym("smd"), Sym("circle"), S("at", 0, 0), S("size", PIN.pad, PIN.pad),
+                S("layers", "F.Cu", "F.Mask", "F.Paste"), S("uuid", _uid())))
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
+def contact_pads_footprint() -> tuple[str, list]:
+    """The bare pads under a module that the spring pins press on."""
+    from .modules import BOARD, DOCK
+    n, pitch, (w, h) = len(DOCK.pins), DOCK.pitch, BOARD.pad
+    name = f"ContactPads_1x{n:02d}_P{pitch:g}mm"
+    fp = _header(name, f"{n} bare pads {w:g} x {h:g} mm for spring pins. Order the board with gold (ENIG)", "contact pad spring pin",
+                 "smd", -h / 2 - 1.2, "exclude_from_pos_files", "exclude_from_bom")
+    fp.append(_rect(-(n - 1) * pitch / 2 - w / 2 - 0.1, -h / 2 - 0.1, (n - 1) * pitch / 2 + w / 2 + 0.1, h / 2 + 0.1, "F.CrtYd"))
+    for i in range(n):
+        fp.append(S("pad", str(i + 1), Sym("smd"), Sym("roundrect"), S("at", round((i - (n - 1) / 2) * pitch, 3), 0), S("size", w, h),
+                    S("layers", "F.Cu", "F.Mask"), S("roundrect_rratio", 0.15), S("uuid", _uid())))
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
 MODULE_PITCH = 1.27
 MODULE_PADS = 12        # per edge; odd pins along the top edge, even along the bottom
 CASTELLATION_DRILL = 0.6
@@ -444,6 +545,9 @@ def write_footprints() -> Path:
     (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
     name, text = ffc_footprint()
     (pretty / f"{name}.kicad_mod").write_text(text)
+    for make in (pmw3610_footprint, spring_pin_footprint, contact_pads_footprint):
+        name, fp = make()
+        (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
     return pretty
 
 

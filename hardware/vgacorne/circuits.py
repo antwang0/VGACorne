@@ -11,6 +11,8 @@
 * ``module_*``  -- the castellated MCU modules, soldered onto the main PCB.
 * ``cirque_adapter`` -- only with the round Cirque trackpad: joins the cable from
                    the main PCB's J5 to the pad's own.
+* ``bay_*``     -- the clip-in modules (modules.py): the dock on the tray's floor,
+                   the contact board in every module, the trackball's sensor.
 
 Only the main half has a microcontroller. The satellite's three mux outputs
 travel to the MCU's ADC over the VGA cable's three 75-ohm coax pairs; the three
@@ -23,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .geometry import MAIN_SIDE, MODULE_SIZE, SATELLITE_SIDE, all_keys, frame_keys
+from .modules import BALL, BOARD, DOCK, PIN
 from .trackpad import BAY, CIRQUE_ADAPTER
 from .schematic import Circuit, Part
 
@@ -102,6 +105,7 @@ C0603 = "Capacitor_SMD:C_0603_1608Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
 MUX_FP = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 JST10_FP = "Connector_JST:JST_SH_SM10B-SRSS-TB_1x10-1MP_P1.00mm_Horizontal"
+SH6_FP = "Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal"
 PTC_FP = "Fuse:Fuse_0805_2012Metric"
 
 # JST-SH link cable pinout -- identical on main, satellite and daughterboard.
@@ -764,5 +768,109 @@ def cirque_adapter() -> Circuit:
                    notes, paper="A4")
 
 
+# ---------------------------------------------------------------------------
+# Clip-in modules for the trackpad's bay (modules.py)
+# ---------------------------------------------------------------------------
+
+def _from_j5() -> dict[str, str]:
+    """The pins of a connector that faces J5 or a TPS65 straight across a cable: numbered the other way round."""
+    n = max(int(k) for k in BAY.j5_pins if k.isdigit())
+    return {**{str(n + 1 - int(k)): net for k, net in BAY.j5_pins.items() if k.isdigit()}, "MP": "GND"}
+
+
+def bay_dock() -> Circuit:
+    """On the tray's floor: J5's cable to the spring pins a module presses on."""
+    d, supply = DOCK, "+3V3_MOD"
+    p = [
+        Part("J1", "Connector_Generic_MountingPin:Conn_01x06_MountingPin", "To J5", BAY.j5_fp, _from_j5(), "conn",
+             fields={"MPN": BAY.j5_mpn},
+             description=f"{d.j1_cable[0]} mm 6-pin 0.5 mm FFC, bare on the {d.j1_cable[1]} (type A), to J5 on the main PCB. "
+                         "Numbered the other way round from J5: 1 here is 6 there"),
+        Part("F1", "Device:Polyfuse_Small", "0.1A PTC", PTC_FP, {"1": "+3V3", "2": supply}, "conn",
+             fields={"MPN": "SMD0805-010"},
+             description="0.1 A hold, 0.3 A trip: whatever touches the pins while no module covers them can't pull the supply down"),
+        C("C1", "100n", supply, "GND", "conn"),
+        *[Part(f"P{i + 1}", "Connector_Generic:Conn_01x01", supply if net == "+3V3" else net, f"vgacorne:SpringPin_{PIN.mpn}",
+               {"1": supply if net == "+3V3" else net}, "pins", fields={"MPN": PIN.mpn}, in_bom=True,
+               description="Spring-loaded pin") for i, net in enumerate(d.pins)],
+    ]
+    blocks = [("conn", "Cable from the main PCB's J5, bottom contact", (20.32, 38.1), 190),
+              ("pins", "Spring pins, in the order a module meets them", (20.32, 110.0), 190)]
+    notes = [("Lies on the floor of the right tray's hollow. A module swings down on its outer edge, so ground\n"
+              "touches first and the supply last. The bus's pull-ups, series resistors and ESD clamps are at J5.",
+              (20.32, 165.0))]
+    return Circuit("vgacorne-bay-dock", "VGACorne - dock for the clip-in modules", REV, p, blocks, notes, paper="A4")
+
+
+def bay_contacts() -> Circuit:
+    """In every module: the pads the spring pins press on, and a connector for what the module carries."""
+    m = BOARD
+    p = [
+        Part("P1", "Connector_Generic:Conn_01x06", "Spring pins",
+             f"vgacorne:ContactPads_1x{len(DOCK.pins):02d}_P{DOCK.pitch:g}mm",
+             {str(i + 1): net for i, net in enumerate(DOCK.pins)}, "pins", in_bom=False,
+             description="Bare gold pads underneath, for the dock's spring pins"),
+        Part("J2", "Connector_Generic_MountingPin:Conn_01x06_MountingPin", "To a TPS65", BAY.j5_fp, _from_j5(), "conn",
+             fields={"MPN": BAY.j5_mpn},
+             description=f"{m.pad_cable[0]} mm 6-pin 0.5 mm FFC, bare on {m.pad_cable[1]} (type B), to the TPS65's J1. "
+                         "Numbered the other way round from the pad: 1 here is 6 there"),
+        Part("J3", "Connector_Generic_MountingPin:Conn_01x06_MountingPin", "To a sensor board", SH6_FP,
+             {**{str(i + 1): net for i, net in enumerate(m.j3_pins)}, "MP": "GND"}, "conn", fields={"MPN": "SM06B-SRSS-TB"},
+             description="100 mm 6-pin JST-SH cable wired 1:1, to the trackball's sensor board or anything else with I2C"),
+        C("C1", "1u", "+3V3", "GND", "conn", fp=C0603),
+        *[Part(ref, "Mechanical:MountingHole", "M2", "MountingHole:MountingHole_2.2mm_M2", {}, "conn", in_bom=False)
+          for ref in ("H1", "H2")],
+    ]
+    blocks = [("pins", "Contacts underneath", (20.32, 38.1), 190), ("conn", "Connectors on top: fit the one the module needs",
+                                                                    (20.32, 95.0), 190)]
+    notes = [("The same board in every module. Order it with gold (ENIG): the pins press on its bare pads.", (20.32, 165.0))]
+    return Circuit("vgacorne-bay-contacts", "VGACorne - contact board of a clip-in module", REV, p, blocks, notes, paper="A4")
+
+
+def bay_ball() -> Circuit:
+    """The trackball's sensor board. PMW3610 datasheet, Fig. 6, with its supplies made from 3.3 V."""
+    cable = {str(i + 1): net for i, net in enumerate(BOARD.j3_pins)}
+    p = [
+        Part("J1", "Connector_Generic_MountingPin:Conn_01x06_MountingPin", "To the contact board", SH6_FP,
+             {**cable, "MP": "GND"}, "conn", fields={"MPN": "SM06B-SRSS-TB"},
+             description="100 mm 6-pin JST-SH cable wired 1:1, to J3 on the contact board"),
+        Part("U1", "vgacorne:PMW3610DM-SUDU", "PMW3610DM-SUDU", "vgacorne:PMW3610DM-SUDU",
+             {"1": "VCSEL_P", "10": "VCSEL_P", "15": "VCSEL_N", "16": "VCSEL_N", "2": "I2C_SDA", "3": "I2C_SCL", "5": "I2C_RDY",
+              "6": "+3V0", "7": "NRESET", "9": "VCP", "11": "GND", "12": "CP", "13": "CN", "14": "+1V8"}, "sensor",
+             fields={"MPN": "PMW3610DM-SUDU"},
+             description=f"With its LM18-LSI lens from the other side, {BALL.lens_gap:g} mm from the ball. Its 3-wire SPI uses the "
+                         "trackpad's lines: SCL is SCLK, SDA is SDIO, RDY is NCS"),
+        R("R1", "220k", "I2C_RDY", "+3V0", "sensor",
+          description="Not selected unless the MCU pulls NCS low. Weaker than the MCU's own pull-down, which tells the "
+                      "firmware that nothing drives the line"),
+        R("R2", "100k", "NRESET", "+3V0", "sensor", description="With C1: lets go of the reset ~10 ms after the supplies are up"),
+        C("C1", "100n", "NRESET", "GND", "sensor"),
+        C("C2", "100n", "CP", "CN", "sensor", description="Charge pump: X7R, within 5 mm of the pins"),
+        C("C3", "10u", "VCP", "GND", "sensor", fp=C0805, fields={"MPN": "GRM21BR71A106KA73L"},
+          description="Charge pump's output: X7R, within 5 mm of the pin"),
+        C("C4", "10n", "VCP", "GND", "sensor"),
+        C("C5", "10n", "VCSEL_P", "GND", "sensor"),
+        C("C6", "100n", "+1V8", "GND", "sensor"), C("C7", "4.7u", "+1V8", "GND", "sensor", fp=C0603),
+        C("C8", "100n", "+3V0", "GND", "sensor"),
+        Part("U2", "Regulator_Linear:XC6206PxxxMR", "XC6206P302MR", "Package_TO_SOT_SMD:SOT-23",
+             {"3": "+3V3", "2": "+3V0", "1": "GND"}, "supply", fields={"MPN": "XC6206P302MR"},
+             description="3.0 V for the sensor's I/O, which is only good for 3.3 V: the keyboard's 3.3 V may be a little more"),
+        C("C9", "1u", "+3V3", "GND", "supply", fp=C0603), C("C10", "1u", "+3V0", "GND", "supply", fp=C0603),
+        R("R3", "100", "+3V0", "V_RAMP", "supply",
+          description="With C11: brings the 1.8 V up in about 2 ms. The sensor wants at least 1 ms"),
+        C("C11", "22u", "V_RAMP", "GND", "supply", fp=C0805),
+        Part("U3", "Regulator_Linear:XC6206PxxxMR", "XC6206P182MR", "Package_TO_SOT_SMD:SOT-23",
+             {"3": "V_RAMP", "2": "+1V8", "1": "GND"}, "supply", fields={"MPN": "XC6206P182MR"}, description="1.8 V for the sensor"),
+        *[Part(ref, "Mechanical:MountingHole", "M2", "MountingHole:MountingHole_2.2mm_M2", {}, "conn", in_bom=False)
+          for ref in ("H1", "H2")],
+    ]
+    blocks = [("conn", "Cable", (20.32, 38.1), 90), ("sensor", "Sensor", (120.0, 38.1), 160),
+              ("supply", "Supplies", (20.32, 110.0), 90)]
+    notes = [("Screwed to the side of the ball's cup, sensor away from the ball. Paper under it sets the lens 2.4 mm from the ball.",
+              (20.32, 180.0))]
+    return Circuit("vgacorne-bay-ball", "VGACorne - trackball sensor board", REV, p, blocks, notes, paper="A4")
+
+
 BOARDS = {"main": main, "satellite": satellite, "link": link,
-          "module_at32": module_at32, "module_f446": module_f446, "cirque_adapter": cirque_adapter}
+          "module_at32": module_at32, "module_f446": module_f446, "cirque_adapter": cirque_adapter,
+          "bay_dock": bay_dock, "bay_contacts": bay_contacts, "bay_ball": bay_ball}

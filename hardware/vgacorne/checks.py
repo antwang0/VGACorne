@@ -270,6 +270,127 @@ def cirque_adapter() -> bool:
     return not bad
 
 
+def bay_modules() -> bool:
+    """The clip-in modules' boards: every signal from J5 to the part that uses it, by
+    where things lie on the boards, and the boards against the plastic round them."""
+    import pcbnew
+    from shapely.geometry import Point, Polygon
+    from . import modules as mod
+    from .customlib import PMW3610_PINS
+
+    def load(board: str):
+        pcb = pcbnew.LoadBoard(str(KICAD / board / f"vgacorne-{board.replace('_', '-')}.kicad_pcb"))
+        return pcb, {f.GetReference(): f for f in pcb.GetFootprints()}
+
+    def mm(p) -> tuple[float, float]:
+        return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+
+    def pads(fp) -> dict:
+        """{number: (x, y, signal)}. TP_ is the main PCB's side of the bus's series
+        resistors, _MOD what the dock's fuse lets through."""
+        return {p.GetNumber(): (*mm(p.GetPosition()), p.GetNetname().removeprefix("/").replace("TP_", "I2C_").replace("_MOD", ""))
+                for p in fp.Pads() if p.GetNumber() not in ("", "MP")}
+
+    def mouth(fp) -> tuple[int, int]:
+        turn = fp.GetOrientation().AsRadians()  # at 0 it faces +y
+        return round(math.sin(turn)), round(math.cos(turn))
+
+    bad = []
+    main, dock, cont, ball = load("main")[1], load("bay_dock"), load("bay_contacts"), load("bay_ball")
+    j5 = pads(main["J5"])
+    # Both cables run straight, so a conductor keeps its x. J5 is wired like the TPS65's
+    # own connector, which lies right over it with the same mouth: the fold of its usual
+    # cable keeps the x too. So J5 stands in for the pad as well.
+    for fp, what in ((dock[1]["J1"], "the dock's J1"), (cont[1]["J2"], "the contact board's J2")):
+        there = pads(fp)
+        for n, (x, _, sig) in j5.items():
+            got = next((s for a, _, s in there.values() if abs(a - x) < 0.1), "nothing")
+            if got != sig:
+                bad.append(f"{sig} meets {got} at {what}")
+        if (mouth(main["J5"]), mouth(fp)) != ((0, 1), (0, -1)) or fp.GetLayer() != pcbnew.F_Cu:
+            bad.append(f"{what} is turned the wrong way")
+    if (mod.DOCK.j1_cable[1], mod.BOARD.pad_cable[1]) != ("same side", "opposite sides"):
+        bad.append("a cable is bare on the wrong side")  # J1 faces up like J5; the pad's connector faces down
+    # Spring pins under their pads, supply last: a module comes down from the outer side
+    p1 = pads(cont[1]["P1"])
+    if cont[1]["P1"].GetLayer() != pcbnew.B_Cu or any(dock[1][f"P{n}"].GetLayer() != pcbnew.F_Cu for n in p1):
+        bad.append("pins and pads don't face each other")
+    for n, (x, y, sig) in p1.items():
+        a, b, got = pads(dock[1][f"P{n}"])["1"]
+        if math.dist((a, b), (x, y)) > 0.05 or got != sig:
+            bad.append(f"pin {n} ({got}) isn't under the pad for {sig}")
+    order = [s for _, _, s in sorted(p1.values(), key=lambda p: math.dist(p[:2], mod.place_point(-60, p1["1"][1])))]
+    if order[0] != "GND" or order[-1] != "+3V3":
+        bad.append("ground must touch first and the supply last")
+    # The JST-SH cable goes pin to pin; one made crossed over must not short the supply
+    j3, j1 = ({n: s for n, (_, _, s) in pads(fp).items()} for fp in (cont[1]["J3"], ball[1]["J1"]))
+    if j3 != j1:
+        bad.append("the sensor board's cable: J3 and J1 differ")
+    if any({s, j1[str(7 - int(n))]} == {"GND", "+3V3"} for n, s in j3.items()):
+        bad.append("a crossed cable to the sensor board would short the supply")
+    u1 = pads(ball[1]["U1"])
+    names = {name: u1[str(n)][2] for n, name, _ in PMW3610_PINS}
+    for name, sig in (("SCLK", "I2C_SCL"), ("SDIO", "I2C_SDA"), ("NCS", "I2C_RDY"), ("GND", "GND"), ("VDD", "+1V8"), ("VDDIO", "+3V0")):
+        if names[name] != sig:
+            bad.append(f"the sensor's {name} is on {names[name] or 'nothing'}")
+    # The boards are drawn once: do they still match modules.py, which the plastic is made from?
+    def outline(pcb) -> Polygon:
+        s = pcbnew.SHAPE_POLY_SET()
+        pcb.GetBoardPolygonOutlines(s, False)
+        o = s.Outline(0)
+        return Polygon([mm(o.CPoint(i)) for i in range(o.PointCount())])
+
+    def at(what: str, fp, x: float, y: float) -> None:
+        if math.dist(mm(fp.GetPosition()), (x, y)) > 0.05:
+            bad.append(f"{what} isn't where modules.py has it")
+    for what, (pcb, _), want in (("dock", dock, mod.DOCK), ("contact board", cont, mod.BOARD)):
+        if outline(pcb).symmetric_difference(mod.place(want.outline())).area > 0.5:
+            bad.append(f"the {what}'s outline differs from modules.py")
+    at("the dock's J1", dock[1]["J1"], *mod.place_point(*mod.DOCK.j1))
+    for ref, spot in (("J2", mod.BOARD.j2), ("J3", mod.BOARD.j3), *zip(("H1", "H2"), mod.BOARD.holes)):
+        at(f"the contact board's {ref}", cont[1][ref], *mod.place_point(*spot))
+    t = mod.BALL
+    ox, oy = mm(ball[1]["U1"].GetPosition())  # its own origin is the optical centre
+    x0, y0, x1, y1 = outline(ball[0]).bounds
+    if any(abs(p - q) > 0.05 for p, q in zip((x0 - ox, x1 - ox, oy - y1, oy - y0), (*t.along, *t.across))):
+        bad.append("the sensor board's outline differs from modules.py")
+    for ref, u in zip(("H1", "H2"), t.holes):
+        at(f"the sensor board's {ref}", ball[1][ref], ox + u, oy)
+    front = u1["1"][0] - ox  # pin 1 end of the row, by the lens hole's long side
+    if not (u1["8"][0] > u1["1"][0] and u1["1"][1] > oy) or abs(front + 3.18) > 0.05:
+        bad.append("the sensor is turned the wrong way")
+    if not Point(ox, oy).buffer(3).within(Polygon(outline(ball[0]).exterior)):
+        bad.append("the sensor hangs over its board's edge")
+    print("  modules' boards: " + ("pins, pads and cables meet, and they match the printed parts" if not bad
+                                   else "WRONG " + "; ".join(bad[:4])))
+    return not bad
+
+
+def _module_fit(name: str) -> list[str]:
+    from . import module3d
+    return module3d.fit(module3d.MODULES[name])
+
+
+def bay_module_fit() -> bool:
+    """The clip-in modules' printed parts in the case, in and out, and their STEP files up to date (needs build123d)."""
+    try:
+        from . import module3d
+    except ImportError:
+        return _skip("clip-in modules", "needs build123d")
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    # Half a minute each, side by side
+    with ProcessPoolExecutor(min(3, os.cpu_count() or 1), multiprocessing.get_context("spawn")) as pool:
+        fits = [pool.submit(_module_fit, name) for name in module3d.MODULES]
+        problems = module3d.check() + [p for f in fits for p in f.result()]
+    for p in problems:
+        print(f"  clip-in modules: {p}")
+    if not problems:
+        print(f"  clip-in modules: {len(module3d.MODULES)} go in, hold and come out, STEP files up to date")
+    return not problems
+
+
 def case_fit() -> bool:
     """The 3D case against what goes inside it, and its STEP files up to date (needs build123d)."""
     try:
@@ -312,11 +433,13 @@ def run_all() -> bool:
     for module in firmware.MODULES:
         ok &= module_connector(module)
     ok &= cirque_adapter()
+    ok &= bay_modules()
     ok &= firmware_config()
     ok &= qmk_host_test()
     ok &= libhmk_host_test()
     ok &= case_fit()
     ok &= desk_parts()
+    ok &= bay_module_fit()
     skipped = f" ({len(SKIPPED)} skipped: {', '.join(SKIPPED)})" if SKIPPED else ""
     print(("  PASS" if ok else "  FAIL") + skipped)
     return ok

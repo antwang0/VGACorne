@@ -23,6 +23,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import geometry as geo
+from .modules import BALL, BOARD, DOCK, SIDE as BAY_SIDE, place, place_point
 from .trackpad import BAY, CIRQUE_ADAPTER
 from .circuits import MUX_REFS, key_index
 from .schematic import Circuit, symbol_uuid
@@ -651,9 +652,117 @@ def build_cirque_adapter(c: Circuit, pcb_path: Path) -> Builder:
     return b
 
 
+def _finish(b: Builder, nets: list[tuple[str, float]], cutouts=(), heads=(), seed: int = 1) -> None:
+    """Pours and tracks of a small board. ``nets`` is the order to try first; the screws'
+    ``heads`` (on the component side) keep tracks from under them."""
+    from .maze import Maze
+
+    full = {n.lstrip("/"): n for n in {p.GetNetname() for fp in b.board.GetFootprints() for p in fp.Pads()}}
+    for fp in b.board.GetFootprints():
+        for p in fp.Pads():  # every ground pad has a track to a via of its own: no spokes into fine ones
+            if p.GetNetname() == "GND":  # and a connector's lugs, which hold it down, sit in the pour whole
+                p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL if p.GetNumber() == "MP" else pcbnew.ZONE_CONNECTION_NONE)
+    b.ground_zones(b.outline)
+
+    def joined() -> bool:
+        pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
+        b.board.BuildConnectivity()
+        return b.board.GetConnectivity().GetUnconnectedCount(False) == 0
+
+    Maze(b, b.outline, list(cutouts), heads, seed).solve([(full[net], width) for net, width in nets], "GND", joined)
+
+
+def _label(b: Builder, lines, x: float, y: float, layer=pcbnew.F_SilkS, size: float = 1.0) -> None:
+    for i, line in enumerate(lines):
+        b.text(line, x, y + 1.55 * i, layer, size=size)
+
+
+def build_bay_dock(c: Circuit, pcb_path: Path) -> Builder:
+    """Drawn where it lies on the tray's floor, in the main PCB's coordinates."""
+    d = DOCK
+    outline = place(d.outline())
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False)
+    b.face("J1", *place_point(*d.j1), (0, -1), layer="F", mirror=False)
+    for ref, (at, rot) in {"F1": (d.parts[0], 0), "C1": (d.parts[1], 0)}.items():
+        b.put(ref, *place_point(*at), rot, "F", mirror=False)
+        b.fps[ref].Reference().SetVisible(False)
+    for i, net in enumerate(d.pins):
+        x, y = place_point(*d.pin(i))
+        b.put(f"P{i + 1}", x, y, 0, "F", mirror=False)
+        b.fps[f"P{i + 1}"].Reference().SetVisible(False)
+        b.text({"+3V3": "3V3", "TP_NRST": "RST"}.get(net, net.split("_")[-1]), x, y + 2.3 + 1.4 * (i % 2), pcbnew.F_SilkS, size=1.0)
+    b.fps["J1"].Reference().SetVisible(False)
+    x, y = place_point(d.pin(2)[0] + 1.4, d.pin(0)[1] - 5.6)
+    _label(b, ("J1 to main J5:", "{} mm, {}".format(*d.j1_cable)), x, y)
+    b.edge(outline)
+    _finish(b, [("+3V3_MOD", 0.3), ("+3V3", 0.2), ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("I2C_RDY", 0.2), ("TP_NRST", 0.2)])
+    return b
+
+
+def build_bay_contacts(c: Circuit, pcb_path: Path) -> Builder:
+    """Drawn where it sits in a seated module, in the main PCB's coordinates."""
+    m = BOARD
+    outline = place(m.outline())
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False)
+    n = len(DOCK.pins)
+    x, y = place_point((DOCK.pin(0)[0] + DOCK.pin(n - 1)[0]) / 2, DOCK.pin(0)[1])
+    first = place_point(*DOCK.pin(0))[0]
+    fp = b.put("P1", x, y, 0, "B", mirror=False)
+    if abs(pcbnew.ToMM(next(p for p in fp.Pads() if p.GetNumber() == "1").GetPosition().x) - first) > 0.01:
+        fp.SetOrientationDegrees(180)  # pad 1 over pin 1
+    b.face("J2", *place_point(*m.j2), (0, -1), layer="F", mirror=False)
+    b.face("J3", *place_point(*m.j3), (place_point(-1, 0)[0] - place_point(0, 0)[0], 0), layer="F", mirror=False)
+    for ref, at in zip(("H1", "H2"), m.holes):
+        b.put(ref, *place_point(*at), 0, "F", mirror=False)
+        b.fps[ref].Reference().SetVisible(False)
+    b.put("C1", *place_point(11.1, 15.2), 0, "F", mirror=False)
+    for ref in ("P1", "J2", "J3"):
+        b.fps[ref].Reference().SetVisible(False)
+    b.edge(outline)
+    _finish(b, [("+3V3", 0.2), ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("I2C_RDY", 0.2), ("TP_NRST", 0.2)],
+            heads=[place_point(*h) for h in m.holes])
+    return b
+
+
+def build_bay_ball(c: Circuit, pcb_path: Path) -> Builder:
+    """The trackball's sensor board, seen from the sensor's side: the front to the right, up is up."""
+    t = BALL
+    ox, oy = 100.0, 100.0       # the optical centre
+    (u0, u1), (v0, v1) = t.along, t.across
+    outline = box(ox + u0 + 1, oy - v1 + 1, ox + u1 - 1, oy - v0 - 1).buffer(1.0, 16)
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False)
+    at = {
+        "U1": (0, 0, 180), "J1": (t.j1, -0.4, None),
+        "H1": (t.holes[0], 0, 0), "H2": (t.holes[1], 0, 0),
+        # by the pins of the upper row, from the front: 9 VCP, 10 PASS_T, 11 GND, 12 CP, 13 CN, 14 VDD
+        "C4": (12.45, -6.3, 0), "C3": (13.4, -4.1, 0), "C5": (7.5, -6.65, 180), "C2": (3.94, -6.65, 180), "C6": (0.85, -6.65, 0),
+        # lower row, from the front: 7 NRESET, 6 VDDIO, 5 NCS
+        "C8": (12.6, 5.9, 0), "R2": (12.6, 4.6, 0), "C1": (12.6, 3.3, 0),
+        "R1": (-7.6, 3.6, 90),
+        # supplies: 1.8 V above the screw, 3.0 V below it
+        "U3": (-8.4, -4.2, 180), "C7": (-11.9, -2.9, 90), "C11": (-12.0, -5.9, 0), "R3": (-15.2, -6.4, 0),
+        "U2": (-11.0, 4.35, 180), "C10": (-14.6, 5.7, 0), "C9": (-17.6, 5.7, 0),
+    }
+    for ref, (x, y, rot) in at.items():
+        if rot is None:
+            b.face(ref, ox + x, oy + y, (-1, 0), layer="F", mirror=False)
+        else:
+            b.put(ref, ox + x, oy + y, rot, "F", mirror=False)
+        b.fps[ref].Reference().SetVisible(False)
+    b.edge(outline)
+    x0, y0, x1, y1 = t.cutout
+    _finish(b, [("CP", 0.5), ("CN", 0.5), ("VCP", 0.5), ("VCSEL_N", 0.3), ("I2C_SDA", 0.2), ("I2C_SCL", 0.2),
+                ("I2C_RDY", 0.2), ("NRESET", 0.2), ("+1V8", 0.3), ("VCSEL_P", 0.2), ("+3V0", 0.2), ("GND", 0.3),
+                ("V_RAMP", 0.3), ("+3V3", 0.3)],
+            cutouts=[box(ox + x0, oy - y1, ox + x1, oy - y0)],
+            heads=[(ox + h, oy) for h in t.holes])
+    return b
+
+
 BUILDERS = {"main": build_main, "satellite": build_satellite, "link": build_link,
             "module_at32": build_module, "module_f446": build_module,
-            "cirque_adapter": build_cirque_adapter}
+            "cirque_adapter": build_cirque_adapter,
+            "bay_dock": build_bay_dock, "bay_contacts": build_bay_contacts, "bay_ball": build_bay_ball}
 
 
 def sync_fields(c: Circuit, pcb_path: Path) -> list[str]:

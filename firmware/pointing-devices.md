@@ -10,6 +10,7 @@ implemented yet. Checked against QMK master `b1aea255`
 | Mouse-button keys (42, 43) | works | works (`MS_BTN1`/`MS_BTN2`) |
 | Rotary encoder | works | not supported: [plan](#libhmk-rotary-encoder) |
 | Trackpad | works, [in its own thread](#qmk-trackpad-in-its-own-thread) | not supported: [plan](#libhmk-trackpad) |
+| Trackball module | works, [found by itself](../docs/modules.md#in-the-firmware); tested only on a simulated sensor | not supported |
 
 The hardware is the same for both modules; every gap below is firmware.
 
@@ -48,22 +49,23 @@ suspends only the thread that asked.
 - **Priority:** one above the main loop, which never sleeps for long. The
   thread rests 5 ms after each read, so not even a stuck RDY line can starve the
   keys.
-- **Start-up:** the thread also does the pad's init, up to five tries a
-  second apart, so booting doesn't wait for it. QMK's init begins with a one-byte
+- **Start-up:** the thread also does the pad's init, once a second until one
+  answers, so booting doesn't wait for it and a pad may come later. QMK's init begins with a one-byte
   read that gives up after 1 ms, which only works while the pad is listening, so
-  each try first waits up to 300 ms for the data-ready line. A pad plugged in
-  later needs a USB re-plug.
+  each try first waits up to 300 ms for the data-ready line. If no pad answers, it looks for the
+  [trackball module](../docs/modules.md#in-the-firmware).
 - **Time limits:** a transfer may take 300 ms (`AZOTEQ_IQS5XX_TIMEOUT_MS`; QMK's
   default is 10). The pad may hold the clock for longer than 10 ms while it starts
   up, and a transfer cut off half way leaves the bus stuck. Only this thread
   waits, asleep. What does hold up the keys is a bus that something keeps low:
   ChibiOS checks for that in a busy loop, which `mcuconf.h` cuts from 50 to 10 ms.
-- **A pad that stops answering:** after ten refused reads in a row it is asked once
-  a second until it answers. `HE_DBG` counts these reads as "unanswered".
+- **A pad that stops answering:** after ten refused reads in a row it counts as gone, and
+  the thread looks again once a second, starting from the init. `HE_DBG` counts the refused reads as "unanswered".
 - **Sleep:** the pad is left alone while the computer sleeps. It keeps its power (2–4
   mA), and a touch doesn't wake the computer.
 - **Shared bus:** a display or sensor on the expansion pads would need
-  locking: nothing else uses I2C today.
+  locking: nothing else uses I2C today. They would also have to put up with the trackball, which
+  uses the bus's two wires for a protocol of its own.
 
 **Tap bug in QMK, worked around.** From reading the code (not confirmed on
 hardware): `azoteq_iqs5xx_get_report()` starts from the previous report's

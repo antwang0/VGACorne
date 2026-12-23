@@ -334,6 +334,9 @@ connector; the case and the boards never depend on which pad you pick.
   - A rectangular Cirque goes under the plain cover too. Cirque wants its pads supported from
     behind, and with 0.7 mm beside it a frame would have nothing to hold it by.
   - The plain cover without a pad under it also closes the bay.
+- **Clip-in modules** (optional) use the same bay without tape: a trackball, a trackpad or a
+  blank cover that you swap by hand. They hook under the frame's edge and meet a small
+  board on the floor of the tray's pocket. The case needs no change for them: [modules.md](modules.md).
 - **Checked in 3D:** the plates, both pads we have firmware for, and the two rectangular Cirques
   ([which](../firmware/pointing-devices.md#alternatives-to-the-tps65)) against the tray and frame.
 - **Cable:** J5 sits on a PCB tongue under the bay, at the back edge nearer the keys. That

@@ -1,0 +1,82 @@
+(footprint "SpringPin_YTC1P-4520-01"
+	(version 20241229)
+	(generator "vgacorne")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr "YIYUAN YTC1P-4520-01 spring-loaded pin, SMD: 6.5 mm tall, 5.1 pressed")
+	(tags "pogo pin spring contact")
+	(property "Reference" "REF**"
+		(at 0 -2.1 0)
+		(layer "F.SilkS")
+		(uuid "5238dc2f-71b4-5530-9b64-d89cd8eb7218")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "SpringPin_YTC1P-4520-01"
+		(at 0 2.1 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8df958ca-aea3-5da6-b9e0-6e80fca85681")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "27b2128d-2c8e-50e6-9cd0-6228cc1b2bc8")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3bed8a80-5689-5d2c-94ab-d967b451222d")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "494768d7-e50e-5c14-9a56-b5633757f5a5")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(attr smd)
+	(fp_circle
+		(center 0 0)
+		(end 1 0)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "f9b516a4-703e-594d-8a13-c6294488f50f")
+	)
+	(fp_circle
+		(center 0 0)
+		(end 1.35 0)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "2476f6ad-97d7-5d4d-996d-b16e2cc76aae")
+	)
+	(pad "1" smd circle
+		(at 0 0)
+		(size 2.2 2.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "d527b6d1-5ffe-5c38-af3c-c9c1f59db2ac")
+	)
+	(embedded_fonts no)
+)

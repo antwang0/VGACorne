@@ -3,6 +3,7 @@
 
     .venv-render/bin/python hardware/render.py                  # every view -> docs/img/render-*.jpg
     .venv-render/bin/python hardware/render.py hero --samples 32 --scale 0.5   # quick look
+    .venv-render/bin/python hardware/render.py bay --module trackball          # a clip-in module in the bay
     .venv-render/bin/python hardware/render.py --blend /tmp/vgacorne.blend     # also save the scene
 
 bpy is only published for Python 3.13, so it gets its own venv next to the
@@ -40,6 +41,7 @@ sys.path.insert(0, str(HERE))
 
 from vgacorne import geometry as geo  # noqa: E402
 from vgacorne import mechanical as mech  # noqa: E402
+from vgacorne.modules import MODULES, place_point  # noqa: E402
 from vgacorne.trackpad import BAY, MODEL as PAD  # noqa: E402
 
 OUT = HERE.parent / "docs" / "img"
@@ -52,6 +54,7 @@ KEYCAP_Z = ST.plate_top + mech.KEYCAP_SKIRT
 VGA_Z = mech.VGA_Z            # DE-15 shell centre
 USB_Z = mech.USB_Z             # USB-C centre above the case underside
 CASE_DIR: Path | None = None   # the case parts as STLs (main() sets it)
+MODULE: str | None = None      # the clip-in module in the bay, a key of MODULES (main() sets it)
 
 # Cherry-like sculpt: (height at the dish edge, tilt in degrees; + faces the typist).
 PROFILE = {0: (8.6, 6.0), 1: (7.5, 0.0), 2: (8.1, -6.0), 3: (7.8, 0.0), 4: (7.8, 0.0), 5: (7.8, 0.0)}
@@ -127,6 +130,7 @@ def materials() -> dict[str, bpy.types.Material]:
         "ferrite": material("ferrite", c["cable"], rough=0.45),
         "trackpad": material("trackpad", c["trackpad"], rough=0.7, grain=0.4),
         "trackpad_glass": material("trackpad-glass", "#161719", rough=0.38),  # etched (anti-glare) glass
+        "ball": material("ball", c["accent"], rough=0.25),
         "plug": material("plug", c["plug"], rough=0.45),
         "cable": material("cable", c["cable"], rough=0.55),
         "desk": material("desk", c["desk"], rough=0.75),
@@ -397,7 +401,9 @@ class Half:
             cap.material_slots[0].link = "OBJECT"  # the mesh is shared between keys
             cap.material_slots[0].material = m[role]
 
-        if "TRACKPAD" in self.layers:
+        if "TRACKPAD" in self.layers and MODULE:
+            self._module()
+        elif "TRACKPAD" in self.layers:
             # Its plate, flush with the case top, in a counterbore with a hairline gap;
             # a flush pad shows in the hole in it.
             top = ST.case_height
@@ -411,6 +417,22 @@ class Half:
         self._vga_plug()
         if self.side == geo.MAIN_SIDE:
             self._usb_plug()
+
+    def _module(self) -> None:
+        """A clip-in module instead of the taped-in trackpad."""
+        m = MODULES[MODULE]
+        for part, mat in (("body", "cavity"), ("deck", "trackpad"), ("ring", "mod")):
+            path = mech.OUT / "modules" / f"{m.name}-{part}.stl"
+            if path.exists():
+                mesh_object(f"{m.name}_{part}", stl_mesh(f"{m.name}_{part}", path, self.xy), self.mats[mat], self.root)
+        if m.ball:
+            me = bpy.data.meshes.new("ball")
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=96, v_segments=48, radius=m.ball.r * MM)
+            bm.to_mesh(me)
+            bm.free()
+            ball = mesh_object("ball", finish(me), self.mats["ball"], self.root)
+            ball.location = (*self.xy(*place_point(*m.ball.at)), m.ball.z * MM)
 
     def _logo(self) -> None:
         """The floor of the engraved wordmark: bare aluminium, as it is cut after anodising."""
@@ -626,6 +648,7 @@ def camera(name: str, loc, target, lens: float = 50.0, fstop: float | None = Non
 def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[int, int]]]:
     main = left if left.side == geo.MAIN_SIDE else right
     port = main.vga_end - main.vga_dir * 0.02  # middle of the plug
+    bay = main.world(*place_point(0.0, 0.0), mech.STACK.case_height)
     s = main.inward  # +x points from the main half towards the other half
     return {
         "hero": (camera("cam_hero", (0.0, -0.58, 0.33), (0.03, 0.035, 0.0), lens=44, fstop=11), (2400, 1350)),
@@ -633,6 +656,9 @@ def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[in
         # From behind the main half: DE-15 and USB-C side by side in the back face.
         "port": (camera("cam_port", port + Vector((0.07 * s, 0.135, 0.085)), port + Vector((-0.012 * s, 0.0, -0.002)),
                         lens=60, fstop=16.0), (1800, 1200)),
+        # The bay beside the keys, from the user's side.
+        "bay": (camera("cam_bay", bay + Vector((0.13 * s, -0.24, 0.2)), bay + Vector((0.012 * s, 0.0, 0.0)), lens=60, fstop=16.0),
+                (1800, 1200)),
     }
 
 
@@ -688,7 +714,8 @@ def build() -> tuple[Half, Half]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("views", nargs="*", choices=[[], "hero", "top", "port"], help="default: all")
+    ap.add_argument("views", nargs="*", choices=[[], "hero", "top", "port", "bay"], help="default: the first three")
+    ap.add_argument("--module", choices=MODULES, help="a clip-in module in the trackpad's bay (docs/modules.md)")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--scale", type=float, default=1.0, help="resolution scale")
     ap.add_argument("--out", type=Path, default=OUT, help="output directory")
@@ -697,7 +724,8 @@ def main() -> None:
     ap.add_argument("--case", type=Path, help="case STLs to use (default: mesh the CAD now)")
     args = ap.parse_args()
 
-    global CASE_DIR
+    global CASE_DIR, MODULE
+    MODULE = args.module
     with tempfile.TemporaryDirectory() as tmp:
         CASE_DIR = args.case or Path(tmp)
         if not args.case:

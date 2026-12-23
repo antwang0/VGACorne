@@ -1,0 +1,4 @@
+"Refs","Value","Tolerance","Footprint","MPN","Qty","DNP"
+"C1","1u","","Capacitor_SMD:C_0603_1608Metric","","1",""
+"J2","To a TPS65","","Connector_FFC-FPC:Jushuo_AFC07-S06FCA-00_1x6-1MP_P0.50_Horizontal","AFC07-S06FCA-00","1",""
+"J3","To a sensor board","","Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal","SM06B-SRSS-TB","1",""
