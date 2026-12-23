@@ -332,10 +332,13 @@ def stl_mesh(name: str, path: Path, xy) -> bpy.types.Mesh:
     """A binary STL in the case CAD's coordinates (board mm, Y up) as a mesh in a half's local metres."""
     raw = np.fromfile(path, dtype=np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), offset=84)
     pts, faces = np.unique(raw["v"].reshape(-1, 3).round(4), axis=0, return_inverse=True)
+    faces = faces.reshape(-1, 3)
+    # Rounding folds slivers up into faces that use a corner twice, and those hang Blender.
+    faces = faces[(faces != np.roll(faces, 1, axis=1)).all(axis=1)]
     x0, y0 = xy(0.0, 0.0)  # xy flips Y; the CAD already has
     verts = np.column_stack((pts[:, 0] * MM + x0, pts[:, 1] * MM + y0, pts[:, 2] * MM))
     me = bpy.data.meshes.new(name)
-    me.from_pydata(verts.tolist(), [], faces.reshape(-1, 3).tolist())
+    me.from_pydata(verts.tolist(), [], faces.tolist())
     return finish(me)
 
 

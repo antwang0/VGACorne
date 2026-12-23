@@ -292,9 +292,9 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       Only the firmware depends on the pad.
 - [x] Clip-in modules for the bay (2026-12-23): dock, contact board and trackball sensor board, printed bodies
       for a 25 mm trackball, the TPS65 and a blank, and firmware that finds them ([modules.md](docs/modules.md)).
-- [ ] Modules, before ordering their boards: get the drawings of the spring pin (YTC1P-4520-01: solder
-      pad, travel) and of the PMW3610's lens (height over the board), and compare them with `Pin` and `Trackball` in
-      `modules.py`. Find the sensor with its lens in stock. Look at the connectors in JLC's preview.
+- [ ] Modules, before ordering their boards: measure the PMW3610's lens (LM18-LSI, its height over the
+      board: no drawing found) and compare it with `Trackball.lens` in `modules.py`. Find the sensor
+      with its lens in stock. Look at the connectors and the spring pins in JLC's preview.
 - [ ] Modules, on the first printed case: does the latch hold and let go, and still after a week? Do all six pins meet
       their pads? Is the ball, 8 mm above the keycaps, in the hand's way? Then the ball's directions, how much
       forwards needs scaling (`TRACKBALL_FORWARD`), and whether the pointer drifts when pushed sideways.

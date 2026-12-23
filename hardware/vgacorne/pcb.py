@@ -681,7 +681,7 @@ def build_bay_dock(c: Circuit, pcb_path: Path) -> Builder:
     """Drawn where it lies on the tray's floor, in the main PCB's coordinates."""
     d = DOCK
     outline = place(d.outline())
-    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False)
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False, thickness=d.pcb)
     b.face("J1", *place_point(*d.j1), (0, -1), layer="F", mirror=False)
     for ref, (at, rot) in {"F1": (d.parts[0], 0), "C1": (d.parts[1], 0)}.items():
         b.put(ref, *place_point(*at), rot, "F", mirror=False)

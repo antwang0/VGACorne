@@ -1675,7 +1675,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 41.91 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1696,7 +1696,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 41.91 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1806,7 +1806,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 86.36 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1827,7 +1827,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 86.36 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1889,7 +1889,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 129.54 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1910,7 +1910,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 129.54 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1972,7 +1972,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 173.99 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -1993,7 +1993,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 173.99 132.08 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -2055,7 +2055,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 41.91 154.94 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -2076,7 +2076,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 41.91 154.94 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -2138,7 +2138,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "vgacorne:SpringPin_YTC1P-4520-01"
+		(property "Footprint" "vgacorne:SpringPin_YZP0315-20073-02"
 			(at 86.36 154.94 0)
 			(effects
 				(font (size 1.27 1.27))
@@ -2159,7 +2159,7 @@
 				(hide yes)
 			)
 		)
-		(property "MPN" "YTC1P-4520-01"
+		(property "MPN" "YZP0315-20073-02"
 			(at 86.36 154.94 0)
 			(effects
 				(font (size 1.27 1.27))

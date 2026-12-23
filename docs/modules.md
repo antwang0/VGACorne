@@ -5,6 +5,8 @@ trackpad or a blank cover. It clips in and out by hand, also while the keyboard
 runs. The case and the main board stay as they are, so you can add
 this later, or never.
 
+![The trackball module in the right half, rendered](img/render-bay.jpg)
+
 **Nothing here has been built yet.** Print the case and a blank module, and try
 the clip before you order an aluminium case for it.
 
@@ -23,9 +25,11 @@ things can go in too, if they are 3.3 V, talk over I2C and fit: the contact boar
 - **Hinge:** two hooks on the module's outer side go under the frame's edge.
 - **Latch:** a springy tongue at the front, near the keys, snaps under the same
   edge. To open it, put a fingernail in the deck's notch and lift. It should take about
-  12 N, the weight of a litre bottle; how stiff your print is decides.
+  10 N, the weight of a litre bottle; how stiff your print is decides.
 - **Contacts:** six spring pins on the dock press on gold pads under the
   module. It swings down on its outer side, so ground touches first and the supply last.
+  They are light ones, 20 g each: together they push up with about 1.6 N at the latch, which holds
+  2.7 N even if its slope is slippery. The common 100 g pins would lift the module, so don't swap them in.
 - **Nothing covers the pins** while no module is in. A 0.1 A resettable fuse on
   the dock keeps a paper clip from pulling the keyboard's 3.3 V down. Keep
   the blank cover in when you use neither pad nor ball.
@@ -37,7 +41,7 @@ taped cover would use.
 
 | Item | Qty | Notes |
 |---|---|---|
-| Dock board, `fab/vgacorne-bay-dock/` | 1 | 2-layer, 1.6 mm, parts on one side |
+| Dock board, `fab/vgacorne-bay-dock/` | 1 | 2-layer, **1.2 mm**, parts on one side. The spring pins are [LCSC C5157363](https://www.lcsc.com/product-detail/C5157363.html), Xinyangze YZP0315-20073-02: 919 in stock on 2026-12-23 |
 | Contact board, `fab/vgacorne-bay-contacts/` | 1 per module, none for the blank | 2-layer, 1.6 mm, **ENIG**: the pins press on its bare pads. Fit J2 for a trackpad, J3 for a trackball, or both |
 | Sensor board, `fab/vgacorne-bay-ball/` | 1 per trackball | 2-layer, **1.6 mm**: the lens's distance depends on it |
 | Sensor PixArt PMW3610DM-SUDU **with its LM18-LSI lens** | 1 | [LCSC C42442560](https://www.lcsc.com/product-detail/C42442560.html), about $1.70 but none in stock on 2026-12-23, and without the lens. Other shops sell the two together |
@@ -143,5 +147,6 @@ Settings, all in `config.h`:
 A new module needs an entry in `MODULES`; one with something else inside
 needs a body of its own in `module3d.py`.
 
-**Not settled:** the spring pin's solder pad and the lens's height come from the parts' listings, not
-from full drawings. Hold a pin on the dock's pads, printed 1:1, before you order.
+**Not settled:** the lens's height over its board. The sensor's data sheet gives the cut-out, the pins and
+the lens's distance to the ball, and those match; the height would be on a drawing of the lens, which isn't published anywhere we looked.
+The ball seats are 0.3 mm short so that paper shims can set it. Measure the lens before you print the body.

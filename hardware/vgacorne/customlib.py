@@ -373,12 +373,15 @@ def spring_pin_footprint() -> tuple[str, list]:
     """One of the dock's spring pins (modules.Pin)."""
     from .modules import PIN
     name, r = f"SpringPin_{PIN.mpn}", PIN.pad / 2
-    fp = _header(name, f"YIYUAN {PIN.mpn} spring-loaded pin, SMD: {PIN.free:g} mm tall, {PIN.work:g} pressed", "pogo pin spring contact",
+    fp = _header(name, f"Xinyangze {PIN.mpn} spring-loaded pin: {PIN.free:g} mm tall, {PIN.work:g} pressed, a post to centre it", "pogo pin spring contact",
                  "smd", -r - 1.0)
-    fp.append(_circle(PIN.barrel / 2, "F.Fab", 0.1))
+    fp.append(_circle(PIN.base / 2, "F.Fab", 0.1))
     fp.append(_circle(r + 0.25, "F.CrtYd"))
     fp.append(S("pad", "1", Sym("smd"), Sym("circle"), S("at", 0, 0), S("size", PIN.pad, PIN.pad),
                 S("layers", "F.Cu", "F.Mask", "F.Paste"), S("uuid", _uid())))
+    hole = PIN.post[2]
+    fp.append(S("pad", "1", Sym("thru_hole"), Sym("circle"), S("at", 0, 0), S("size", hole + 0.4, hole + 0.4), S("drill", hole),
+                S("layers", "*.Cu", "B.Mask"), S("uuid", _uid())))
     fp.append(S("embedded_fonts", Sym("no")))
     return name, fp
 

@@ -86,12 +86,19 @@ J5 = (BAY.centre[0] - BAY.j5[0], BAY.j5[1] - BAY.centre[1])  # in this frame
 
 @dataclass(frozen=True)
 class Pin:
-    """The spring pins: YIYUAN YTC1P-4520-01, LCSC C5221294."""
-    mpn: str = "YTC1P-4520-01"
+    """The spring pins: Xinyangze YZP0315-20073-02, LCSC C5157363, from its drawing.
+
+    Six of them push a module up right beside its latch, so a light spring matters:
+    the usual 100 g ones would lift it."""
+    mpn: str = "YZP0315-20073-02"
     free: float = 6.5
-    work: float = 5.1           # pressed: the gap between the two boards
-    barrel: float = 2.0
+    work: float = 5.5           # pressed: the gap between the two boards
+    solid: float = 5.0          # as far as it goes
+    force: float = 0.2          # N, when pressed (+/-20 %)
+    base: float = 2.0
+    plunger: float = 0.9
     pad: float = 2.2            # its solder pad
+    post: tuple[float, float, float] = (0.6, 0.8, 0.8)  # centres it in the board: diameter, length, hole
 
 
 PIN = Pin()
@@ -101,7 +108,7 @@ PIN = Pin()
 class Dock:
     """It goes in the corner of the hollow nearest the keys, whose walls set its place."""
     tape: float = 0.5
-    pcb: float = 1.6
+    pcb: float = 1.2
     gap: float = 0.3            # to the hollow's walls
     # Contacts, outer end first. A module swings down on its hinge at the outer
     # side, so the first ones touch first: ground before everything, supply last.
@@ -205,7 +212,7 @@ class Body:
     beam_top: float = 13.4
     nub: tuple[float, float] = (14.0, 18.6)
     catch: float = 0.8          # under the frame
-    preload: float = 0.15       # seated, the beam still pushes the module down by this much bend
+    preload: float = 0.35       # seated, the beam still pushes the module down by this much bend
     rail_z: float = 15.2        # from here up the front wall carries on over the beam (a 17 mm bridge)
     # What the contact board lies on, screwed down from above
     shelf: tuple[float, float, float, float] = (13.3, 12.0, 40.0, 17.4)
@@ -245,13 +252,19 @@ class Body:
         return Polygon([(inner, top + (inner - tip)), (tip, top), (tip, top - 0.8), (inner, top - 0.8 - (inner - tip))])
 
     def latch_force(self, modulus: float = 2000.0) -> tuple[float, float, float]:
-        """(push on the beam in N, pull to open in N, strain) for a print of ``modulus`` MPa."""
+        """(hold in N, pull to open in N, strain) for a print of ``modulus`` MPa: how hard the
+        seated beam presses the module down, its slope taken to be slippery, and what opens it."""
         l = self.beam[1] - sum(self.nub) / 2
         h = self.beam_top - self.bottom
         k = 3 * modulus * h * self.beam_t ** 3 / 12 / l ** 3
-        push = k * self.catch
         mu = 0.3
-        return push, push * (1 + mu) / (1 - mu), 1.5 * self.beam_t * self.catch / l ** 2
+        return k * self.preload, k * self.catch * (1 + mu) / (1 - mu), 1.5 * self.beam_t * self.catch / l ** 2
+
+    def pin_lift(self) -> float:
+        """What the spring pins push up with at the latch, in N, over the hinge at the outer side."""
+        hinge = well().bounds[0]
+        arm = sum(DOCK.pin(i)[0] - hinge for i in range(len(DOCK.pins)))
+        return 1.2 * PIN.force * arm / (sum(self.nub) / 2 - hinge)
 
 
 BODY = Body()
@@ -405,11 +418,13 @@ def problems() -> list[str]:
         out.append("modules: the contact board is cut for another cup")
     if BODY.catch - BODY.gap < 0.4:
         out.append("modules: the latch barely reaches under the frame")
-    push, pull, strain = BODY.latch_force()
+    hold, pull, strain = BODY.latch_force()
     if strain > 0.015:
         out.append(f"modules: the latch bends too far for a print ({strain:.1%})")
     if not 5.0 < pull < 15.0:
         out.append(f"modules: the latch lets go at {pull:.0f} N")
+    if hold < 1.5 * BODY.pin_lift():  # a print under load gives way over the months
+        out.append(f"modules: the spring pins lift the module ({BODY.pin_lift():.1f} N, the latch holds {hold:.1f})")
     dock, board = DOCK.outline(), BOARD.outline()
     if not hollow().buffer(-0.2).contains(dock) or not well(-0.2).contains(affinity.translate(dock, -4.0, -4.0)):
         out.append("modules: the dock doesn't go in through the well and lie flat")
@@ -418,10 +433,12 @@ def problems() -> list[str]:
         a, b = DOCK.pin(i)
         if not board.buffer(-0.25).contains(box(a - w / 2, b - h / 2, a + w / 2, b + h / 2)):
             out.append(f"modules: {name}'s pad hangs over the contact board's edge")
-        if w / 2 - PIN.barrel / 4 < 0.4:
+        if w / 2 - PIN.plunger / 2 < 0.5:
             out.append(f"modules: {name}'s pad is too small for where the pin may land")
-    if BOARD.z - DOCK.z > PIN.free - 0.8:
-        out.append("modules: the spring pins barely press")
+    if not PIN.solid + 0.4 < BOARD.z - DOCK.z < PIN.free - 0.8:
+        out.append("modules: the spring pins barely press, or bottom out")
+    if PIN.post[1] > DOCK.pcb - 0.2:
+        out.append("modules: the spring pins' posts come out under the dock")
     ball = BALL
     s, c = math.sin(math.radians(ball.elev)), math.cos(math.radians(ball.elev))
     low = ball.z - (ball.board_d + ball.pcb + ball.chip) * s - 5.45 * c

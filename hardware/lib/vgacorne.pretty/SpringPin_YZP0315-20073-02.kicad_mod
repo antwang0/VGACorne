@@ -1,9 +1,9 @@
-(footprint "SpringPin_YTC1P-4520-01"
+(footprint "SpringPin_YZP0315-20073-02"
 	(version 20241229)
 	(generator "vgacorne")
 	(generator_version "1.0")
 	(layer "F.Cu")
-	(descr "YIYUAN YTC1P-4520-01 spring-loaded pin, SMD: 6.5 mm tall, 5.1 pressed")
+	(descr "Xinyangze YZP0315-20073-02 spring-loaded pin: 6.5 mm tall, 5.5 pressed, a post to centre it")
 	(tags "pogo pin spring contact")
 	(property "Reference" "REF**"
 		(at 0 -2.1 0)
@@ -13,7 +13,7 @@
 			(font (size 1 1) (thickness 0.15))
 		)
 	)
-	(property "Value" "SpringPin_YTC1P-4520-01"
+	(property "Value" "SpringPin_YZP0315-20073-02"
 		(at 0 2.1 0)
 		(layer "F.Fab")
 		(hide yes)
@@ -77,6 +77,13 @@
 		(size 2.2 2.2)
 		(layers "F.Cu" "F.Mask" "F.Paste")
 		(uuid "d527b6d1-5ffe-5c38-af3c-c9c1f59db2ac")
+	)
+	(pad "1" thru_hole circle
+		(at 0 0)
+		(size 1.2 1.2)
+		(drill 0.8)
+		(layers "*.Cu" "B.Mask")
+		(uuid "46ce05d5-38d6-595a-ab04-8c99512aec73")
 	)
 	(embedded_fonts no)
 )

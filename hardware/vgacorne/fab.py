@@ -79,7 +79,7 @@ LCSC: dict[str, str] = {
     "AFC07-S12FCA-00": "C262559",  # the same with 12 pins: J2 on the Cirque adapter
     # The clip-in modules' boards, looked up on 2026-12-23
     "SM06B-SRSS-TB": "C160405",
-    "YTC1P-4520-01": "C5221294",  # YIYUAN spring pin
+    "YZP0315-20073-02": "C5157363",  # Xinyangze spring pin, 20 g
     "PMW3610DM-SUDU": "C42442560",  # none in stock that day; its LM18-LSI lens is sold separately
     "XC6206P302MR": "C347375",  # UMW; 3.0 V
     "XC6206P182MR": "C347373",  # UMW; 1.8 V

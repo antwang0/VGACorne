@@ -305,13 +305,13 @@ def under() -> dict[str, Part]:
     a, b = DOCK.j1
     jx, jy = mod.J5
     room = Polygon([(jy + FFC_MOUTH, 9.6), (jy + FFC_MOUTH, 12.0), (-9.2, 12.0), (-7.5, 10.6), (-6.0, 9.0), (-5.0, 7.0), (-4.6, 5.2),
-                    (b - FFC_MOUTH - 6.0, 5.2), (b - FFC_MOUTH - 4.0, 6.7), (b - FFC_MOUTH, 6.7), (b - FFC_MOUTH, DOCK.z + 0.1),
+                    (b - FFC_MOUTH - 6.0, 5.2), (b - FFC_MOUTH - 4.0, DOCK.z + 1.1), (b - FFC_MOUTH, DOCK.z + 1.1), (b - FFC_MOUTH, DOCK.z + 0.1),
                     (b - FFC_MOUTH - 6.6, DOCK.z + 0.1), (b - FFC_MOUTH - 7.4, 3.6), (-10.0, 3.6), (-10.2, 8.6), (jy + FFC_MOUTH + 1.5, 9.4)])
     return {
         "dock": solid(DOCK.outline(), DOCK.z - DOCK.pcb, DOCK.z),
         "dock's connector": solid(box(a - 4.3, b - FFC_MOUTH, a + 4.3, b + 0.75), DOCK.z, DOCK.z + FFC_H),
         "dock's parts": _boxes([(box(x - 1.6, y - 0.9, x + 1.6, y + 0.9), DOCK.z, DOCK.z + 1.1) for x, y in DOCK.parts]),
-        "dock's pins": _boxes([(Point(DOCK.pin(i)).buffer(PIN.barrel / 2, 16), DOCK.z, BOARD.z - 0.02) for i in range(len(DOCK.pins))]),
+        "dock's pins": _boxes([(Point(DOCK.pin(i)).buffer(PIN.base / 2, 16), DOCK.z, BOARD.z - 0.02) for i in range(len(DOCK.pins))]),
         "J5": solid(box(jx - 4.3, jy - 0.75, jx + 4.3, jy + FFC_MOUTH), mech.STACK.pcb_bottom + mech.STACK.pcb,
                     mech.STACK.pcb_bottom + mech.STACK.pcb + FFC_H),
         "J5's cable": _profile(list(room.exterior.coords), jx - 1.8, jx + 1.8, "a"),
