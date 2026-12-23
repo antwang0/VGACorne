@@ -221,6 +221,19 @@ int main(void) {
     he_config_load();
     CHECK(rapid_keys() == 0 && act(0, 0) == HE_DEFAULT_ACTUATION, "a block of another size: defaults");
 
+    // Whether a trackpad tap clicks: one setting for both profiles, kept too.
+    CHECK(he_config_tap_clicks(), "a tap on the trackpad clicks by default");
+    tap(TP_TAP);
+    CHECK(!he_config_tap_clicks(), "TP_TAP: it doesn't");
+    wait_ms(3000);
+    he_config_load();
+    CHECK(!he_config_tap_clicks(), "after a restart either");
+    tap(HE_PROF);
+    CHECK(!he_config_tap_clicks(), "nor in the other profile");
+    tap(HE_PROF);
+    tap(TP_TAP);
+    CHECK(he_config_tap_clicks(), "TP_TAP again: it does");
+
     // Everything else passes through.
     CHECK(tap_key(W) && event(HE_DBG, TUNE_ROW, 6, true), "other keycodes are left to the keyboard");
     keyrecord_t knob = {.event = {.key = {.row = 253, .col = 253}, .pressed = true, .is_key = false}};

@@ -64,14 +64,31 @@ void     gpio_set_pin_input_low(pin_t pin);
 enum {
     KC_NO = 0,
     KC_A  = 4,
+    KC_1  = 0x1E,
+    KC_C  = 6,
+    KC_EXSEL = 0xA4,
+    KC_AUDIO_MUTE = 0xA8,
+    MS_BTN1 = 0xD1,
     KC_LEFT_CTRL = 0xE0,
     KC_LEFT_SHIFT,
     KC_RIGHT_GUI = 0xE7,
+    QK_MODS = 0x0100, QK_MODS_MAX = 0x1FFF,
     QK_MOD_TAP = 0x2000, QK_MOD_TAP_MAX = 0x3FFF,
     QK_LAYER_TAP = 0x4000, QK_LAYER_TAP_MAX = 0x4FFF,
     QK_MOMENTARY = 0x5220, QK_MOMENTARY_MAX = 0x523F,
     HE_ACTU = 0x7E00, HE_ACTD, HE_RTTG, HE_RTSU, HE_RTSD, HE_CALB, HE_DBG, HE_PROF, HE_KEY, HE_DFLT,
+    TP_TAP,
 };
+#define IS_BASIC_KEYCODE(code) ((code) >= KC_A && (code) <= KC_EXSEL)
+#define IS_QK_MODS(code) ((code) >= QK_MODS && (code) <= QK_MODS_MAX)
+#define QK_MODS_GET_MODS(kc) (((kc) >> 8) & 0x1F)
+#define QK_MODS_GET_BASIC_KEYCODE(kc) ((kc) & 0xFF)
+#define MOD_LCTL 0x01
+#define MOD_LSFT 0x02
+#define MOD_LALT 0x04
+#define MOD_LGUI 0x08
+#define MOD_MASK_SHIFT 0x22
+uint8_t get_mods(void);
 #define IS_MODIFIER_KEYCODE(code) ((code) >= KC_LEFT_CTRL && (code) <= KC_RIGHT_GUI)
 #define IS_QK_MOMENTARY(code) ((code) >= QK_MOMENTARY && (code) <= QK_MOMENTARY_MAX)
 #define IS_QK_MOD_TAP(code) ((code) >= QK_MOD_TAP && (code) <= QK_MOD_TAP_MAX)
@@ -84,6 +101,9 @@ typedef struct {
         bool     pressed;
         bool     is_key; // else an encoder's or a combo's
     } event;
+    struct {
+        uint8_t count; // a tap-hold key: 0 while it is held for its other side
+    } tap;
 } keyrecord_t;
 #define IS_KEYEVENT(event) ((event).is_key)
 uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key);

@@ -78,6 +78,10 @@
     {
       "key": "HE_DFLT",
       "label": "HE: back to the profile's defaults (all keys: hold for a second)"
+    },
+    {
+      "key": "TP_TAP",
+      "label": "Trackpad: a tap clicks or not"
     }
   ],
   "layouts": {

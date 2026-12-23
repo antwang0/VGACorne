@@ -280,6 +280,20 @@ index 5058a99..9777596 100644
  //--------------------------------------------------------------------+
  // Interrupt Handlers
  //--------------------------------------------------------------------+
+diff --git a/src/hid.c b/src/hid.c
+index fc6dd21..b7ede05 100644
+--- a/src/hid.c
++++ b/src/hid.c
+@@ -164,6 +164,9 @@ void hid_keycode_remove(uint8_t keycode) {
+         memmove(kb_report.keycodes + i, kb_report.keycodes + i + 1,
+                 sizeof(uint8_t) * (num_6kro_keys - i - 1));
+         num_6kro_keys--;
++        // Clear the slot this frees, or a host that reads the 6KRO part (a BIOS,
++        // some KVM switches) sees its key as still pressed
++        kb_report.keycodes[num_6kro_keys] = 0;
+         break;
+       }
+     }
 diff --git a/src/matrix.c b/src/matrix.c
 index 6d4d823..eed2093 100644
 --- a/src/matrix.c

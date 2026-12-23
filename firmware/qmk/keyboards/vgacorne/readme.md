@@ -34,23 +34,34 @@ The matrix is analog (`he_matrix.c`); `he_wiring.h` and `keyboard.json` are
 generated from the schematics by `hardware/generate.py firmware` in the
 VGACorne repository. Rest values are learned at power-up, and again for the
 left half whenever the VGA cable is plugged in, once the keys have been still
-for 500 ms; after that they follow slow drift. Learned bottom-out depths are
-saved, and `HE_CALB` (on release) recalibrates every key and forgets them.
+for 500 ms; after that they follow slow drift, except while keys on that half
+are held. A key's bottom-out depth is learned once three presses agree on it, and
+saved. `HE_CALB` (on release) recalibrates every key and forgets those depths.
+
+After changing switches, magnets, the plate or O-rings, press `HE_CALB`, then
+press every key to the bottom three times.
 
 | Keycode | Action |
 |---|---|
 | `HE_PROF` | switch between the typing and gaming profiles |
-| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (at least 0.3 mm) |
+| `HE_ACTU` / `HE_ACTD` | actuation point 0.1 mm deeper / shallower (0.3 to 3.8 mm) |
 | `HE_RTTG` | rapid trigger on/off |
 | `HE_RTSU` / `HE_RTSD` | rapid trigger less / more sensitive (default 0.3 mm, at least 0.1 mm) |
 | `HE_KEY` | hold and tap keys: the tuning keys then change only those. Tap alone: every key again |
 | `HE_DFLT` | picked keys back to the profile's defaults; none picked: hold a second to reset every key |
 | `HE_CALB` | recalibrate every key, forget learned bottom-out depths |
+| `TP_TAP` | trackpad: a tap clicks, or doesn't |
 | `HE_DBG` | with `CONSOLE_ENABLE = yes`: print raw values for `qmk console` |
 
 Settings are per key and per profile, and saved to flash. Typing starts with a
 fixed 1.5 mm; gaming with 1.0 mm and rapid trigger, except on modifiers and
 layer keys.
+
+## Trackpad
+
+A touch that starts within 200 ms of an ordinary key press is taken for a hand
+brushing the pad and ignored until it lifts. `TRACKPAD_TYPING_MS` in `config.h`
+changes the time; 0 turns this off. `TP_TAP` turns clicking by tapping off and on.
 
 ## Status LED
 

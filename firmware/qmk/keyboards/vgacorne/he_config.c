@@ -38,6 +38,7 @@
 typedef struct {
     he_settings_t keys[HE_PROFILE_COUNT][MATRIX_ROWS][MATRIX_COLS];
     uint8_t       span[HE_SPAN_COUNT]; // learned bottom-out spans, see he_matrix.h
+    uint8_t       tap_off;             // the trackpad: a tap doesn't click
     uint8_t       profile;
 } kb_config_t;
 
@@ -116,8 +117,9 @@ void he_config_load(void) {
 }
 
 // Save the learned bottom-out spans once any key's has grown by two units (16
-// counts). Spans settle after a few presses of each key, so this writes a
-// handful of times in a keyboard's first sessions and rarely after that.
+// counts). A span grows only when several presses agree (he_matrix.h) and settles
+// soon after, so this writes a handful of times in a keyboard's first sessions
+// and rarely after that.
 static void save_grown_spans(void) {
     static uint32_t last;
     if (timer_elapsed32(last) < HE_SPAN_SAVE_MS) return;
@@ -152,6 +154,10 @@ void he_config_flush(void) {
 
 uint8_t he_config_profile(void) {
     return config.profile;
+}
+
+bool he_config_tap_clicks(void) {
+    return !config.tap_off;
 }
 
 static uint8_t clamp_step(uint8_t value, int8_t delta, uint8_t lo, uint8_t hi) {
@@ -264,6 +270,15 @@ bool he_config_process(uint16_t keycode, keyrecord_t *record) {
                 status_led_profile(config.profile, timer_read32());
 #ifdef CONSOLE_ENABLE
                 uprintf("HE: profile %u, %s\n", config.profile + 1, config.profile == HE_PROFILE_GAMING ? "gaming" : "typing");
+#endif
+            }
+            return false;
+        case TP_TAP:
+            if (pressed) {
+                config.tap_off = !config.tap_off;
+                changed();
+#ifdef CONSOLE_ENABLE
+                uprintf("trackpad: a tap %s\n", config.tap_off ? "does nothing" : "clicks");
 #endif
             }
             return false;

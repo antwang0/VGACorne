@@ -7,6 +7,7 @@ typedef struct {
     uint8_t buttons;
     int8_t  x, y, v, h;
 } report_mouse_t;
+enum mouse_buttons { MOUSE_BTN1 = 1, MOUSE_BTN2 = 2 };
 typedef struct {
     bool (*init)(void);
     report_mouse_t (*get_report)(report_mouse_t);

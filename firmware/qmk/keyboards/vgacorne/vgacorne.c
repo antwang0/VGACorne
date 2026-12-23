@@ -44,6 +44,9 @@ void keyboard_post_init_kb(void) {
 bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     // Before the keymap's own code, so that picking a key for tuning sets nothing off.
     if (!he_config_process(keycode, record)) return false;
+#ifdef POINTING_DEVICE_ENABLE
+    trackpad_thread_key(keycode, record);
+#endif
     if (!process_record_user(keycode, record)) return false;
     if (keycode == HE_DBG) {
         if (record->event.pressed) {
@@ -104,8 +107,8 @@ static void print_values(void) {
             faults[he_link_fault()]);
 #    ifdef POINTING_DEVICE_ENABLE
     const trackpad_stats_t pad = trackpad_thread_stats();
-    uprintf("trackpad: %s, %lu reads, %lu without its data-ready line\n", pad.found ? "found" : "none",
-            (unsigned long)pad.reads, (unsigned long)pad.unready);
+    uprintf("trackpad: %s, %lu reads, %lu without its data-ready line, %lu unanswered\n", pad.found ? "found" : "none",
+            (unsigned long)pad.reads, (unsigned long)pad.unready, (unsigned long)pad.failed);
 #    endif
     for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
         for (uint8_t col = 0; col < MATRIX_COLS; col++) {
@@ -123,6 +126,7 @@ static void print_values(void) {
 void housekeeping_task_kb(void) {
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_pause(false); // not run while the computer sleeps
+    trackpad_thread_tap_clicks(he_config_tap_clicks());
 #endif
     he_config_task();
 #ifdef STATUS_LED_PIN

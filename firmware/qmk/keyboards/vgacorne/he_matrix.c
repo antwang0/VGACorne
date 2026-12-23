@@ -11,9 +11,10 @@
 //
 // Per key: the median of the last three samples (one bad sample can't press a
 // key), an exponential filter, a rest value learned once the key has been still
-// for HE_CALIBRATION_MS and then tracked while the key is up, a bottom-out value
-// learned while typing, a log-curve map to 0..255 of travel, and then a fixed
-// actuation point or rapid trigger, each key with settings of its own.
+// for HE_CALIBRATION_MS and then tracked while the key is up and none of its half
+// is held, a bottom-out value learned from presses that agree, a log-curve map to
+// 0..255 of travel, and then a fixed actuation point or rapid trigger, each key
+// with settings of its own.
 //
 // One mux channel of the other half carries a rotary encoder instead of a key:
 // its two contacts summed into one of four levels. The scan keeps that reading,
@@ -118,7 +119,8 @@
 // HE_REST_TRACK_MS. A reading further than this on the released side of rest
 // for HE_LIFT_SCANS in a row means rest is wrong (the key was held while it
 // calibrated): close a sixteenth of the gap per scan. Pressed further than
-// this: leave rest alone.
+// this: leave rest alone. All of this waits while a key beside it may be held,
+// see HE_HELD.
 #    define HE_REST_BAND 8
 #endif
 #ifndef HE_REST_TRACK_MS
@@ -126,6 +128,18 @@
 #endif
 #ifndef HE_LIFT_SCANS
 #    define HE_LIFT_SCANS 16 // ~5 ms: a glitch passes, a released key stays released
+#endif
+#ifndef HE_HELD
+// Rest tracking waits while another key of the same half is this far down
+// (distance units, 1 mm): its magnet pulls at the readings beside it, towards
+// less pressed. Rest values that followed would be wrong once it is up again.
+#    define HE_HELD 64
+#endif
+#ifndef HE_PULL_MAX
+// More counts than held neighbours can pull (three of the strongest switches:
+// about 26 by calculation). Rest is wrong by at least the difference, so correct
+// that much at once all the same.
+#    define HE_PULL_MAX 64
 #endif
 #ifndef HE_HYSTERESIS
 #    define HE_HYSTERESIS 8 // distance units between press and release points
@@ -189,7 +203,8 @@ static const uint8_t distance_lut[HE_LUT_SIZE]    = HE_DISTANCE_LUT;
 
 static he_key_t      keys[HE_INPUT_COUNT][HE_CHANNELS];
 static he_input_t    inputs[HE_INPUT_COUNT];
-static uint8_t       saved_span[HE_INPUT_COUNT][HE_CHANNELS]; // HE_SPAN_UNIT counts, 0 = none
+static uint8_t       spans[HE_INPUT_COUNT][HE_CHANNELS]; // bottom-out, HE_SPAN_UNIT counts, 0 = not learned
+static uint8_t       deepest[HE_INPUT_COUNT][HE_CHANNELS][HE_SPAN_PRESSES]; // presses past that, deepest first
 static he_settings_t settings[HE_INPUT_COUNT][HE_CHANNELS] = {
     [0 ... HE_INPUT_COUNT - 1] = {[0 ... HE_CHANNELS - 1] = HE_DEFAULT_SETTINGS},
 };
@@ -291,6 +306,11 @@ static void filter(he_key_t *k, uint16_t sample) {
 // Calibration, rest tracking and bottom-out
 // ---------------------------------------------------------------------------
 
+// Where a key bottoms out, by what its presses so far agree on.
+static uint16_t known_bottom(uint8_t in, uint8_t ch) {
+    return MIN(keys[in][ch].rest + MAX(HE_INITIAL_BOTTOM_OUT, spans[in][ch] * HE_SPAN_UNIT), ADC_MAX);
+}
+
 void he_recalibrate(uint8_t input_mask) {
     const uint16_t now = timer_read();
     for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
@@ -334,10 +354,9 @@ static void calibrate(uint8_t in) {
     if (!settled && timer_elapsed(c->began) < HE_CALIBRATION_MAX_MS) return;
     for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
         if (!is_used(in, ch)) continue;
-        he_key_t      *k    = &keys[in][ch];
-        const uint16_t span = MAX(HE_INITIAL_BOTTOM_OUT, saved_span[in][ch] * HE_SPAN_UNIT);
-        k->rest             = settled ? k->value : k->lo;
-        k->bottom           = MIN(k->rest + span, ADC_MAX);
+        he_key_t *k = &keys[in][ch];
+        k->rest     = settled ? k->value : k->lo;
+        k->bottom   = known_bottom(in, ch);
         if (settled) k->unsteady = 0;
     }
     c->calibrating = false;
@@ -348,6 +367,35 @@ static void calibrate(uint8_t in) {
 static void move_rest(he_key_t *k, int16_t step) {
     k->rest   = (uint16_t)(k->rest + step);
     k->bottom = (uint16_t)MIN(k->bottom + step, ADC_MAX);
+}
+
+// A key is up again: if it went deeper than it was known to go, note how deep.
+// Its span becomes what HE_SPAN_PRESSES presses have reached; one alone counts
+// only for as long as it lasts.
+static void note_press(uint8_t in, uint8_t ch) {
+    he_key_t *k = &keys[in][ch];
+    if (k->bottom <= known_bottom(in, ch)) return;
+    uint8_t *top  = deepest[in][ch];
+    uint8_t  span = (uint8_t)MIN((k->bottom - k->rest) / HE_SPAN_UNIT, UINT8_MAX);
+    for (uint8_t i = 0; i < HE_SPAN_PRESSES; i++) {
+        if (span <= top[i]) continue;
+        const uint8_t next = top[i];
+        top[i]             = span;
+        span               = next;
+    }
+    spans[in][ch] = MAX(spans[in][ch], top[HE_SPAN_PRESSES - 1]);
+    k->bottom     = known_bottom(in, ch);
+}
+
+// Is a key of this half held well down, by the last scan?
+static bool any_held(bool remote) {
+    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
+        if (is_remote(in) != remote) continue;
+        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
+            if (is_used(in, ch) && keys[in][ch].distance >= HE_HELD) return true;
+        }
+    }
+    return false;
 }
 
 // How far most of this input's keys read from rest: the lower and upper middle
@@ -366,8 +414,9 @@ static void input_offsets(uint8_t in, int16_t *low, int16_t *high) {
     *high = n ? d[n / 2] : 0;
 }
 
-// One scan of a calibrated input, before its keys are judged.
-static void track(uint8_t in, bool tick) {
+// One scan of a calibrated input, before its keys are judged. `held`: a key on its
+// half is down.
+static void track(uint8_t in, bool tick, bool held) {
     int16_t low, high;
     input_offsets(in, &low, &high);
     // The input as a whole moved: most of its keys are off rest the same way.
@@ -400,6 +449,11 @@ static void track(uint8_t in, bool tick) {
             k->lifted = 0;
             continue;
         }
+        if (d <= HE_REST_BAND) note_press(in, ch);
+        if (held && !shifted && d >= -HE_PULL_MAX) {
+            k->lifted = 0;
+            continue;
+        }
         if (d < -HE_REST_BAND && !shifted) {
             if (k->lifted < HE_LIFT_SCANS) {
                 k->lifted++;
@@ -419,9 +473,9 @@ static void track(uint8_t in, bool tick) {
 
 static uint8_t travel(const he_key_t *k) {
     if (k->value <= k->rest || k->bottom <= k->rest) return 0;
-    if (k->value >= k->bottom) return 255;
+    if (k->value >= k->bottom) return HE_FULL_TRAVEL;
     const uint32_t index = (uint32_t)(k->value - k->rest) * (HE_LUT_SIZE - 1) / (k->bottom - k->rest);
-    return distance_lut[index];
+    return MIN(distance_lut[index], HE_FULL_TRAVEL);
 }
 
 // Where a key pressed at `act` releases: HE_HYSTERESIS above it, or halfway up
@@ -629,6 +683,7 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
     update_link();
     const bool tick = timer_elapsed(last_track) >= HE_REST_TRACK_MS;
     if (tick) last_track = timer_read();
+    const bool held[2] = {any_held(false), any_held(true)};
 
     for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
         const bool remote = is_remote(in);
@@ -644,7 +699,7 @@ bool matrix_scan_custom(matrix_row_t current_matrix[]) {
             if (inputs[in].calibrating) {
                 calibrate(in);
             } else {
-                track(in, tick);
+                track(in, tick, held[remote]);
             }
         }
 #ifdef HE_ENCODER_INPUT
@@ -735,33 +790,17 @@ void he_set_settings(const he_settings_t *s) {
     }
 }
 
-void he_set_spans(const uint8_t spans[]) {
-    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
-        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
-            saved_span[in][ch] = spans[in * HE_CHANNELS + ch];
-        }
-    }
+void he_set_spans(const uint8_t saved[]) {
+    memcpy(spans, saved, sizeof(spans));
 }
 
-void he_get_spans(uint8_t spans[]) {
-    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
-        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
-            const he_key_t *k    = &keys[in][ch];
-            uint8_t         span = saved_span[in][ch];
-            if (is_used(in, ch) && !inputs[in].calibrating) {
-                span = (uint8_t)MIN((k->bottom - k->rest) / HE_SPAN_UNIT, UINT8_MAX);
-            }
-            spans[in * HE_CHANNELS + ch] = span;
-        }
-    }
+void he_get_spans(uint8_t learned[]) {
+    memcpy(learned, spans, sizeof(spans));
 }
 
 void he_forget_spans(void) {
-    for (uint8_t in = 0; in < HE_INPUT_COUNT; in++) {
-        for (uint8_t ch = 0; ch < HE_CHANNELS; ch++) {
-            saved_span[in][ch] = 0;
-        }
-    }
+    memset(spans, 0, sizeof(spans));
+    memset(deepest, 0, sizeof(deepest));
 }
 
 bool he_remote_connected(void) {

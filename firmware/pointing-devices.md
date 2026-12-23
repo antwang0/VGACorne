@@ -15,20 +15,22 @@ The hardware is the same for both modules; every gap below is firmware.
 
 ## QMK: trackpad in its own thread
 
-Implemented in `trackpad_thread.c` (2026-12-22); host-tested, not yet run on a
-real pad.
+Implemented in `trackpad_thread.c` (2026-12-22, the typing rule 2026-12-23);
+host-tested, not yet run on a real pad.
 
 **Why.** QMK reads a trackpad from its main loop, which also runs our
 hall-effect matrix scan, and waits until the bus is done. For the
 `azoteq_iqs5xx` driver that is about 15 bytes, ~0.45 ms at 400 kHz, every 11 ms.
 If the pad is addressed outside its communication window it holds the clock
-low, and keys wait up to the driver's `AZOTEQ_IQS5XX_TIMEOUT_MS`, 10 ms.
+low, and keys wait up to the driver's `AZOTEQ_IQS5XX_TIMEOUT_MS`, 10 ms by default.
 
 **How.** QMK runs on ChibiOS, whose I2C driver moves the bytes by DMA and
 suspends only the thread that asked.
 - **Any pad:** the thread puts itself in front of QMK's stock driver for the pad
   (`pointing_device_driver`), so `POINTING_DEVICE_DRIVER` in `rules.mk` stays as
-  generated and the Cirque works the same way.
+  generated and the Cirque works the same way. From the Azoteq the thread
+  fetches the readings itself, with QMK's own function for it, because the driver
+  doesn't pass on how many fingers are down.
 - **Data ready:** the thread sleeps until the pad's RDY line (PB8,
   `TRACKPAD_RDY_PIN`) goes high, then reads, so it addresses the pad inside its
   window. Linux's IQS5xx driver
@@ -47,8 +49,17 @@ suspends only the thread that asked.
   thread rests 5 ms after each read, so not even a stuck RDY line can starve the
   keys.
 - **Start-up:** the thread also does the pad's init, up to five tries a
-  second apart, so booting doesn't wait for it. A pad plugged in later needs
-  a USB re-plug.
+  second apart, so booting doesn't wait for it. QMK's init begins with a one-byte
+  read that gives up after 1 ms, which only works while the pad is listening, so
+  each try first waits up to 300 ms for the data-ready line. A pad plugged in
+  later needs a USB re-plug.
+- **Time limits:** a transfer may take 300 ms (`AZOTEQ_IQS5XX_TIMEOUT_MS`; QMK's
+  default is 10). The pad may hold the clock for longer than 10 ms while it starts
+  up, and a transfer cut off half way leaves the bus stuck. Only this thread
+  waits, asleep. What does hold up the keys is a bus that something keeps low:
+  ChibiOS checks for that in a busy loop, which `mcuconf.h` cuts from 50 to 10 ms.
+- **A pad that stops answering:** after ten refused reads in a row it is asked once
+  a second until it answers. `HE_DBG` counts these reads as "unanswered".
 - **Sleep:** the pad is left alone while the computer sleeps.
 - **Shared bus:** a display or sensor on the expansion pads would need
   locking: nothing else uses I2C today.
@@ -61,9 +72,26 @@ with PR #26248 (June 2026); PR #26357, which described the risk, was closed
 unmerged. The thread hands the driver an empty report each time, so a tap ends
 with the next reading. The Cirque driver releases its buttons properly.
 
+**Typing beside it.** The pad is a mouse to the computer, not a touchpad, so the
+computer's own "ignore the touchpad while typing" doesn't apply, and it sits right
+beside Y/H/N. The thread does it instead:
+- **Rule:** a touch that starts within 200 ms (`TRACKPAD_TYPING_MS`) of an
+  ordinary key press, before or after it, is ignored until it lifts, however long
+  the hand stays there. A touch that began earlier carries on, so typing with one
+  hand doesn't stop the other from pointing.
+- **Ordinary keys** are letters, digits, symbols (shifted ones too), Enter, arrows
+  and so on, and mod-taps or layer-taps when tapped. Modifiers, layer keys, mouse
+  buttons, media keys, the knob and anything pressed with Ctrl, Alt or GUI aren't:
+  those go with pointing.
+- **Lifted** means no finger for 50 ms, because a tap is reported just after the
+  finger has gone. The Cirque doesn't say whether it is touched, so there it is
+  150 ms without movement: a palm that lies still that long and then moves
+  counts as a new touch.
+- **Taps:** `TP_TAP` turns them off altogether.
+
 **To test on hardware:** RDY's level and rhythm, tap-to-click pressing and
-releasing, two-finger scroll, and key timing with the pad busy
-([bring-up](../docs/bring-up.md#trackpad-optional-qmk)).
+releasing, two-finger scroll, whether 200 ms suits real typing, and key timing
+with the pad busy ([bring-up](../docs/bring-up.md#trackpad-optional-qmk)).
 
 ## libhmk: rotary encoder
 

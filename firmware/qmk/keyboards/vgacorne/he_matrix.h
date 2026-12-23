@@ -10,6 +10,11 @@
 // Travel is expressed in distance units: 0 = at rest, 255 = bottomed out.
 // With ~4 mm switches one unit is ~16 um, so 0.1 mm is about 6 units.
 #define HE_UNITS_PER_TENTH_MM 6
+// The last 0.2 mm all read as this: bottomed out. A key held down wobbles there,
+// and seldom goes quite as deep as its deepest press, which rapid trigger with a
+// small step would take for lifting and pressing. Reported distances stop here
+// rather than jump to 255, or noise at the edge would do the same.
+#define HE_FULL_TRAVEL 243
 
 // Limits on the settings (the keycodes and anything read back from EEPROM).
 // Actuation points and rapid-trigger steps shallower than the floors fall
@@ -23,7 +28,7 @@
 #ifndef HE_MIN_RT_SENSITIVITY
 #    define HE_MIN_RT_SENSITIVITY 6 // 0.1 mm
 #endif
-#define HE_MAX_ACTUATION 250
+#define HE_MAX_ACTUATION 240 // 3.8 mm
 #define HE_MAX_RT_SENSITIVITY 120
 
 enum {
@@ -54,7 +59,7 @@ typedef struct {
     uint16_t         value;  // filtered reading, oriented so pressing increases it
     uint16_t         rest;   // learned once the key is still, then tracked while it is idle
     uint16_t         bottom; // learned while typing
-    uint8_t          distance;
+    uint8_t          distance; // 0 to HE_FULL_TRAVEL
     bool             calibrating;
     he_key_problem_t problem;
 } he_key_info_t;
@@ -72,10 +77,13 @@ void he_recalibrate(uint8_t input_mask);
 
 // Learned bottom-out spans (bottom - rest), one byte per matrix position in
 // units of HE_SPAN_UNIT counts, kept across power cycles so a strong switch
-// actuates at the right depth before it has been bottomed out once. Spans
-// only grow while typing; he_forget_spans() starts them afresh.
+// actuates at the right depth from the first press. A span grows once
+// HE_SPAN_PRESSES presses have gone deeper, to what all of them reached: a single
+// odd reading changes nothing. It never shrinks; he_forget_spans() starts afresh,
+// for other switches, say.
 #define HE_SPAN_UNIT 8
 #define HE_SPAN_COUNT (MATRIX_ROWS * MATRIX_COLS)
+#define HE_SPAN_PRESSES 3
 void he_set_spans(const uint8_t spans[]); // from the last session, used as each key calibrates
 void he_get_spans(uint8_t spans[]);       // as learned so far
 void he_forget_spans(void);

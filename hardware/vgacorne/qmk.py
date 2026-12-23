@@ -46,6 +46,7 @@ KEYCODES = [
     ("HE_PROF", "HE: switch between the typing and gaming profiles"),
     ("HE_KEY", "HE: hold and tap keys to tune just those"),
     ("HE_DFLT", "HE: back to the profile's defaults (all keys: hold for a second)"),
+    ("TP_TAP", "Trackpad: a tap clicks or not"),
 ]
 
 

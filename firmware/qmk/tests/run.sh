@@ -5,13 +5,14 @@ here=$(cd "$(dirname "$0")" && pwd)
 kb="$here/../keyboards/vgacorne"
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
+flags=
 
 # build_run <keyboard dir> <test> <sources...>
 build_run() {
     dir=$1 name=$2 srcs=; shift 2
     for f; do srcs="$srcs $dir/$f"; done
     # shellcheck disable=SC2086
-    cc -std=gnu11 -Wall -Wextra -O1 -DQMK_KEYBOARD_H='"quantum.h"' -DPOINTING_DEVICE_ENABLE \
+    cc -std=gnu11 -Wall -Wextra -O1 -DQMK_KEYBOARD_H='"quantum.h"' -DPOINTING_DEVICE_ENABLE $flags \
         -I"$here/stubs" -I"$dir" "$here/$name.c" $srcs -o "$out/$name" -lm
     "$out/$name"
 }
@@ -19,7 +20,9 @@ build_run() {
 echo "--- hall-effect matrix"; build_run "$kb" test_he_matrix he_matrix.c
 echo "--- settings and profiles"; build_run "$kb" test_he_config he_config.c he_matrix.c status_led.c
 echo "--- status LED"; build_run "$kb" test_status_led status_led.c
-echo "--- trackpad thread"; build_run "$kb" test_trackpad_thread trackpad_thread.c
+echo "--- trackpad thread, another pad"; build_run "$kb" test_trackpad_thread trackpad_thread.c
+echo "--- trackpad thread, the Azoteq"; flags=-DPOINTING_DEVICE_DRIVER_azoteq_iqs5xx
+build_run "$kb" test_trackpad_thread trackpad_thread.c; flags=
 
 # The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored,
 # and its filter and setting floors (as circuits.SENSOR would generate them).

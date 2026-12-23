@@ -7,15 +7,24 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "quantum.h"
+
 typedef struct {
-    bool     found;    // it answered at start-up
+    bool     found; // it answered at start-up
     uint32_t reads;
-    uint32_t unready;  // of those, made without a sign from the data-ready line
+    uint32_t unready; // of those, made without a sign from the data-ready line
+    uint32_t failed;  // ... and not answered
 } trackpad_stats_t;
 
 // Put the thread in front of QMK's driver. Call before pointing_device_init().
 void trackpad_thread_setup(void);
 // Stop reading while the computer sleeps.
 void trackpad_thread_pause(bool pause);
+// Whether a tap clicks.
+void trackpad_thread_tap_clicks(bool on);
+// Every key event goes here. A key that types keeps the pad from taking a hand
+// that brushes it for a pointing one; those used along with it (modifiers and
+// shortcuts, layers, mouse buttons) don't, and nor does the knob.
+void trackpad_thread_key(uint16_t keycode, const keyrecord_t *record);
 
 trackpad_stats_t trackpad_thread_stats(void);

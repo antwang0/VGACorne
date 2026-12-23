@@ -11,3 +11,8 @@
 // Trackpad on I2C1.
 #undef STM32_I2C_USE_I2C1
 #define STM32_I2C_USE_I2C1 TRUE
+// How long a transfer waits for a bus that something holds down, after one was cut
+// short, say. ChibiOS spins meanwhile, in the trackpad's thread and so above the
+// key scan: 50 ms by default. One cycle of the pad is enough.
+#undef STM32_I2C_BUSY_TIMEOUT
+#define STM32_I2C_BUSY_TIMEOUT 10

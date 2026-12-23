@@ -261,7 +261,7 @@ can push into the MCU's I2C pins, after U9 (SRV05-4) at J5 has clamped the
 bus and the TPS65's reset line to +3V3 and ground. The FFC must go in the right way up: flipped,
 some pads get GND and +3V3 swapped, so check with a meter before first use. Both are
 **QMK only**, since libhmk has no pointing-device support. Without a pad
-fitted, QMK's init fails once at boot and it stops polling.
+fitted, QMK looks for it five times after power-up and then stops.
 
 **Azoteq TPS65 (default):** 65 × 49 mm, IQS550, multi-touch.
 - **Gestures** (QMK `azoteq_iqs5xx`): tap for left click, two-finger tap for

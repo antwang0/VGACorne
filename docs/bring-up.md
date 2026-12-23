@@ -278,6 +278,9 @@ that).
    - Note the raw value at bottom-out. With the DRV5055A3, if it stays within
      about 740 counts of mid-scale (2048), the field stays under ~40 mT and a
      DRV5055A2 would double the resolution ([sensors.md](sensors.md#notes)).
+   - In QMK, press every key to the bottom three times: its depth is learned
+     once three presses agree. Until then a key with a strong magnet actuates
+     too early.
 3. Check every key on both halves reaches full travel. If the whole left half
    stays dead with the cable in, a select or analog line probably isn't making
    it through (`HE_DBG` says which kind, see *Troubleshooting*). Beep out the VGA cable against the pinout table in
@@ -311,6 +314,16 @@ that).
 7. In QMK, switch profiles with `HE_PROF` and type a little in each. Then hold
    `HE_KEY`, tap one key, step it with `HE_ACTD`, and check with `HE_DBG` or by feel that
    only that key changed. Re-plug USB: profile and tuning should still be there.
+8. In QMK, with `HE_DBG` on, note a key's rest value. Hold the keys around it down
+   for ten seconds: its value should move by less than about 30 counts and its
+   rest value not at all. If the value moves further, raise `HE_PULL_MAX` (64) in
+   `config.h` well above it.
+
+**After changing switches, magnets, the plate or O-rings:** in QMK, press
+`HE_CALB` (adjust layer), keep your hands off for half a second, then press every
+key to the bottom three times. Learned depths only grow by themselves, so keys that
+now travel less would otherwise actuate too deep. In libhmk, recalibrate in
+hmkconf.
 
 ## Rotary encoder (left half, QMK)
 
@@ -345,14 +358,19 @@ For the default Azoteq TPS65:
    with `CONSOLE_ENABLE = yes` and QMK's `POINTING_DEVICE_DEBUG` to see what the
    driver reads.
 5. With `HE_DBG` on, look at the trackpad's line: about 100 reads a second,
-   and next to none "without its data-ready line". If that count climbs
+   and next to none "without its data-ready line" or "unanswered". If the first climbs
    along with the reads, look at `RDY` with a scope: it should pulse high every 10 ms,
    also with no finger on the pad. The pad works without it, only less
    smoothly.
 6. Tap once, then move: the left button must not stay held
    ([why it might](../firmware/pointing-devices.md#qmk-trackpad-in-its-own-thread)).
-   Then type while you circle a finger on the pad: no key should lag.
-7. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
+   Then type while you circle a finger on the pad: no key should lag, and the
+   pointer should keep moving.
+7. Type a paragraph with your right hand where it naturally lies. The pointer
+   shouldn't move or click. If it does, raise `TRACKPAD_TYPING_MS` (200) in
+   `config.h`; if the pad feels dead after typing, lower it. `TP_TAP` (adjust
+   layer, right half's bottom row) turns taps off.
+8. Hold **BOOT** and plug in once more with the pad fitted: DFU must still
    enumerate. The pad's RDY line now reaches the MCU (PB8). The F446's ROM
    bootloader isn't known to listen there; for the AT32's it hasn't been
    checked against Artery's documentation. If DFU fails only with the pad in,
@@ -371,6 +389,9 @@ version (`-2024-`). Check 3.3 V on its FFC pin 12.
 | One key on the left dead | its sensor or 1 kΩ/4.7 nF filter. A lost `LINK_A/B/C` line takes the whole left half down, see above |
 | Keys fine, trackpad dead | FFC reversed or folded the wrong way, the FFC seated more than a few seconds after power-up (re-plug USB), or, for a Cirque, an SPI pad with R1 still fitted. `HE_DBG` says whether QMK found one |
 | Trackpad works but stutters | no data-ready signal: see *Trackpad*, step 5 |
+| Trackpad ignores a touch now and then | it began within 200 ms of a key press, so it was taken for a hand brushing the pad: lift and touch again, or lower `TRACKPAD_TYPING_MS` |
+| Trackpad moves but a tap doesn't click | taps are switched off: press `TP_TAP` |
+| Keys actuate too deep, or never reach full travel, after changing switches | the old switches' depth is still stored: `HE_CALB`, then press every key to the bottom three times |
 | Status LED blinks | see *Status LED*: the rhythm says what is wrong. One blink and a pause is normal with the cable out |
 | A key lets go when it shouldn't, or triggers too easily | the gaming profile is on (rapid trigger): press `HE_PROF`; or that key was tuned: `HE_KEY`, then `HE_DFLT` |
 | Knob scrolls in bursts or backwards on some detents | a missing level on `ENC` (see *Rotary encoder*) |

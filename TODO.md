@@ -363,6 +363,24 @@ on the old code and pass on the new, with either sensor polarity:
       ([pointing-devices.md](firmware/pointing-devices.md)). Not yet seen on a
       real pad: RDY's level and rhythm, taps, key timing.
 
+### Lessons from other keyboards (firmware, 2026-12-23)
+
+Host-tested only; the hardware checks are in [bring-up.md](docs/bring-up.md).
+
+- [x] QMK: a key's rest value no longer follows the pull of held neighbours'
+      magnets, which left it wrong after they were let go.
+- [x] QMK: a deeper bottom-out stays only after three presses agree, and the last
+      0.2 mm reads as fully down.
+- [x] QMK: a touch on the trackpad that starts while typing is ignored until it
+      lifts; `TP_TAP` turns taps off.
+- [x] QMK: the trackpad gets 300 ms to answer instead of 10, and init waits for
+      its data-ready line.
+- [x] libhmk: released keys no longer stay in the six-key list a BIOS reads
+      (in `detachable.patch`; worth sending upstream).
+- [ ] On hardware: measure how far held neighbours pull a reading (calculated:
+      up to 26 counts; `HE_PULL_MAX` is 64), and whether 200 ms suits typing beside
+      the pad.
+
 ### P1 — Prototype and bring-up
 
 - [ ] Print a jig that depresses a switch in known increments. Measure the

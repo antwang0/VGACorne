@@ -26,7 +26,7 @@ static bool     satellite_powered = true;         // false: cable in, but nothin
 static double   travel[MATRIX_ROWS][MATRIX_COLS]; // 0 = rest, 1 = bottomed out
 static int      enc_ab = 3;                       // rotary encoder contacts, A | B << 1, 1 = open
 static int      enc_offset;                       // ADC counts of supply mismatch between the halves
-static int      offset[MATRIX_ROWS][MATRIX_COLS]; // a key's rest reading drifting, raw counts
+static int      offset[MATRIX_ROWS][MATRIX_COLS]; // a key's reading drifting: counts, + is less pressed
 static int      sag;                              // supply sag: every sensor reads this many counts lower
 static int      spike_row = -1, spike_col, spikes; // the next `spikes` reads of one key are wild
 static int      det_glitches;                     // the next reads of the detect pin see it high
@@ -122,6 +122,12 @@ static void press_to(int row, int col, double t) { // and hold it there for 15 m
     travel[row][col] = t;
     scan_ms(15);
 }
+static void teach(int row, int col) { // its bottom-out: presses that agree
+    for (int i = 0; i < 3; i++) {
+        press_to(row, col, 1.0);
+        press_to(row, col, 0.0);
+    }
+}
 static int most_pressed(int ms) { // over that time, of all keys
     const uint64_t end  = now_us + (uint64_t)ms * 1000;
     int            most = 0;
@@ -177,11 +183,10 @@ int main(void) {
     he_key_info(0, 0, &k);
     CHECK(!k.calibrating && k.rest > 1600 && k.rest < 1720, "rest value learned from idle readings");
 
-    // Teach the bottom-out once, as a first keystroke would.
-    press_to(0, 0, 1.0);
-    press_to(0, 0, 0.0);
+    // Teach the bottom-out, as the first keystrokes would.
+    teach(0, 0);
     he_key_info(0, 0, &k);
-    CHECK(k.bottom >= k.rest + 880, "bottom-out learned from a full press");
+    CHECK(k.bottom >= k.rest + 880 && k.bottom <= k.rest + 910, "bottom-out learned from full presses");
 
     press_to(0, 0, 0.50);
     he_key_info(0, 0, &k);
@@ -200,8 +205,7 @@ int main(void) {
     CHECK(pressed_count() == 0, "unused channels stay quiet");
 
     // Left half: row 3 comes over the cable. Full press, then rapid trigger.
-    press_to(3, 0, 1.0);
-    press_to(3, 0, 0.0);
+    teach(3, 0);
     s.flags |= HE_FLAG_RAPID_TRIGGER;
     he_set_settings(&s);
     press_to(3, 0, 0.70);
@@ -435,9 +439,7 @@ int main(void) {
     }
     scan_ms(20);
     CHECK(!dropped && !missed && pressed_count() == 0, "nine remote keys moving together are nine presses, no fault");
-    // The restarts above forgot what the first keystrokes taught.
-    press_to(0, 0, 1.0);
-    press_to(0, 0, 0.0);
+    CHECK(info(0, 0).bottom >= info(0, 0).rest + 880, "calibrating again keeps the spans learned since the start");
 
     // --- Settings floors: nothing shallower than the sensor's noise allows. ---
     s       = he_get_key_settings(0, 0);
@@ -452,8 +454,7 @@ int main(void) {
     s = (he_settings_t)HE_DEFAULT_SETTINGS;
     s.actuation = HE_MIN_ACTUATION;
     he_set_settings(&s);
-    press_to(1, 3, 1.0);
-    press_to(1, 3, 0.0);
+    teach(1, 3);
     press_to(1, 3, 0.15);
     CHECK(down(1, 3), "shallowest actuation: pressed");
     press_to(1, 3, 0.0);
@@ -503,11 +504,159 @@ int main(void) {
     press_to(3, 1, 0.0);
 
     // --- Slow drift of a key's rest reading is followed. ---
-    offset[2][0] = HE_INVERT_ADC ? -7 : 7; // 7 counts deeper, within the rest band
+    offset[2][0] = -7; // 7 counts deeper, within the rest band
     scan_ms(3000);
     CHECK(abs((int)info(2, 0).rest - (int)info(2, 0).value) <= 1, "drift: rest follows a slow shift");
     offset[2][0] = 0;
     scan_ms(3000);
+
+    // --- Held keys' magnets pull at the readings of those beside them, towards
+    // less pressed. For as long as that lasts, and no longer. ---
+    s           = (he_settings_t)HE_DEFAULT_SETTINGS;
+    s.actuation = HE_MIN_ACTUATION; // where a few counts matter most
+    he_set_settings(&s);
+    teach(2, 1);
+    const int pulls[] = {6, 9, 12, 20, 40, 60};
+    int       off = 0, wrong = 0;
+    for (unsigned i = 0; i < sizeof pulls / sizeof pulls[0]; i++) {
+        for (int ms = 50; ms <= 3200; ms *= 4) {
+            const int rest = info(2, 1).rest;
+            travel[2][0] = travel[1][2] = 1.0; // on another input too: what counts is that they are on this half
+            offset[2][1] = pulls[i];
+            scan_ms(ms);
+            travel[2][0] = travel[1][2] = 0.0;
+            offset[2][1] = 0;
+            scan_ms(50);
+            off += abs((int)info(2, 1).rest - rest) > 1;
+            press_to(2, 1, 0.15);
+            wrong += !down(2, 1);
+            press_to(2, 1, 0.0);
+            wrong += pressed_count() != 0;
+        }
+    }
+    CHECK(!off && !wrong, "held neighbours: a key's rest value stays put, and it presses and releases as before");
+    // Nor do they hide a real correction: held through its calibration, and let
+    // go of while another key stays down. All but what could be a pull is put
+    // right at once, so that it works, and the rest once they are up.
+    travel[2][1] = 1.0;
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    travel[1][2] = 1.0;
+    scan_ms(20);
+    travel[2][1] = 0.0;
+    scan_ms(100);
+    CHECK((int)info(2, 1).rest - (int)info(2, 1).value <= 64, "held neighbours: a key far off its rest value is still put right");
+    press_to(2, 1, 0.60);
+    CHECK(down(2, 1), "held neighbours: and works");
+    press_to(2, 1, 0.0);
+    travel[1][2] = 0.0;
+    scan_ms(100);
+    CHECK((int)info(2, 1).rest - (int)info(2, 1).value <= 10, "held neighbours: exactly, once they are up");
+    // Held a little way down through it: that could be a pull, so it waits for them.
+    travel[2][1] = 0.25;
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    travel[1][2] = 1.0;
+    scan_ms(20);
+    travel[2][1] = 0.0;
+    scan_ms(100);
+    const int waits = (int)info(2, 1).rest - (int)info(2, 1).value;
+    travel[1][2]    = 0.0;
+    scan_ms(100);
+    CHECK(waits > 20 && (int)info(2, 1).rest - (int)info(2, 1).value <= 10, "held neighbours: one slightly off is, once they are up");
+    // The other half's keys are too far away to pull.
+    travel[2][1] = 0.25;
+    he_recalibrate(1u << 2);
+    scan_ms(700);
+    travel[4][1] = 1.0;
+    travel[2][1] = 0.0;
+    scan_ms(100);
+    CHECK((int)info(2, 1).rest - (int)info(2, 1).value <= 10, "a key held on the other half doesn't hold it up");
+    travel[4][1] = 0.0;
+    s = (he_settings_t)HE_DEFAULT_SETTINGS;
+    he_set_settings(&s);
+    // A supply step moves every key of an input, which no magnet does.
+    travel[1][2] = 1.0;
+    for (int ch = 0; ch < MATRIX_COLS; ch++) offset[2][ch] = -40;
+    scan_ms(11000);
+    CHECK(info(2, 1).value - info(2, 1).rest <= 8, "a supply step is followed while a key is held");
+    for (int ch = 0; ch < MATRIX_COLS; ch++) offset[2][ch] = 0;
+    travel[1][2] = 0.0;
+    scan_ms(100);
+    CHECK(pressed_count() == 0, "and nothing is left pressed");
+
+    // --- The last bit of travel counts as fully down. ---
+    s                = (he_settings_t)HE_DEFAULT_SETTINGS;
+    s.flags          = HE_FLAG_RAPID_TRIGGER;
+    s.rt_sensitivity = HE_MIN_RT_SENSITIVITY;
+    he_set_settings(&s);
+    teach(1, 0);
+    press_to(1, 0, 1.0);
+    CHECK(info(1, 0).distance == HE_FULL_TRAVEL, "bottomed out: the full distance");
+    int let_go = 0;
+    for (int i = 0; i < 100; i++) { // wobbling at the bottom, up to 0.2 mm
+        press_to(1, 0, 1.0 - 0.05 * (i % 6) / 5);
+        let_go += !down(1, 0);
+    }
+    CHECK(!let_go, "the finest rapid trigger: wobbling at the bottom lets go of nothing");
+    press_to(1, 0, 0.95 - (HE_MIN_RT_SENSITIVITY + 2) / 255.0);
+    CHECK(!down(1, 0), "and a lift out of there does, after the set travel");
+    // On the edge of it, noise mustn't press and release: no jump in the distance there.
+    int           changes = 0;
+    matrix_row_t  was     = matrix[1];
+    for (int i = 0; i < 400; i++) {
+        press_to(1, 0, 243 / 255.0 + (i % 2 ? 1.5 : -1.5) / 255);
+        changes += matrix[1] != was;
+        was = matrix[1];
+    }
+    CHECK(changes <= 1, "at the edge of it, noise doesn't chatter");
+    press_to(1, 0, 0.0);
+    s           = (he_settings_t)HE_DEFAULT_SETTINGS;
+    s.actuation = 255;
+    he_set_settings(&s);
+    press_to(1, 0, 0.97);
+    CHECK(down(1, 0), "the deepest actuation point can be reached");
+    press_to(1, 0, 0.0);
+    s = (he_settings_t)HE_DEFAULT_SETTINGS;
+    he_set_settings(&s);
+
+    // --- A deeper bottom-out has to be seen three times before it stays. ---
+    uint8_t known[HE_SPAN_COUNT], after[HE_SPAN_COUNT];
+    he_get_spans(known);
+    const int at = 0 * MATRIX_COLS + 0;
+    press_to(0, 0, 1.1); // once: something heavy on the key, a magnet passing by
+    CHECK(info(0, 0).bottom > info(0, 0).rest + 1000, "a deeper press counts while it lasts");
+    press_to(0, 0, 0.0);
+    he_get_spans(after);
+    CHECK(after[at] == known[at] && info(0, 0).bottom <= info(0, 0).rest + 910, "but one alone teaches nothing");
+    for (int i = 0; i < 20; i++) press_to(0, 0, i % 2 ? 1.08 : 1.1); // all in one press
+    press_to(0, 0, 0.0);
+    he_get_spans(after);
+    CHECK(after[at] == known[at], "and wobbling down there is still one press");
+    for (int i = 0; i < 50; i++) press_to(0, 0, i % 2 ? 0.0 : 0.9);
+    he_get_spans(after);
+    CHECK(after[at] == known[at], "lighter presses change nothing");
+    press_to(0, 0, 1.05);
+    press_to(0, 0, 0.0);
+    he_get_spans(after);
+    const int third = (int)((info(0, 0).bottom - info(0, 0).rest) / HE_SPAN_UNIT);
+    CHECK(after[at] > known[at] && after[at] < 900 * 1.1 * 1.2 / HE_SPAN_UNIT && third == after[at], "the third does, and only as deep as all three went");
+    he_forget_spans();
+    he_recalibrate(1u << 0);
+    scan_ms(700);
+    press_to(0, 0, 1.0);
+    press_to(0, 0, 0.0);
+    he_get_spans(after);
+    CHECK(after[at] == 0 && info(0, 0).bottom == info(0, 0).rest + HE_INITIAL_BOTTOM_OUT, "forgotten: earlier presses no longer count");
+    he_set_spans(known);
+    he_recalibrate(1u << 0);
+    scan_ms(700);
+    for (int i = 1; i <= 2; i++) {
+        press_to(0, 0, 1.1);
+        press_to(0, 0, 0.0);
+        he_get_spans(after);
+        CHECK(after[at] == known[at], "a saved one stands until three presses since have gone deeper");
+    }
 
     // --- A key moving while its input calibrates restarts the wait. ---
     he_recalibrate(1u << 2);
@@ -548,8 +697,7 @@ int main(void) {
     s.flags     = HE_FLAG_RAPID_TRIGGER;
     he_set_key_settings(1, 3, &s); // shallower, with rapid trigger
     for (int c = 2; c <= 4; c++) { // teach all three their bottom-out
-        press_to(1, c, 1.0);
-        press_to(1, c, 0.0);
+        teach(1, c);
     }
     for (int c = 2; c <= 4; c++) travel[1][c] = 0.30;
     scan_ms(15);
