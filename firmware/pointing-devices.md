@@ -103,14 +103,14 @@ about $6 and a few dozen in stock; [Keycapsss](https://keycapsss.com/Azoteq-Prox
 
 | Pad | Size | Fingers | To buy | QMK | On this board and case |
 |---|---|---|---|---|---|
-| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | in production, ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | `cirque40` entry, or an insert (below) |
+| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | an older generation, still restocked: ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | `cirque40` entry, or an insert (below) |
 | **[GR-Trackpad65](https://github.com/geek-rabb1t/GR-Trackpad65)** | as the TPS65 | up to four | a kit to solder, made in small batches ([BOOTH](https://geek-rabb1t.booth.pm/items/6697559), ¥5,000 in 2025); or have the open design built, its IQS550 chip is [stocked](https://www.digikey.com.au/en/products/detail/azoteq-pty-ltd/IQS550-BL-QNR/7165003) | yes, same driver | drops in: same size and pinout |
 | Azoteq TPS43 | 43 × 40 mm | several | ending too: [Mouser](https://www.mouser.fr/en/ProductDetail/Azoteq/TPS43-201A-S?qs=HXFqYaX1Q2z7cbVK%2F1FjpA%3D%3D) marks it end of life | yes | new pocket |
 | Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | too big, or a new pocket |
 | Azoteq IQS9151 pads | large | several | development kits | no driver | too big |
 
-**Recommendation: the Cirque.** It is the only one that is both in production and in
-QMK as it stands. What you give up is the size and two-finger gestures: right
+**Recommendation: the Cirque.** It is the only ready-made pad here that QMK supports
+as it stands and that isn't marked end of life. What you give up is the size and two-finger gestures: right
 click moves to the mouse column beside T, and scrolling to the rim or the knob.
 The GR-Trackpad65 keeps both, but its chip comes blank. It needs settings written
 with Azoteq's USB programmer and PC tool, and those for the TPS65 don't fit it.
@@ -131,8 +131,27 @@ take a Cirque later:
 A board made for the Cirque alone (`MODEL` changed before ordering, J5 re-placed and
 routed) makes the right half 31 mm narrower, 171 mm instead of 202.
 
-Buy the I2C version (`-2023-`), or the SPI one (`-2024-`) and remove its R1. Cirque's
-newer Gen6 pads have no driver in QMK.
+**Which Cirque.** QMK's driver is for the older Pinnacle chip (Gen2), which Cirque
+sells in three round sizes, each reporting one finger:
+
+| | Size | Here |
+|---|---|---|
+| **TM040040** | 40 mm | the largest, so the choice |
+| TM035035 | 35 mm | a quarter less area, nothing gained |
+| TM023023 | 23 mm | meant for a thumb, too small for a pointer beside Y/H/N |
+
+- **Version:** the one Mouser stocks is TM040040-2024-302: flat overlay, SPI until its R1
+  is removed. TM040040-2023-302 is the same pad set to I2C; we found no stock of it.
+  A last digit of 3 instead of 2 is the curved overlay, which wouldn't sit flush.
+- **Newer Gen6s pads** (TM040040-1-306I and other round sizes) are what
+  [Cirque now lists](https://www.cirque.com/glidepoint-circle-trackpads). They have a different
+  6-pin connector and no driver in QMK, so they don't replace the Gen2 one here.
+- **Rectangular ones:** Cirque also lists a [50 × 25 mm](https://www.cirque.com/glidepointspecification)
+  pad, no more area than the 40 mm round one, and a
+  [larger one](https://www.cirque.com/glidepoint-tm099078-trackpad) with PS/2 and USB only. QMK has
+  no driver for either.
+- **How long:** we found no end-of-life notice for the Gen2 pads, but Cirque files their
+  [development kit](https://www.cirque.com/development-kits/) under "Legacy". Buy a spare of these too.
 
 ## libhmk: rotary encoder
 
