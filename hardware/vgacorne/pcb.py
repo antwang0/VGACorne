@@ -23,7 +23,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import geometry as geo
-from .trackpad import MODEL as PAD
+from .trackpad import BAY
 from .circuits import MUX_REFS, key_index
 from .schematic import Circuit, symbol_uuid
 
@@ -364,8 +364,8 @@ def build_main(c: Circuit, pcb_path: Path) -> Builder:
         b.autoplace(ref, (ax, ay), 90, max_r=20, mirror=False, gap=LINK_GAP)
     # Trackpad FFC connector on top of the board, under the pad's well, its mouth
     # toward the pad's own connector; the pull-ups beside it.
-    fx, fy = geo.corne(*PAD.fpc)
-    b.face("J5", fx, fy, PAD.fpc_mouth, layer="F")
+    fx, fy = geo.corne(*BAY.j5)
+    b.face("J5", fx, fy, BAY.j5_mouth, layer="F")
     for ref, rot in (("R19", 90), ("R20", 90), ("C16", 0), ("C17", 0)):
         if ref in b.fps:
             b.autoplace(ref, (fx, fy), rot, max_r=20)

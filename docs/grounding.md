@@ -152,9 +152,9 @@ case builds.
 
 ### 5. Trackpad
 
-Nothing to change. The overlay is glass or acrylic, the module hangs in a
-well with no aluminium under or beside its electrodes, and the bezel stays
-3–4 mm away; once the case is bonded that bezel is grounded, as Azoteq asks.
+Nothing to change. The plate over the trackpad is glass, acrylic or printed, the
+module hangs in a well with no aluminium under it, and the bezel stays
+about 3 mm away (the ledge under the plate 0.7 mm); once the case is bonded that bezel is grounded, as Azoteq asks.
 A floating bezel would couple hand noise into the sensor instead.
 
 ## Work list

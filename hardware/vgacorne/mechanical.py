@@ -24,7 +24,7 @@ from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygo
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
-from .trackpad import MODEL as PAD
+from .trackpad import BAY, PADS
 
 HARDWARE = Path(__file__).resolve().parent.parent
 OUT = HARDWARE / "mechanical"
@@ -73,8 +73,8 @@ class Stack:
 
     @property
     def module_clearance(self) -> float:
-        """Gap between the module's tallest part and the bottom of the trackpad's well above it."""
-        return self.case_height - PAD.board_t - PAD.parts - self.module_top
+        """Gap between the module's tallest part and the lowest a trackpad may hang above it."""
+        return self.case_height - BAY.depth - self.module_top
 
     @property
     def bay_interior(self) -> float:
@@ -395,6 +395,19 @@ def pad_foam(side: str) -> Polygon | None:
     return pocket[0].buffer(-0.5) if pocket else None
 
 
+PAD_PLATES = "trackpad-plates"
+
+
+def trackpad_plates() -> list[tuple[str, Polygon, float]]:
+    """The flat parts that hold a trackpad in the bay, as (name, plan from above,
+    thickness): one plain cover, and two plates for each pad that sits flush."""
+    out = [("trackpad-cover", BAY.outline(), BAY.plate_t)]
+    for key, pad in PADS.items():
+        if pad.flush:
+            out += [(f"trackpad-{key}-plate", pad.plate(), BAY.plate_t), (f"trackpad-{key}-back", pad.back(), pad.BACK_T)]
+    return out
+
+
 BARE_PAD_D = 8.0        # bare floor pad under each spring finger (docs/grounding.md)
 FLANGE_SEAT = (32.0, 13.0)  # DE-15 flange face, kept bare on the inside of the back wall
 
@@ -565,9 +578,9 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     trackpad = []
     main = side == geo.MAIN_SIDE
     if main:
-        # The pad's board + overlay sit in a counterbore flush with the top, the rim
-        # on a ledge; its parts hang into a well that opens into the tab cavity.
-        trackpad = [PAD.top(side, PAD.gap), PAD.well(side)]
+        # The pad's plate sits in a counterbore flush with the top, its rim on a
+        # ledge; the pad hangs into a well that opens into the tab cavity.
+        trackpad = [BAY.counterbore(side), BAY.hollow(side)]
     outer = unary_union([inner_wall.buffer(WALL, join_style="round"),
                          geo.inner_column(side).buffer(WALL_CLEARANCE + WALL, join_style="round"),
                          *[p.buffer(MIN_WALL, join_style="round") for p in gasket_pockets],
@@ -740,4 +753,6 @@ def write_all() -> list[Path]:
         out.append(_dxf(OUT / f"foam-palm-rest-{side}.dxf", {"OUTLINE": [palm_rest(side)["COVER"]]}))
         out.append(_dxf(OUT / f"case-plan-{side}.dxf", case(side)))
         out.append(write_plate_pcb(side))
+    for name, plan, _ in trackpad_plates():
+        out.append(_dxf(OUT / PAD_PLATES / f"{name}.dxf", {"OUTLINE": [plan]}))
     return out

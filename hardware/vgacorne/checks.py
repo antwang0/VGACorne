@@ -226,16 +226,16 @@ def case_fit() -> bool:
 
 
 def desk_parts() -> bool:
-    """The printable tent wedges and palm rests, and their STEP files up to date (needs build123d)."""
+    """The printable tent wedges, palm rests and trackpad plates, and their STEP files up to date (needs build123d)."""
     try:
-        from . import palm, tent
+        from . import padplate, palm, tent
     except ImportError:
-        return _skip("tent wedges and palm rests", "needs build123d")
-    problems = tent.check() + palm.check()
+        return _skip("printed parts", "needs build123d")
+    problems = tent.check() + palm.check() + padplate.check()
     for p in problems:
-        print(f"  tent wedges and palm rests: {p}")
+        print(f"  printed parts: {p}")
     if not problems:
-        print("  tent wedges and palm rests: sound, screws and feet fit, STEP files up to date")
+        print("  tent wedges, palm rests, trackpad plates: sound, everything fits, STEP files up to date")
     return not problems
 
 

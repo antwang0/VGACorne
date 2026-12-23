@@ -59,7 +59,7 @@ What it comes to: [cost.md](cost.md).
 | 10-pin JST-SH (1.0 mm) pigtail, ~5 cm, plug on one end and bare wires on the other | 2 | plugs into J3, right in front of the daughterboard |
 | VGA cable, male–male, fully wired | 1 | the classic blue monitor cable, **with pin 9**: some cheap ones leave it out ([which cable](architecture.md#which-cable)). Both ends plug into the back of the case, so 30 cm is enough; up to 3 m is fine |
 | Azoteq TPS65-201A-S trackpad (optional) | 1 + 1 spare | at its end of life, so buy both now: Mouser and Keycapsss still had it in December 2026. If you can't get one, see the [alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65) |
-| Trackpad overlay, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | non-metal, matte/etched top; laser-cut black acrylic works. Plus 0.15 mm double-sided tape, 2 mm wide, for its rim |
+| Trackpad cover, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | `mechanical/trackpad-plates/trackpad-cover.dxf`. Non-metal, matte/etched top; laser-cut black acrylic works, and a print from the `.stl` will do to start with. Plus **removable** 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 | Conductive fabric-over-foam gasket, ~3.2 mm thick | 4 × 10 × 4.5 mm | aluminium case and plate only: under two plate tabs per half ([grounding.md](grounding.md#3-plate)) |
@@ -87,7 +87,7 @@ pigtail are out of reach once the plate and the tray are on.
    - Hold a loose switch over each of the 44 sensors and press it: the
      reading should move. Turn the knob.
    - Trackpad: do steps 1 to 7 of [its section](#trackpad-optional-qmk) with the
-     bare module, before you bond it to its overlay.
+     bare module, before you bond it to its cover.
 4. **Build each sandwich.**
    - Screw the 3.5 mm standoffs onto the PCB from below: 7 on the right half,
      8 on the left.
@@ -116,8 +116,8 @@ pigtail are out of reach once the plate and the tray are on.
      screws before tightening any. The gaskets push back a little, but the
      seam should close all round by hand. If it doesn't, something is trapped.
    - Then tighten the jackscrews.
-8. **Fit the trackpad**, now bonded to its overlay. Connect the FFC and test it
-   once more ([step 9](#trackpad-optional-qmk)) before you tape the overlay
+8. **Fit the trackpad**, now bonded to its cover. Connect the FFC and test it
+   once more ([step 9](#trackpad-optional-qmk)) before you tape the cover
    down.
 9. **Keycaps, knob, feet.** Check that no keycap rubs on the frame when it's
    pressed at a corner.
@@ -354,7 +354,7 @@ hmkconf.
 
 For the default Azoteq TPS65:
 
-1. **Don't bond the module to its overlay yet.** Its adhesive covers the whole
+1. **Don't bond the module to its cover yet.** Its adhesive covers the whole
    face, so a dead module or a wrong turn would probably cost you both. Leave
    the backing on until step 8, and test the bare module on the bench.
 2. Mock up the FFC with a paper strip first. Hold the module as it will sit: its
@@ -381,9 +381,9 @@ For the default Azoteq TPS65:
    bootloader isn't known to listen there; for the AT32's it hasn't been
    checked against Artery's documentation. If DFU fails only with the pad in,
    unplug the FFC to flash and remove R26.
-8. **Unplug USB and bond the module** under the overlay, centred, with a 3 mm
+8. **Unplug USB and bond the module** under the cover, centred, with a 3 mm
    margin all round, turned as in step 2. Try it dry first: you get one go.
-9. With the keyboard assembled, repeat step 6: under the overlay the pad reads
+9. With the keyboard assembled, repeat step 6: under the cover the pad reads
    a finger a little more weakly. Then:
    - Type while you circle a finger on the pad: no key should lag, and the
      pointer should keep moving.
@@ -392,8 +392,22 @@ For the default Azoteq TPS65:
      `config.h`; if the pad feels dead after typing, lower it. `TP_TAP` (adjust
      layer, right half's bottom row) turns taps off.
 
-A Cirque pad (the `cirque40` entry) needs its R1 removed if it is the SPI
-version (`-2024-`). Check 3.3 V on its FFC pin 12.
+### Swapping the trackpad
+
+1. Unplug USB. Take out the eight screws under the right half, lift the frame just
+   far enough to release the FFC at J5, and take it off with the trackpad in it.
+2. Push the pad out from below with your fingers. Warm a stubborn tape with a hair dryer.
+   Clean the old tape off the ledge.
+3. Prepare the new one. A TPS65 or another rectangular pad goes under a new
+   `trackpad-cover`; the round Cirque goes in its own two plates
+   ([mechanical.md](mechanical.md#trackpad-right-half)). A pad other than the TPS65 also
+   needs an adapter in the cable.
+   - Cirque: remove its R1 if it is the SPI version (`-2024-`), and check for
+     3.3 V on its FFC pin 12 before you connect it.
+4. A different model: set `MODEL` in `hardware/vgacorne/trackpad.py`, run
+   `generate.py firmware`, build and flash.
+5. Lead the FFC up through the opening, put the frame back, and test the pad before you tape it
+   down.
 
 ## Sleep (QMK)
 

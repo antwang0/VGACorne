@@ -212,7 +212,7 @@ def wiring_h(w) -> str:
             "#define I2C1_DUTY_CYCLE FAST_DUTY_CYCLE_2",
             *(f"#define {d}" for d in PAD.qmk_defines),
             *([f"#define TRACKPAD_RDY_PIN {w.rdy_pin} // high while the pad has data to read, see trackpad_thread.c"]
-              if w.rdy_pin else []),
+              if w.rdy_pin and PAD.data_ready else []),
             "",
         ]
     return "\n".join(lines)

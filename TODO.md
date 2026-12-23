@@ -280,8 +280,13 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       version, what does it cost, do they sell one or two? And which chip version
       the TM5957 has ([why](firmware/pointing-devices.md#alternatives-to-the-tps65)).
 - [ ] Buy a TPS65 and a spare while Mouser has them. If that fails: draw the
-      printed insert that holds a Cirque in the TPS65's pocket, and the 6-to-12-pin
-      FFC adapter.
+      6-to-12-pin FFC adapter for a round Cirque.
+- [x] Trackpad as a swappable part (2026-12-23): one fixed bay in the case, one
+      connector on the board, and flat plates per pad (`mechanical/trackpad-plates/`).
+      Only the firmware depends on the pad.
+- [ ] Trackpad bay, on the first case: does the pad lose sensitivity at its
+      edges, with the aluminium ledge 0.7 mm away? Does removable tape hold the cover,
+      and does it come out again? Try a printed cover before paying for glass.
 - [x] ✓ "The right half's analog muxes" in the three keyboard READMEs: it's
       the left half.
 - [ ] Electrical doc fixes: LA-LC rest voltage (~1.4-1.55 V), RA-RC level with

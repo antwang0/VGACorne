@@ -280,8 +280,8 @@ on its own therefore blinks once every 1.6 s for as long as the cable is out.
 The LED sits under the trackpad and has no window in the case, so for now you
 see it with the pad out.
 
-**Trackpad.** The optional trackpad beside Y/H/N is chosen in
-`hardware/vgacorne/trackpad.py`. Its QMK driver and settings are generated
+**Trackpad.** The optional trackpad beside Y/H/N is chosen by `MODEL` in
+`hardware/vgacorne/trackpad.py`; nothing but the firmware depends on it. Its QMK driver and settings are generated
 into `rules.mk` and `he_wiring.h`, and it runs on I2C1 (PB6/PB7) at 400 kHz.
 - **Azoteq TPS65** (default): `azoteq_iqs5xx`. Tap clicks, a two-finger tap
   right-clicks, and two fingers scroll.

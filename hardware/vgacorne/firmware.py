@@ -24,7 +24,7 @@ from pathlib import Path
 
 from .circuits import KEY_ORDER, LINK_PINS, SENSOR, mating_pin
 from .geometry import MAIN_SIDE, SATELLITE_SIDE
-from .trackpad import MODEL as PAD
+from .trackpad import BAY
 
 HARDWARE = Path(__file__).resolve().parent.parent
 REPO = HARDWARE.parent
@@ -298,8 +298,8 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     i2c = {net.lstrip("/"): g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") in ("I2C_SCL", "I2C_SDA")}
     i2c_pins = (i2c["I2C_SCL"], i2c["I2C_SDA"]) if len(i2c) == 2 else None
     led = [g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") == "LED"]
-    # The data-ready line, if the pad has one: through R26 to the FFC connector.
-    rdy_pads = [p for p, net in PAD.connector_pins.items() if net == "I2C_RDY"]
+    # The trackpad's data-ready line: through R26 to the FFC connector.
+    rdy_pads = [p for p, net in BAY.j5_pins.items() if net == "I2C_RDY"]
     rdy = [g.mcu_gpio(pin) for pin, net in pins
            if g.reach("module", net, lambda b, r, p: b == "main" and r == "J5" and p in rdy_pads)]
     # The sensors' supply switch: the MCU pin behind the resistor (R27) on U2's enable,
@@ -318,12 +318,12 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     # firmware would quietly lose the feature, so stop instead.
     missing = [name for name, found in (("cable detect", det), ("trackpad I2C", i2c_pins),
                                         ("status LED", led), ("rotary encoder", encoder),
-                                        ("trackpad RDY", rdy or not rdy_pads),
+                                        ("trackpad RDY", rdy),
                                         ("sensor supply switch", power)) if not found]
     if missing:
         raise ValueError(f"tracing found no {', '.join(missing)}: check the schematics")
     return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0],
-                  rdy[0] if rdy else None, power[0])
+                  rdy[0], power[0])
 
 
 def _check_sensor(board: str, nl: Netlist, net: str, key: str) -> None:

@@ -290,15 +290,17 @@ Y/H/N over the inner column, with the MCU module under it (see
 on-board I2C device, which is why the MCU lives on this half. The VGA cable
 carries only the keyboard link.
 
-`hardware/vgacorne/trackpad.py` holds one entry per supported pad, and `MODEL`
-picks one. The case pocket, the FFC connector J5 and its parts, and the QMK
-driver settings (generated into `he_wiring.h` and `rules.mk`) all follow it.
-To switch, change `MODEL`, then run `generate.py --force schematics pcbs` and
-`generate.py firmware mechanical bom`.
+The pad is a separate part that you can swap later. The case has one standard bay for
+it ([mechanical.md](mechanical.md#trackpad-right-half)) and the board one connector,
+J5; neither depends on the pad. Only the firmware does: `MODEL` in
+`hardware/vgacorne/trackpad.py` picks one of `PADS`, `generate.py firmware` writes
+its QMK driver settings into `he_wiring.h` and `rules.mk`, and you rebuild. Any
+3.3 V I2C pad that fits the bay will do, given a QMK driver. One that speaks only
+USB, PS/2 or SPI won't.
 
 Both pads share the same bus: I2C1 on PB6/PB7 (module pins 7/5) at 400 kHz,
 4.7 kΩ pull-ups (R19/R20) and the digital +3V3 with 1 µF (C16). 100 Ω in
-series at the connector (R24–R26) limits what a discharge through the overlay
+series at the connector (R24–R26) limits what a discharge through the cover
 can push into the MCU's I2C pins, after U9 (SRV05-4) at J5 has clamped the
 bus and the TPS65's reset line to +3V3 and ground. The FFC must go in the right way up: flipped,
 some pads get GND and +3V3 swapped, so check with a meter before first use. Both are
@@ -324,11 +326,13 @@ fitted, QMK looks for it five times after power-up and then stops.
 - **I2C:** address 0x74. Azoteq doesn't document pull-ups on the module (the
   GR-Trackpad65 clone has 4.7 kΩ); if it has them, together with R19/R20 that
   makes about 2.35 kΩ, which is fine.
-- **Overlay:** the `-201A` module has no overlay of its own, only adhesive. It
-  is bonded under a 1 mm non-metal overlay (glass or acrylic) 3 mm bigger all
+- **Cover:** the `-201A` module has no overlay of its own, only adhesive. It
+  is bonded under the 1 mm cover plate (glass or acrylic), 3 mm bigger all
   round. Azoteq warns that grounded metal within 5 mm of the electrodes costs
-  sensitivity; the margin keeps the aluminium about 4 mm away. The case is
-  grounded through the DE-15 shell, as Azoteq also asks.
+  sensitivity at the edges. At the surface the aluminium is 3.2 mm from the
+  module, but the ledge under the cover comes to 0.7 mm from its edge: something to
+  feel for on the first one. The case is grounded through the DE-15 shell, as
+  Azoteq also asks.
 - **Availability:** it is at its end of life (Azoteq's notice of May 2024) but
   still sold in December 2026, for about $6 at Mouser. What to use once it is gone:
   [alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65).
@@ -338,11 +342,11 @@ fitted, QMK looks for it five times after power-up and then stops.
 - It must be a Gen2 Pinnacle module:
   - TM040040-2023-xx2: I2C.
   - TM040040-2024-xx2: the SPI version. Remove R1 to put it in I2C mode.
-- Its 12-pin FFC carries SCL on 9, SDA on 10, GND on 11 and VDD on 12.
+- Its 12-pin FFC carries SCL on 9, SDA on 10, GND on 11 and VDD on 12, so it needs
+  a small adapter from J5's 6 pins (not drawn yet).
 - Cirque's current "Gen6s" modules aren't supported by QMK.
-- It sits in the same spot beside Y/H/N, and the right half is 171 mm wide
-  instead of 202. Cirque asks for no metal bezel, so a plastic ring
-  (`overlay_margin`) is worth trying.
+- It sits flush in a plate of its own at the keys' end of the bay, level with H.
+  Cirque asks for no metal bezel; the plate keeps the aluminium 4 mm away.
 
 ## Mouse column (left half)
 

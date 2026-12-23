@@ -51,7 +51,7 @@ from shapely.ops import substring, unary_union
 
 from . import geometry as geo
 from . import mechanical as mech
-from .trackpad import MODEL as PAD
+from .trackpad import BAY, CANDIDATES, PADS
 
 ST = mech.STACK
 SEAM = ST.plate_bottom          # tray / frame split
@@ -505,16 +505,16 @@ class Half:
         # spans the cavity: thicken it there.
         for pad in self.layers.get("TRACKPAD", []):
             under = pad.intersection(self.inner.buffer(0.05, join_style="mitre"))
-            part = part + prism(under, TOP - PAD.recess - LEDGE, TOP - ST.roof + 0.05)
+            part = part + prism(under, TOP - BAY.recess - LEDGE, TOP - ST.roof + 0.05)
         part = part - prism(hole, SEAM - 1, TOP + 1)
         cutters = [prism(self.pockets, SEAM - 1, ST.plate_top + GASKET_SET), *self._ports(slots=False)]
         for pad in self.layers.get("TRACKPAD", []):
-            cutters.append(prism(pad, TOP - PAD.recess, TOP + 1))
+            cutters.append(prism(pad, TOP - BAY.recess, TOP + 1))
         # The well goes right down to the seam: stopping at the module's depth
         # would leave a 0.8 mm web over the tray outside the cavity (and a 45 mm
-        # bridge in a print). The overlay still sits on the counterbore's ledge.
+        # bridge in a print). The plate still sits on the counterbore's ledge.
         for well in self.layers.get("TRACKPAD_WELL", []):
-            cutters.append(prism(well, SEAM - 1, TOP - PAD.recess + 0.01))
+            cutters.append(prism(well, SEAM - 1, TOP - BAY.recess + 0.01))
         cutters.append(prism(self.layers.get("WORDMARK", []), TOP - mech.WORDMARK_DEPTH, TOP + 1))
         for x, y in self.screws:
             cutters.append(_hole(x, y, self.build.hole[0], SEAM - 1, SEAM + self.build.hole[1]))
@@ -552,8 +552,13 @@ def contents(side: str) -> dict[str, Part]:
             [p for p, d in under if d == depth], ST.pcb_bottom - depth, ST.pcb_bottom)
     if main:
         out["MCU module"] = body(geo.module_rect(side), pcb_top, ST.module_top)
-        out["trackpad overlay"] = body(PAD.top(side), TOP - PAD.board_t, TOP)
-        out["trackpad module"] = body(PAD.outline(side), TOP - PAD.board_t - PAD.parts, TOP - PAD.board_t)
+        # Every pad the bay is meant to take, whichever one is chosen.
+        under_plate = TOP - BAY.plate_t
+        out["trackpad plate"] = body(BAY.outline(side), under_plate, TOP)
+        for pad in [*PADS.values(), *CANDIDATES.values()]:
+            out[f"trackpad {pad.name}"] = body(pad.outline(side), TOP - pad.depth, under_plate)
+            if pad.flush:
+                out[f"{pad.name}'s back plate"] = body(pad.back(side), TOP - BAY.recess - pad.BACK_T, TOP - BAY.recess)
     else:
         x, y = geo.corne(*geo.ENCODER)
         if side == "right":
@@ -659,7 +664,7 @@ DRAWING_NOTES = [
     "Mask all tapped holes when anodising.",
     f"Back face behind the ports: {mech.PORT_WALL:g} +0/-0.1 thick (the plugs only mate fully through it).",
     f"Gasket pockets: depth +/-0.05 (tray {GASKET_SET:.2f} below the seam; frame to {ST.plate_top + GASKET_SET - SEAM:.2f} above it).",
-    f"Trackpad counterbore (frame, right): {PAD.recess:g} +0.1/-0 deep.",
+    f"Trackpad counterbore (frame, right): {BAY.recess:g} +0.1/-0 deep.",
     f"WORDMARK layer (frame, left): engrave {mech.WORDMARK_DEPTH:g} deep with a {mech.WORDMARK_STROKE:g} cutter, after anodising (bright letters).",
     "Inside corners r >= 1.5 except the port cutouts (r 1.0, through the 1.6 back face).",
     f"Outside edges as modelled: {TAPPED.palm_edge:g} x 45 deg along the frame's front and thumb edge, running out at both ends;",

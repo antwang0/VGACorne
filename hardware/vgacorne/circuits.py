@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .geometry import MAIN_SIDE, MODULE_SIZE, SATELLITE_SIDE, all_keys, frame_keys
-from .trackpad import MODEL as PAD
+from .trackpad import BAY
 from .schematic import Circuit, Part
 
 REV = "0.1"
@@ -417,27 +417,25 @@ def main() -> Circuit:
              {"1": "+3V3", "2": "SWDIO", "3": "NRST", "4": "SWCLK", "5": "GND"}, "mcu"),
     ]
     TP_BUS = {"I2C_SCL": "TP_SCL", "I2C_SDA": "TP_SDA", "I2C_RDY": "TP_RDY"}  # connector side of R24-R26
-    # Optional trackpad (trackpad.MODEL) on the module's I2C1: an FFC to the pad,
+    # Optional trackpad (trackpad.BAY) on the module's I2C1: an FFC to the pad,
     # which runs from the digital +3V3. Pads carry no I2C pull-ups of their own.
-    n = max(int(k) for k in PAD.connector_pins if k.isdigit())  # unused pins get no-connect flags
+    n = max(int(k) for k in BAY.j5_pins if k.isdigit())
     p += [
-        Part("J5", f"Connector_Generic_MountingPin:Conn_01x{n:02d}_MountingPin", "Trackpad", PAD.connector_fp,
-             {k: TP_BUS.get(v, v) for k, v in PAD.connector_pins.items()}, "trackpad",
-             fields={"MPN": PAD.connector_mpn}, description=PAD.connector_note),
+        Part("J5", f"Connector_Generic_MountingPin:Conn_01x{n:02d}_MountingPin", "Trackpad", BAY.j5_fp,
+             {k: TP_BUS.get(v, v) for k, v in BAY.j5_pins.items()}, "trackpad",
+             fields={"MPN": BAY.j5_mpn}, description=BAY.j5_note),
         R("R19", "4.7k", "I2C_SCL", "+3V3", "trackpad"),
         R("R20", "4.7k", "I2C_SDA", "+3V3", "trackpad"),
         # Series resistors at the connector: the pad sits under a hand, behind a thin overlay
         R("R24", "100", "I2C_SCL", "TP_SCL", "trackpad", description="ESD: limits current into the MCU's I2C pins"),
         R("R25", "100", "I2C_SDA", "TP_SDA", "trackpad"),
         C("C16", "1u", "+3V3", "GND", "trackpad", fp=C0603),
+        R("R26", "100", "I2C_RDY", "TP_RDY", "trackpad",
+          description="The pad's data-ready output, so the firmware can read it without clock stretching"),
+        C("C17", "100n", "TP_NRST", "GND", "trackpad"),  # the TPS65 pulls it up; Azoteq recommends 100 nF
     ]
-    if "I2C_RDY" in PAD.connector_pins.values():
-        p.append(R("R26", "100", "I2C_RDY", "TP_RDY", "trackpad",
-                   description="The pad's data-ready output, so the firmware can read it without clock stretching"))
-    if "TP_NRST" in PAD.connector_pins.values():  # internal pull-up; Azoteq recommends 100 nF
-        p.append(C("C17", "100n", "TP_NRST", "GND", "trackpad"))
     # Clamps at the FFC: the trackpad sits under the palm, behind a thin overlay.
-    tp_lines = [n for n in ("TP_SCL", "TP_SDA", "TP_NRST", "TP_RDY") if n in [TP_BUS.get(v, v) for v in PAD.connector_pins.values()]]
+    tp_lines = ("TP_SCL", "TP_SDA", "TP_NRST", "TP_RDY")
     p.append(Part("U9", "Power_Protection:SRV05-4", "SRV05-4", "Package_TO_SOT_SMD:SOT-23-6",
                   {**{f"IO{i + 1}": n for i, n in enumerate(tp_lines)}, "VP": "+3V3", "VN": "GND"}, "trackpad",
                   fields={"MPN": "SRV05-4"}, description="ESD clamps on the trackpad lines, at J5"))

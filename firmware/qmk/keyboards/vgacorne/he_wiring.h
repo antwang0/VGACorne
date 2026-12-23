@@ -116,7 +116,7 @@
 // shows Caps Lock on it along with faults, calibration and profile changes.
 #define STATUS_LED_PIN C6
 
-// Trackpad: Azoteq TPS65 under a 1 mm overlay, on I2C1 with 4.7k pull-ups on the main PCB.
+// Trackpad: Azoteq TPS65, on I2C1 with 4.7k pull-ups on the main PCB.
 #define I2C_DRIVER I2CD1
 #define I2C1_SCL_PIN B6
 #define I2C1_SDA_PIN B7

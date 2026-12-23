@@ -50,7 +50,7 @@ Heights are from the underside of the case.
 | 19.6 – 31.1 | encoder knob (left half): clears the collar, top about 2 mm above the keycaps |
 | 15.1 | underside of the frame's edge round the keys: 1.0 mm over the plate |
 | 17.6 | underside of the 1.5 mm roof over the VGA bay and USB-C ear |
-| 17.95 – 19.1 | 0.15 mm of tape and the 1 mm trackpad overlay, flush with the top (right half); its well below opens down to the seam |
+| 17.95 – 19.1 | 0.15 mm of tape and the 1 mm trackpad plate, flush with the top (right half); its well below opens down to the seam |
 | 19.1 | top of case (frame 5 mm above the plate) |
 
 The frame height is set by the parts under the roof: the VGA bay needs more
@@ -201,8 +201,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `JACKSCREWS` | the two Ø3.2 mm 4-40 jackscrew holes, 24.99 mm apart: U-slots in the tray, open to the seam |
 | `FLOOR_ACCESS` | Ø3 mm floor holes under the BOOT and RESET buttons (right half) |
 | `FLOOR_POCKETS` | 1 mm pockets in the floor top under the USB-C (right half: its courtyard + 1.0 mm) and the encoder's pins (left half: pads + 1.5 mm), corners r ≥ 1.5 |
-| `TRACKPAD` | counterbore for the trackpad's overlay, 1.15 mm deep (right half; TPS65: 55.4 × 71.4 mm) |
-| `TRACKPAD_WELL` | well under it for the pad module and FFC, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
+| `TRACKPAD` | counterbore for the trackpad's plate, 71.4 × 55.4 mm, 1.15 mm deep (right half) |
+| `TRACKPAD_WELL` | well under it for the pad and its cable, 66.4 × 50.4 mm, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
 | `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5): it only saves weight. 3 mm of wall all round, corners r 5 |
 | `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
@@ -216,8 +216,7 @@ and the lower tab pockets. The frame carries the edge around the keys, the
 upper tab pockets and the **1.5 mm roof** (`ROOF`), which covers the VGA bay,
 the tab and the USB-C ear. Eight M2.5 screws per half come up from below through
 the wall thickness, clear of the gasket pockets. The left half is about
-150 × 116 mm. The right half is 202 × 116 mm with the TPS65 trackpad (171 mm
-with the 40 mm Cirque).
+150 × 116 mm. The right half is 202 × 116 mm, whichever trackpad you fit.
 
 Milling:
 
@@ -295,36 +294,51 @@ Milling:
 
 ### Trackpad (right half)
 
-`hardware/vgacorne/trackpad.py` picks the pad. These notes describe the
-default, the Azoteq TPS65; the 40 mm Cirque gets a round pocket on the same
-principle.
+The case has a **fixed bay** that takes any pad up to 65.8 × 49.8 mm, so you can
+swap it later. `BAY` in `hardware/vgacorne/trackpad.py` sets the opening and the
+connector; the case and the boards never depend on which pad you pick.
 
 - **Placement:** landscape, right beside Y/H/N over the inner column, so the
   index finger slides straight onto it. It spans the three rows: the moved VGA
   bay sets how far back it can go and the tilted 1.5u thumb key how low, which
   puts its middle about 3 mm behind the H row. It keeps 3 mm of aluminium to
-  the VGA bay and the outside edge, and 3.9 mm to the keys' opening. The MCU module sits partly under
-  its well, 1.6 mm below it.
-- **Stack:**
-  - The top is a 1 mm glass or acrylic overlay, 71 × 55 mm (the module plus
-    3 mm all round) with about 7 mm corner radii. It sits flush in the
-    `TRACKPAD` counterbore.
-  - That counterbore is 1.15 mm deep (drawn +0.1/−0): the 1.0 mm overlay on
-    0.15 mm of tape or adhesive, under its rim on the ledge. If yours come out
-    different, change `Pad.board_t` and `Pad.bond` in `trackpad.py` before
-    ordering: an overlay that stands proud catches the finger.
-  - The 2 mm module is bonded to it with its own adhesive, centred.
-  - The module hangs in `TRACKPAD_WELL` (module + 0.3 mm), so there is no
-    aluminium under or right beside its electrodes.
-  - The well needs 4.7 mm under the overlay, for the module, its 2 mm ZIF
-    connector and the fold of the FFC. It goes right through the frame (5.5 mm
-    under the overlay): stopping at 4.7 mm left a 0.8 mm aluminium web over
-    the tray outside the cavity, which was useless to mill and a 45 mm bridge
-    to print. The overlay still rests on the counterbore's 2.9 mm ledge.
-- **Cable:** the module's ZIF connector is 9.2 mm in from a long edge and
-  25.3 mm from an end. Turn the module so that is the back edge and the end
-  nearer the keys: the connector then sits right over J5 on a PCB tongue,
-  and a short 6-pin 0.5 mm FFC folds down into it.
+  the VGA bay and the outside edge, and 3.9 mm to the keys' opening.
+- **Plate:** whatever the pad, what you see is one 71 × 55 × 1 mm plate with
+  corners of about 7 mm, flush in the `TRACKPAD` counterbore. It must not be metal.
+  - The counterbore is 1.15 mm deep (drawn +0.1/−0): the 1.0 mm plate on
+    0.15 mm of double-sided tape. If yours come out different, change
+    `Bay.plate_t` and `Bay.bond` before ordering: a plate that stands proud
+    catches the finger.
+  - It rests on a ledge 2.5 mm wide (1.3 mm at the corners), which leaves room for
+    2 mm tape. Use a removable one.
+- **Well:** the pad hangs in `TRACKPAD_WELL`, 66.4 × 50.4 mm, corners r 1.6. A TPS65
+  has 0.7 mm to the aluminium all round, Cirque's slightly larger TM5957 0.3.
+  - It goes right through the frame: stopping it at a TPS65's depth left a
+    0.8 mm aluminium web over the tray outside the cavity, which was useless to
+    mill and a 45 mm bridge to print.
+  - A pad may hang 6.4 mm below the case top. That clears the tray's walls by
+    0.1 mm and the MCU module by 0.9; a TPS65 clears the module by 1.6.
+- **Holding a pad:** three flat parts, in `trackpad-plates/` (`generate.py mechanical`
+  makes the DXFs, `generate.py case` the STEP and STL files). Print them flat
+  without supports, or have them cut from sheet.
+
+  | Part | Thick | For |
+  |---|---|---|
+  | `trackpad-cover` | 1 mm | a TPS65 or another rectangular pad: glue it underneath, centred. Glass or acrylic feels best; a print will do to start with |
+  | `trackpad-cirque40-plate` | 1 mm | the round Cirque: it sits flush in the hole |
+  | `trackpad-cirque40-back` | 2 mm | behind that plate: the Cirque's rim rests on it |
+
+  - For the round one, cover the back plate with the same 0.15 mm tape and press the front
+    plate and the Cirque onto it. Both are 1 mm thick, so they end up level.
+  - A rectangular Cirque goes under the plain cover too. Cirque wants its pads supported from
+    behind, and with 0.7 mm beside it a frame would have nothing to hold it by.
+  - The plain cover without a pad under it also closes the bay.
+- **Checked in 3D:** the plates, both pads we have firmware for, and the two rectangular Cirques
+  ([which](../firmware/pointing-devices.md#alternatives-to-the-tps65)) against the tray and frame.
+- **Cable:** J5 sits on a PCB tongue under the bay, at the back edge nearer the keys. That
+  suits the TPS65, whose ZIF connector is 9.2 mm in from a long edge and 25.3 mm from an
+  end: turn the module so that is the back edge and the end nearer the keys, and a short
+  6-pin 0.5 mm FFC folds down into J5. Other pads need an adapter in the cable.
 - J5 is bottom-contact and Azoteq doesn't say which side the pad's contacts are
   on. A paper mock-up decides between a same-side and an opposite-side FFC.
 - **Case:** the outside profile wraps the pad with the same 25 mm minimum
@@ -368,7 +382,7 @@ principle.
 - 19.4 × 25 mm castellated module, soldered flat onto landing pads J4 on top
   of the main PCB's tab, under the trackpad (see
   [architecture.md](architecture.md#mcu-modules)). It is 2.7 mm tall and
-  1.6 mm below the trackpad's well, so the case needs no room for it. The
+  1.6 mm below a TPS65, so the case needs no room for it. The
   back of the right half tapers from the keys, over the whole trackpad.
 - A short PCB tongue from the tab reaches under the pad for its connector J5.
   It stays inside the pad's footprint.
@@ -472,7 +486,7 @@ of the 2D plan.
   - the plate with its tabs;
   - the daughterboard;
   - the MCU module;
-  - the trackpad overlay and module;
+  - the trackpad plate, and every pad the bay is meant to take;
   - the encoder, its collar and the knob;
   - the keycaps, pressed, up to 0.5 mm off centre.
 
@@ -507,10 +521,10 @@ would overhang the print bed.
 **Printing** (`inserts`):
 - **Orientation:** print the tray floor-down and the frame upside down (top on
   the bed). The tray needs no supports. The frame needs them in one place:
-  the trackpad counterbore's ledge, a 2.9 mm cantilever 1.15 mm above the bed
+  the trackpad counterbore's ledge, a 2.5 mm cantilever 1.15 mm above the bed
   (the well under it is open right through). Use supports touching the build
   plate only, and check the ledge is flat after removing them, since the
-  overlay sits on it. The ledge is 1.5 mm thick where it spans the cavity
+  plate sits on it. The ledge is 1.5 mm thick where it spans the cavity
   (`case3d.LEDGE`; the roof alone would leave 0.35 mm under the counterbore).
   The wordmark prints on the bed as two 0.2 mm layers; its 0.6 mm strokes may
   partly close up.
@@ -546,7 +560,7 @@ would overhang the print bed.
 Not modelled; tell the machinist or add them later:
 - The break on the edge round the keys and on the inside edges (0.2–0.5 mm,
   a note on the drawing). Leave the trackpad counterbore's rim sharp so the
-  overlay's gap stays a hairline.
+  plate's gap stays a hairline.
 - Rubber feet. `FEET` in the case plan marks a spot near each corner, outside the
   mount zone and clear of the screw counterbores, and more until every key's
   centre lies within the feet (`mechanical.feet`): the right half gets a fifth

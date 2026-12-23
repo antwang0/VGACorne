@@ -25,7 +25,7 @@ symbol/footprint libraries; an older 10.0 reports satellite U5 as a mismatch (ov
 | `pcbs` | `kicad/*/…kicad_pcb` | **only with `--force`**, and never a routed board: on those it only copies values, fields and DNP flags from `circuits.py`, and refuses while the schematic is out of date with it |
 | `firmware` | libhmk `keyboard.json` per module; QMK `keyboard.json`, `he_wiring.h`, `rules.mk` | yes: traced from the schematics |
 | `mechanical` | `mechanical/*.dxf` (+ `.svg` previews), FR4 plate boards | yes |
-| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` and `mechanical/palm-rests/` (STEP + `.stl` per half and angle), plus `mechanical/case-*.svg` previews, after a fit check | yes |
+| `case` | `mechanical/case-machined/` (STEP + `.dxf` hole drawing per part) and `mechanical/case-printed/` (STEP + `.stl` per part), `mechanical/tent-wedges/` and `mechanical/palm-rests/` (STEP + `.stl` per half and angle), `mechanical/trackpad-plates/`, plus `mechanical/case-*.svg` previews, after a fit check | yes |
 | `bom` | `bom/*.csv` from the schematics | yes |
 | `fab` | `fab/<board>/`: JLC Gerber/drill zip, BOM and CPL (git-ignored), after DRC with schematic parity passes on every board | yes |
 | `check` | nothing | — |
@@ -47,7 +47,8 @@ because they're read back from the schematics.
 - a check that each MCU module's castellated pads land on the main board's J4 pads pin-for-pin, both ways
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
-- the 3D case's fit check, the tent wedges' and palm rests' screws and feet, that
+- the 3D case's fit check, the tent wedges' and palm rests' screws and feet,
+  that every trackpad fits the bay, that
   the CAD kernel built each part soundly, and that the STEP files are current
   (needs build123d 0.14.0: 0.15.0 fails on the left frame's 1.5 mm round)
 
@@ -190,7 +191,7 @@ constants at the top of the script.
 | Module | Contents |
 |---|---|
 | `vgacorne/geometry.py` | Corne v4 key positions, `MAIN_SIDE`, the left half's mouse column and rotary encoder, PCB outline, VGA bay, USB ear, MCU module and pad tongue, standoffs, anchors |
-| `vgacorne/trackpad.py` | the optional trackpad: `PADS` (Azoteq TPS65, Cirque TM040040) and `MODEL` |
+| `vgacorne/trackpad.py` | the optional trackpad: `BAY` (the opening in the case and J5, the same for every pad), `PADS` (Azoteq TPS65, Cirque TM040040) and `MODEL` |
 | `vgacorne/circuits.py` | the five circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules), `SENSOR`, mux channels, the VGA, link and module pinouts |
 | `vgacorne/schematic.py` | label-based `.kicad_sch` writer (library symbols embedded and flattened) |
 | `vgacorne/pcb.py` | pcbnew placement: per-key clusters, muxes, MCU, connectors, collision-aware auto-placer |
@@ -200,6 +201,7 @@ constants at the top of the script.
 | `vgacorne/case3d.py` | the 3D case: tray + frame per half in two builds (tapped aluminium, printed with inserts), hole drawings, fit check |
 | `vgacorne/tent.py` | the printable tent wedges, 5, 10 and 15° per half |
 | `vgacorne/palm.py` | the printable palm rests, flat and for each wedge |
+| `vgacorne/padplate.py` | the flat plates that hold a trackpad in its bay |
 | `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff and pigtail-pad footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |
@@ -207,6 +209,8 @@ constants at the top of the script.
 | `route.py` | Freerouting autorouting: plane fan-out, signals, ground, stitching vias |
 
 Common changes:
+- **Different trackpad:** set `MODEL` in `trackpad.py` and regenerate the firmware only.
+  Boards and case stay as they are.
 - **Different sensor:** edit `SENSOR` in `circuits.py`, then regenerate
   schematics/PCBs (`--force`) and firmware. Options: `docs/sensors.md`.
 - **Move a key or standoff:** edit `geometry.py`, then regenerate the PCBs and

@@ -40,7 +40,7 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
 | QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad. **Builds** (43.9 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
-| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests ([mechanical.md](docs/mechanical.md#3d-case)) |
+| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests, a swappable trackpad bay ([mechanical.md](docs/mechanical.md#3d-case)) |
 
 ![Main half, underside](docs/img/main-bottom.png)
 
@@ -99,9 +99,9 @@ which are yours to edit.
   on poron or silicone gaskets.
 - **MCU, USB and trackpad on the right half.** The optional trackpad sits
   flush right beside Y/H/N, on the MCU module's own I2C bus, so the VGA cable
-  carries only the keyboard link. `hardware/vgacorne/trackpad.py` picks the
-  pad: an Azoteq TPS65 (multi-touch, 65 × 49 mm, landscape) or a 40 mm Cirque
-  Pinnacle. QMK only. See [architecture](docs/architecture.md#trackpad-optional).
+  carries only the keyboard link. It drops into a standard bay, so you can
+  swap it later: an Azoteq TPS65 (multi-touch, 65 × 49 mm, landscape) or a 40 mm Cirque
+  Pinnacle, picked for the firmware in `hardware/vgacorne/trackpad.py`. QMK only. See [architecture](docs/architecture.md#trackpad-optional).
 - **Mouse buttons and a rotary encoder on the left half**, for the hand that
   isn't on the trackpad. They fill the satellite muxes' three spare channels;
   the encoder's two contacts share one channel as four voltage levels. See

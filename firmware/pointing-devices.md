@@ -103,10 +103,10 @@ about $6 and a few dozen in stock; [Keycapsss](https://keycapsss.com/Azoteq-Prox
 
 | Pad | Size | Fingers | To buy | QMK | On this board and case |
 |---|---|---|---|---|---|
-| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | an older generation, still restocked: ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | `cirque40` entry, or an insert (below) |
+| **Cirque TM040040** (Gen2) | 40 mm round | one: move, tap, scroll round the rim | an older generation, still restocked: ~$10 at [Mouser](https://www.mouser.com/en/ProductDetail/Cirque/TM040040-2024-302?qs=wd5RIQLrsJgMzmw571gvDw%3D%3D) (67 in stock, more on order) | yes | fits: plates drawn, needs a cable adapter (below) |
 | **[GR-Trackpad65](https://github.com/geek-rabb1t/GR-Trackpad65)** | as the TPS65 | up to four | a kit to solder, made in small batches ([BOOTH](https://geek-rabb1t.booth.pm/items/6697559), ¥5,000 in 2025); or have the open design built, its IQS550 chip is [stocked](https://www.digikey.com.au/en/products/detail/azoteq-pty-ltd/IQS550-BL-QNR/7165003) | yes, same driver | drops in: same size and pinout |
-| Azoteq TPS43 | 43 × 40 mm | several | ending too: [Mouser](https://www.mouser.fr/en/ProductDetail/Azoteq/TPS43-201A-S?qs=HXFqYaX1Q2z7cbVK%2F1FjpA%3D%3D) marks it end of life | yes | new pocket |
-| Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | too big, or a new pocket |
+| Azoteq TPS43 | 43 × 40 mm | several | ending too: [Mouser](https://www.mouser.fr/en/ProductDetail/Azoteq/TPS43-201A-S?qs=HXFqYaX1Q2z7cbVK%2F1FjpA%3D%3D) marks it end of life | yes | small enough; no plate drawn |
+| Procyon | 57 × 80 or 42 × 50 mm | several | open design, build it yourself | only in its author's branch | the small one fits in outline (thickness not checked), the other is too big |
 | Azoteq IQS9151 pads | large | several | development kits | no driver | too big |
 
 **Recommendation: the round Cirque, unless Cirque will sell you a TM065049-2** (see *Which
@@ -116,22 +116,16 @@ click moves to the mouse column beside T, and scrolling to the rim or the knob.
 The GR-Trackpad65 keeps both, but its chip comes blank. It needs settings written
 with Azoteq's USB programmer and PC tool, and those for the TPS65 don't fit it.
 
-**Neither has to be decided before ordering.** The board and case for the TPS65 can
-take a Cirque later:
+**Neither has to be decided before ordering.** The case has a standard bay and the
+board one connector, so either can go in later ([how the bay
+works](../docs/mechanical.md#trackpad-right-half)). For the round Cirque:
 - **Wiring:** J5 already has everything it needs. J5 pins 3 GND, 4 +3V3, 5 SCL and
   6 SDA go to the Cirque's 11, 12, 9 and 10, through a small adapter between the
   6-pin and the 12-pin FFC (two breakout boards and four wires will do).
-- **Case:** the pad and its parts are 5.1 mm deep. The pocket goes right through the
-  frame, with 6.5 mm down to the tray and 7.3 mm down to the MCU module. A
-  printed insert the size of the overlay, with a 40 mm opening and a ledge under
-  the rim, would hold it flush. It would also keep the aluminium more than 7 mm
-  away, and Cirque asks for no metal bezel. The insert isn't drawn yet.
+- **Case:** two flat plates hold it flush, `trackpad-cirque40-plate` and `-back`
+  in `hardware/mechanical/trackpad-plates/`.
 - **Firmware:** set `MODEL = PADS["cirque40"]` in `hardware/vgacorne/trackpad.py`,
-  run only `generate.py firmware`, and build. The board and case files then no longer
-  match `MODEL`, so don't regenerate those.
-
-A board made for the Cirque alone (`MODEL` changed before ordering, J5 re-placed and
-routed) makes the right half 31 mm narrower, 171 mm instead of 202.
+  run `generate.py firmware`, and build. Nothing else changes with it.
 
 **Which Cirque.** [Cirque's list](https://www.cirque.com/glidepointspecification) has 33 entries (December
 2026), 26 of them rectangular. This board needs I2C. Of those that have it:
@@ -156,14 +150,15 @@ includes the newer Gen6 TM065049, the same size with PS/2 and USB.
   - *I2C version:* its product page and one datasheet title say USB or I2C, but Cirque's list and the
     [datasheet we could read](https://static1.squarespace.com/static/53233e4be4b044fa7626c453/t/5a022264085229249239140d/1510089317822/TM065049-2_Specification_USB_Ver1-1-2.pdf)
     only say USB (or PS/2).
-  - *Depth:* 5.5 mm at its connector with Cirque's own plastic overlay, so it fits with
-    that surface flush and a frame round it. Under our 1 mm overlay it comes to about
-    6.35 mm: clear of the MCU module (7.3 mm), but only just of the tray (6.5 mm).
+  - *Mounting:* glued under the plain cover, like the TPS65. Its tall connector
+    comes over the hollow in the tray, whichever way round it goes in. Order it
+    without Cirque's own overlay, and ask whether it needs setting up for a
+    1 mm cover: they say the settings depend on what lies on top.
   - *Wiring:* a 10-pin connector, so an adapter from J5. Its data-ready line is low when there is
     data, the opposite of the TPS65's.
   - *Firmware:* a small driver of our own: one 8-byte packet with buttons, movement
     and both scroll directions, at the same I2C address as the round ones.
-- **TM5957:** the pocket would have to be about 0.5 mm longer and wider. Its chip comes in two
+- **TM5957:** fits the bay, under the plain cover. Its chip comes in two
   versions (Pinnacle 2.2 and AG 1.4) that put the readings in different registers. QMK reads
   the first; the second needs a small change. Which pad has which is a question for Cirque.
 - **TM040040 version:** the one Mouser stocks is TM040040-2024-302: flat overlay, SPI until

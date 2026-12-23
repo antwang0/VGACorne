@@ -40,7 +40,7 @@ sys.path.insert(0, str(HERE))
 
 from vgacorne import geometry as geo  # noqa: E402
 from vgacorne import mechanical as mech  # noqa: E402
-from vgacorne.trackpad import MODEL as PAD  # noqa: E402
+from vgacorne.trackpad import BAY, MODEL as PAD  # noqa: E402
 
 OUT = HERE.parent / "docs" / "img"
 MM = 0.001  # Blender works in metres; everything below is in mm
@@ -397,11 +397,13 @@ class Half:
             cap.material_slots[0].link = "OBJECT"  # the mesh is shared between keys
             cap.material_slots[0].material = m[role]
 
-        for pad in self.layers.get("TRACKPAD", []):
-            # Flat overlay, flush with the case top, in a counterbore with a hairline gap.
+        if "TRACKPAD" in self.layers:
+            # Its plate, flush with the case top, in a counterbore with a hairline gap;
+            # a flush pad shows in the hole in it.
             top = ST.case_height
-            slab(f"{self.side}_trackpad", PAD.top(self.side, -0.1), top - PAD.board_t,
-                 top - 0.03, 0.3, xy, m["trackpad_glass" if PAD.gloss else "trackpad"], root)
+            for name, plan in [("plate", PAD.plate(self.side)), *([("pad", PAD.outline(self.side))] if PAD.flush else [])]:
+                slab(f"{self.side}_trackpad_{name}", plan.buffer(-0.1), top - BAY.plate_t,
+                     top - 0.03, 0.3, xy, m["trackpad_glass" if PAD.gloss else "trackpad"], root)
 
         if self.side == geo.SATELLITE_SIDE:
             self._logo()
