@@ -292,11 +292,13 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       Only the firmware depends on the pad.
 - [x] Clip-in modules for the bay (2026-12-23): dock, contact board and trackball sensor board, printed bodies
       for a 25 mm trackball, the TPS65 and a blank, and firmware that finds them ([modules.md](docs/modules.md)).
+- [x] Lower trackball module (2026-12-24): a 19 mm ball on the same boards, 6 mm lower than the 25 mm one. Its
+      check for putting the parts together showed that the 25 mm one's deck couldn't go on over the cup's lugs: its hole is wider now.
 - [ ] Modules, before ordering their boards: measure the PMW3610's lens (LM18-LSI, its height over the
       board: no drawing found) and compare it with `Trackball.lens` in `modules.py`. Find the sensor
       with its lens in stock. Look at the connectors and the spring pins in JLC's preview.
 - [ ] Modules, on the first printed case: does the latch hold and let go, and still after a week? Do all six pins meet
-      their pads? Is the ball, 8 mm above the keycaps, in the hand's way? Then the ball's directions, how much
+      their pads? Is the ball (2 mm above the keycaps for 19 mm, 8 for 25) in the hand's way? Then the ball's directions, how much
       forwards needs scaling (`TRACKBALL_FORWARD`), and whether the pointer drifts when pushed sideways.
 - [x] Compact right case without the trackpad bay (2026-12-24): `case-right-compact-*`, 167 mm wide instead
       of 202, for the same board ([mechanical.md](docs/mechanical.md#compact-right-case-no-trackpad)), with its own tent wedges.

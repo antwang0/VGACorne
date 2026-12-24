@@ -18,7 +18,7 @@ from shapely.ops import unary_union
 from . import mechanical as mech
 from . import modules as mod
 from .case3d import TAPPED, Half, _cut, _face, _flip, contents, corner_contents, prism, sound
-from .modules import BALL, BOARD, BODY, DOCK, LEDGE_Z, LIP_Z, MODULES, PIN, SIDE, TOP, Module
+from .modules import BOARD, BODY, DOCK, LEDGE_Z, LIP_Z, MODULES, PIN, SIDE, TOP, Module, Trackball
 from .tent import check_parts, write_parts
 from .trackpad import FFC_H, FFC_MOUTH, PADS
 
@@ -45,16 +45,16 @@ def _profile(points, a0: float, a1: float, along: str) -> Part:
     return extrude(face, amount=abs(a1 - a0), dir=(at(pts[0], a1) - at(pts[0], a0)).normalized())
 
 
-def _spin(points) -> Part:
+def _spin(t: Trackball, points) -> Part:
     """Revolve a polygon of (radius, z) round the ball's vertical axis."""
-    x, y = mod.place_point(*BALL.at)
+    x, y = mod.place_point(*t.at)
     face = make_face(Polyline(*[Vector(x + r, -y, z) for r, z in points], close=True))
     return revolve(face, Axis((x, -y, 0), (0, 0, 1)), 360)
 
 
-def ball_centre() -> Vector:
-    x, y = mod.place_point(*BALL.at)
-    return Vector(x, -y, BALL.z)
+def ball_centre(t: Trackball) -> Vector:
+    x, y = mod.place_point(*t.at)
+    return Vector(x, -y, t.z)
 
 
 def _ray(azimuth: float, elev: float) -> Vector:
@@ -63,15 +63,15 @@ def _ray(azimuth: float, elev: float) -> Vector:
     return Vector(S * math.cos(az) * math.cos(el), -math.sin(az) * math.cos(el), math.sin(el))
 
 
-def sensor_plane() -> Plane:
+def sensor_plane(t: Trackball) -> Plane:
     """At the ball's centre: x towards the front, z from the ball to the sensor."""
-    return Plane(origin=ball_centre(), x_dir=(0, -1, 0), z_dir=_ray(180.0, -BALL.elev))
+    return Plane(origin=ball_centre(t), x_dir=(0, -1, 0), z_dir=_ray(180.0, -t.elev))
 
 
-def tilted(poly: Polygon, w0: float, w1: float) -> Part:
+def tilted(t: Trackball, poly: Polygon, w0: float, w1: float) -> Part:
     """A prism on the sensor's axis, from ``w0`` to ``w1`` mm off the ball's centre."""
     out = prism(_flip(poly), w0, w1)
-    return out.moved(sensor_plane().location)
+    return out.moved(sensor_plane(t).location)
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +131,7 @@ class Body:
         return _cut(part, cuts)
 
     def _cup_plan(self) -> Polygon:
-        return Point(BALL.at).buffer(BALL.cup_out) if self.m.ball else Polygon()
+        return Point(self.m.ball.at).buffer(self.m.ball.cup_out) if self.m.ball else Polygon()
 
     @staticmethod
     def _hole(a, b, d, z0, z1) -> Part:
@@ -141,9 +141,9 @@ class Body:
     def _cup(self) -> tuple[list, list]:
         t, z0, top = self.m.ball, BODY.bottom, self.m.top
         prof = t.cup_profile(z0)
-        c = ball_centre()
-        adds = [_spin(prof)]
-        adds += [_wedge(t.cup_lug(), i * 360 / t.lugs, t.lug_arc) for i in range(t.lugs)]
+        c = ball_centre(t)
+        adds = [_spin(t, prof)]
+        adds += [_wedge(t, t.cup_lug(), i * 360 / t.lugs, t.lug_arc) for i in range(t.lugs)]
         # Bosses round the bearings, on struts to the bed
         for az in t.bearing_at:
             d = _ray(az, -t.bearing_elev)
@@ -153,7 +153,7 @@ class Body:
         seats = []
         for u in t.holes:
             a, b = t.at[0], t.at[1] + u
-            line = LineString([(a - 20.0, b), (a - 12.0, b), (a, t.at[1] + u * 0.45)])
+            line = LineString([(a - t.r - 7.5, b), (a - t.r + 0.5, b), (a, t.at[1] + u * 0.45)])
             seats.append(line.buffer(2.6, cap_style="flat", join_style="mitre"))
         adds.append(solid(unary_union(seats).intersection(BODY.low()), z0, top))
         # Ribs from the cup to the walls
@@ -162,20 +162,20 @@ class Body:
                 LineString([(a, b), (14.5, 13.0)])]
         ribs = unary_union([r.buffer(BODY.wall / 2, cap_style="flat") for r in ribs]).intersection(BODY.low())
         adds.append(solid(ribs, z0, top))
-        cuts = [_spin(_inner(prof, z0, t.rim))]
+        cuts = [_spin(t, _inner(prof, z0, t.rim))]
         # Everything beyond the seats' face
         (u0, u1), (v0, v1) = t.along, t.across
-        cuts.append(tilted(box(u0 - 0.6, v0 - 0.6, u1 + 0.6, v1 + 3.0), t.board_d - t.shim, t.board_d + 9.0))
+        cuts.append(tilted(t, box(u0 - 0.6, v0 - 0.6, u1 + 0.6, v1 + 3.0), t.board_d - t.shim, t.board_d + 9.0))
         w, h = t.window
-        cuts.append(tilted(box(-w / 2, -h / 2, w / 2, h / 2), t.r - 3.0, t.board_d))
+        cuts.append(tilted(t, box(-w / 2, -h / 2, w / 2, h / 2), t.r - 3.0, t.board_d))
         # room for the lens and the ends of the sensor's pins between cup and board
         lens = box(*t.cutout)
-        cuts.append(tilted(box(lens.bounds[0] - 0.3, -6.2, lens.bounds[2] + 0.3, 6.2), t.cup_out + 0.2, t.board_d))
+        cuts.append(tilted(t, box(lens.bounds[0] - 0.3, -6.2, lens.bounds[2] + 0.3, 6.2), t.cup_out + 0.2, t.board_d))
         cuts.append(solid(box(*BODY.wires), BODY.wires_z, top + 1))
         for u in t.holes:
             p = Point(u, 0)
-            cuts.append(tilted(p.buffer(M2_TAP / 2, 32), t.board_d - 7.5, t.board_d))
-            cuts.append(tilted(p.buffer(DRIVER_D / 2, 32), t.board_d + 1.0, t.board_d + 25.0))
+            cuts.append(tilted(t, p.buffer(M2_TAP / 2, 32), t.board_d - 7.5, t.board_d))
+            cuts.append(tilted(t, p.buffer(DRIVER_D / 2, 32), t.board_d + 1.0, t.board_d + 25.0))
         for az in t.bearing_at:
             d = _ray(az, -t.bearing_elev)
             r = (t.bearing + t.bearing_fit) / 2
@@ -191,7 +191,8 @@ class Body:
 
 def _inner(prof, z0, rim):
     (r0, _), (r1, z1) = prof[0], prof[1]
-    return [(0.0, z0 - 1), (r0 - 1, z0 - 1), (r1, z1), (r1, rim + 1), (0.0, rim + 1)]
+    foot = [(0.0, z0 - 1), (r0 - 1, z0 - 1)] if r0 > 1 else [(0.0, z0 - r0)]  # a small ball's cone ends sooner
+    return [*foot, (r1, z1), (r1, rim + 1), (0.0, rim + 1)]
 
 
 class Deck:
@@ -216,22 +217,23 @@ class Deck:
 
 class Ring:
     """Keeps the ball in: pushed over the cup's three lugs and turned. Printed top down."""
-    name = "module-trackball-ring"
+    def __init__(self, m: Module):
+        self.m, self.name = m, f"{m.name}-ring"
 
     def part(self) -> Part:
-        t = BALL
+        t = self.m.ball
         hole = t.ball_r(t.ring_top) + t.ring_gap
         under = t.rim + 0.05
         z0 = LEDGE_Z + mod.DECK_T + 0.1
-        inner = t.cup_out + t.lug + 0.25
+        inner = t.ring_in
         # outside, then in over the rim and down the inside, following the ball
         steps = [t.ring_top - i * (t.ring_top - under) / 6 for i in range(7)]
         ball = [(max(hole, math.sqrt(max((t.r + t.ring_gap) ** 2 - (z - t.z) ** 2, 0))), z) for z in steps]
         prof = [(inner, z0), (t.ring_r, z0), (t.ring_r, t.ring_top - 1.2), (t.ring_r - 1.2, t.ring_top), *ball,
                 (inner, under)]
-        part = _spin(prof)
+        part = _spin(t, prof)
         for i in range(t.lugs):
-            part = part + _wedge(t.ring_lug(z0), i * 360 / t.lugs + t.lug_turn, t.lug_arc)
+            part = part + _wedge(t, t.ring_lug(z0), i * 360 / t.lugs + t.lug_turn, t.lug_arc)
         return part
 
     def problems(self, part: Part) -> list[str]:
@@ -241,9 +243,9 @@ class Ring:
         return out
 
 
-def _wedge(points, start: float, arc: float) -> Part:
+def _wedge(t: Trackball, points, start: float, arc: float) -> Part:
     """Part of a turn of a (radius, z) profile, from ``start`` degrees round the ball, for ``arc``."""
-    x, y = mod.place_point(*BALL.at)
+    x, y = mod.place_point(*t.at)
     face = make_face(Polyline(*[Vector(r, 0, z) for r, z in points], close=True))
     turned = revolve(face, Axis((0, 0, 0), (0, 0, 1)), arc)
     return turned.rotate(Axis((0, 0, 0), (0, 0, 1)), start).moved(Location((x, -y, 0)))
@@ -282,20 +284,20 @@ def fittings(m: Module) -> dict[str, Part]:
         out["pad's cable"] = solid(box(jx - 1.8, jy + 4.0, jx + 1.8, BOARD.j2[1] - FFC_MOUTH), BOARD.top + 0.4, z - mod._TPS65_T - 0.5)
     if m.ball:
         t = m.ball
-        c = ball_centre()
+        c = ball_centre(t)
         out["ball"] = Sphere(t.r).moved(Location(c))
         at = [c + _ray(az, -t.bearing_elev) * (t.r + t.bearing / 2) for az in t.bearing_at]
         out["bearings"] = Part() + [Sphere(t.bearing / 2).moved(Location(p)) for p in at]
         d = t.board_d
         (u0, u1), (v0, v1) = t.along, t.across
-        out["sensor board"] = tilted(box(u0, v0, u1, v1), d, d + t.pcb)
+        out["sensor board"] = tilted(t, box(u0, v0, u1, v1), d, d + t.pcb)
         c0, c1, c2, c3 = t.cutout
-        out["sensor"] = tilted(box(c0 + 0.4, -5.45, c2 - 0.4, 5.45), d + t.pcb, d + t.pcb + t.chip)
-        out["lens"] = tilted(box(c0 + 0.1, c1, c2 - 0.1, c3), t.r + t.lens_gap, d)
-        out["sensor's pins"] = tilted(unary_union([box(-3.8, 4.7, 10.8, 6.0), box(-3.8, -6.0, 10.8, -4.7)]), d - 1.4, d)
-        out["sensor board's connector"] = tilted(mod.sh_body(t.j1, 0.4, (-1, 0)), d + t.pcb, d + t.pcb + mod.SH_H)
-        out["sensor board's screws"] = Part() + [tilted(Point(u, 0).buffer(1.9), d + t.pcb, d + t.pcb + 1.4) for u in t.holes]
-        out["sensor board's plug"] = tilted(box(t.j1 - mod.SH_MOUTH - 5.0, -3.6, t.j1 - mod.SH_MOUTH, 4.4),
+        out["sensor"] = tilted(t, box(c0 + 0.4, -5.45, c2 - 0.4, 5.45), d + t.pcb, d + t.pcb + t.chip)
+        out["lens"] = tilted(t, box(c0 + 0.1, c1, c2 - 0.1, c3), t.r + t.lens_gap, d)
+        out["sensor's pins"] = tilted(t, unary_union([box(-3.8, 4.7, 10.8, 6.0), box(-3.8, -6.0, 10.8, -4.7)]), d - 1.4, d)
+        out["sensor board's connector"] = tilted(t, mod.sh_body(t.j1, 0.4, (-1, 0)), d + t.pcb, d + t.pcb + mod.SH_H)
+        out["sensor board's screws"] = Part() + [tilted(t, Point(u, 0).buffer(1.9), d + t.pcb, d + t.pcb + 1.4) for u in t.holes]
+        out["sensor board's plug"] = tilted(t, box(t.j1 - mod.SH_MOUTH - 5.0, -3.6, t.j1 - mod.SH_MOUTH, 4.4),
                                             d + t.pcb + 0.2, d + t.pcb + 2.7)
     return out
 
@@ -419,13 +421,35 @@ def parts() -> list:
     for m in MODULES.values():
         out += [Body(m), Deck(m)]
         if m.ball:
-            out.append(Ring())
+            out.append(Ring(m))
     return out
 
 
 def _volume(a: Part, b: Part) -> float:
     both = a & b
     return both.volume if both is not None else 0.0
+
+
+def assembly(m: Module, body: Part) -> list[str]:
+    """Can the deck, the ball and its ring go on from above, over the cup and its lugs?"""
+    t, out = m.ball, []
+    deck = solid(m.deck(), LEDGE_Z, t.ring_top)
+    if (v := _volume(deck, body)) > 1e-3:
+        out.append(f"{m.name}: its deck doesn't go on over the cup ({v:.1f} mm^3 in the way)")
+    if (v := _volume(_spin(t, [(0.0, t.z), (t.r, t.z), (t.r, t.ring_top), (0.0, t.ring_top)]), body)) > 1e-3:
+        out.append(f"{m.name}: its ball doesn't go into the cup ({v:.1f} mm^3 in the way)")
+    # The ring comes down with its lugs in the gaps between the cup's, then turns home
+    ring = Ring(m).part()
+    x, y = mod.place_point(*t.at)
+    axis = Axis((x, -y, 0), (0, 0, 1))
+    gap = 360 / t.lugs - t.lug_arc
+    start = t.lug_arc + (gap - t.lug_arc) / 2 - t.lug_turn
+    way = [(start, z) for z in (6.0, 4.0, 3.0, 2.0, 1.0, 0.5, 0.0)] + [(start * i / 6, 0.0) for i in range(6)]
+    for turn, up in way:
+        if (v := _volume(ring.rotate(axis, turn).moved(Location((0, 0, up))), body)) > 1e-3:
+            out.append(f"{m.name}: its ring catches on the cup, {up:g} mm up and {turn:.0f} degrees off ({v:.1f} mm^3)")
+            break
+    return out
 
 
 LATCH_BITE = 0.5                # mm^3: the latch pushes the module down by this overlap with the frame
@@ -435,7 +459,7 @@ def fit(m: Module) -> list[str]:
     """Put a module into the case: anything that runs into anything else, and its way in."""
     printed = {"body": Body(m).part(), "deck": Deck(m).part()}
     if m.ball:
-        printed["ring"] = Ring().part()
+        printed["ring"] = Ring(m).part()
     mine = {**printed, **fittings(m)}
     half = Half(SIDE, TAPPED)
     near = solid(box(-45.0, -45.0, 45.0, 45.0), -1.0, 31.5)  # enough of the case
@@ -455,6 +479,8 @@ def fit(m: Module) -> list[str]:
             v = _volume(mine[a], there)
             if v > (LATCH_BITE if (a, b) == ("body", "frame") else 1e-3):
                 out.append(f"{m.name}: its {a} runs into the {b} ({v:.2f} mm^3)")
+    if m.ball:
+        out += assembly(m, printed["body"])
     worst, held, _ = swing(m)
     if worst > TIGHT:
         out.append(f"{m.name}: catches on the case on its way in ({worst:.2f} mm)")

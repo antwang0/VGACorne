@@ -1,4 +1,4 @@
-"""Clip-in modules for the trackpad's bay: a trackball, a trackpad, a blank cover.
+"""Clip-in modules for the trackpad's bay: two trackballs, a trackpad, a blank cover.
 
 They need nothing changed in the case or on the main board. A module is a deck,
 flush in the bay's counterbore, on a printed body that reaches down into the
@@ -19,7 +19,7 @@ underside. :func:`place` puts it on the main half. module3d.py makes the solids.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from shapely import affinity
 from shapely.geometry import LineString, Point, Polygon, box
@@ -140,7 +140,7 @@ DOCK = Dock()
 # A module's own board
 # ---------------------------------------------------------------------------
 
-BALL_AT, CUP_R = (-3.36, 4.5), 14.4     # the trackball's cup, which every contact board leaves room for
+BALL_AT, CUP_R = (-3.36, 4.5), 14.4     # the 25 mm ball's cup, which every contact board leaves room for
 
 
 @dataclass(frozen=True)
@@ -153,6 +153,7 @@ class ContactBoard:
     j3: tuple[float, float] = (23.5, 17.2)    # mouth to the outside
     holes: tuple[tuple[float, float], ...] = ((15.7, 15.3), (29.3, 15.3))
     hole_d: float = 2.2         # M2
+    cup_gap: float = 0.6
     # J3's pins. A pigtail made the other way round (crossed) must not hurt: ground
     # stays ground, and the supply only meets a signal.
     j3_pins: tuple[str, ...] = ("GND", "+3V3", "I2C_SCL", "I2C_SDA", "I2C_RDY", "GND")
@@ -169,7 +170,7 @@ class ContactBoard:
 
     def outline(self) -> Polygon:
         p = unary_union([box(12.4, 12.5, 31.1, 21.9), box(2.5, 13.8, 13.4, 24.0)])
-        p = p.difference(Point(BALL_AT).buffer(CUP_R + 0.6, 64))
+        p = p.difference(Point(BALL_AT).buffer(CUP_R + self.cup_gap, 64))
         return _r(p, 0.8).simplify(0.002)
 
 
@@ -316,6 +317,7 @@ class Trackball:
     lug_arc: float = 50.0       # degrees
     lug_turn: float = 8.0       # the ring's, turned home: how far off the cup's
     lug_gap: float = 0.1
+    deck_gap: float = 0.25      # the deck goes on over the lugs; the ring hides the hole
 
     @property
     def r(self) -> float:
@@ -333,6 +335,22 @@ class Trackball:
     @property
     def cup_out(self) -> float:
         return self.cup_in + self.wall
+
+    @property
+    def deck_r(self) -> float:
+        """The deck's hole."""
+        return self.cup_out + self.lug + self.deck_gap
+
+    @property
+    def ring_in(self) -> float:
+        """The ring's inside, below the ball: over the cup's lugs."""
+        return self.cup_out + self.lug + 0.25
+
+    @property
+    def sensor_low(self) -> float:
+        """The lowest corner of the sensor, over the case's underside."""
+        s, c = math.sin(math.radians(self.elev)), math.cos(math.radians(self.elev))
+        return self.z - (self.board_d + self.pcb + self.chip) * s - 5.45 * c
 
     def cup_profile(self, bottom: float) -> list[tuple[float, float]]:
         """(radius, z), inside then outside: a cylinder, then a 45 degree cone round the ball's lower half."""
@@ -364,6 +382,11 @@ class Trackball:
 
 BALL = Trackball()
 
+# A 19 mm ball in a cup of its own, on the same boards: 6 mm lower. The sensor looks up
+# a little flatter, which is worth 1 mm. It still sees a push forwards well enough for the firmware's
+# one scale to do for both (1.22 would be right here, 1.15 for the other).
+BALL_19 = replace(BALL, at=(-0.6, 4.5), ball=19.05, z=20.5, elev=40.0, rim=22.7, ring_top=24.7, ring_r=14.4)
+
 
 # ---------------------------------------------------------------------------
 # The modules
@@ -393,7 +416,7 @@ class Module:
         """Its outline from above."""
         p = unplace(BAY.outline(SIDE)).difference(self.notch())
         if self.ball:
-            p = p.difference(Point(self.ball.at).buffer(self.ball.cup_out + 0.25, 64))
+            p = p.difference(Point(self.ball.at).buffer(self.ball.deck_r, 64))
         return p
 
     def notch(self, grow: float = 0.0) -> Polygon:
@@ -406,6 +429,7 @@ class Module:
 MODULES = {
     "blank": Module("module-blank", "blank cover", board=False),
     "trackball": Module("module-trackball", "25 mm trackball", ball=BALL),
+    "trackball19": Module("module-trackball19", "19 mm trackball", ball=BALL_19),
     # The TPS65 fills the well, so its body hangs from the back of the pad.
     "tps65": Module("module-tps65", "Azoteq TPS65", LEDGE_Z - _TPS65_T - TAPE, pad="tps65"),
 }
@@ -414,8 +438,6 @@ MODULES = {
 def problems() -> list[str]:
     """What the dimensions alone show to be wrong."""
     out = []
-    if abs(BALL.cup_out - CUP_R) > 0.01:
-        out.append("modules: the contact board is cut for another cup")
     if BODY.catch - BODY.gap < 0.4:
         out.append("modules: the latch barely reaches under the frame")
     hold, pull, strain = BODY.latch_force()
@@ -439,15 +461,26 @@ def problems() -> list[str]:
         out.append("modules: the spring pins barely press, or bottom out")
     if PIN.post[1] > DOCK.pcb - 0.2:
         out.append("modules: the spring pins' posts come out under the dock")
-    ball = BALL
-    s, c = math.sin(math.radians(ball.elev)), math.cos(math.radians(ball.elev))
-    low = ball.z - (ball.board_d + ball.pcb + ball.chip) * s - 5.45 * c
-    if low < ST.floor + 0.3:
-        out.append(f"modules: the ball's sensor is {low - ST.floor:.2f} mm off the tray's floor")
-    if s < 0.7:
-        out.append("modules: the ball's sensor hardly sees it roll forwards")
-    if ball.z - ball.r - DOCK.z < 0.2:
-        out.append("modules: the ball touches the dock")
-    if ball.ball_r(ball.ring_top) + ball.ring_gap > ball.r - 0.5:
-        out.append("modules: the ring lets the ball out")
+    for m in MODULES.values():
+        if m.ball:
+            out += [f"modules: {p} ({m.title})" for p in _ball_problems(m.ball)]
+    return out
+
+
+def _ball_problems(t: Trackball) -> list[str]:
+    out = []
+    if math.dist(t.at, BALL_AT) + t.cup_out > CUP_R + 0.01:
+        out.append("the contact board is cut for another cup")
+    if any(getattr(t, f) != getattr(BALL, f) for f in ("pcb", "along", "across", "holes", "cutout", "j1", "chip", "lens", "lens_gap")):
+        out.append("needs a sensor board of its own: only one is drawn")
+    if t.sensor_low < ST.floor + 0.3:
+        out.append(f"the ball's sensor is {t.sensor_low - ST.floor:.2f} mm off the tray's floor")
+    if math.sin(math.radians(t.elev + 15.0)) < 0.8:  # the finger rests that far off the top
+        out.append("the ball's sensor hardly sees it roll forwards")
+    if t.z - t.r - DOCK.z < 0.2:
+        out.append("the ball touches the dock")
+    if t.ball_r(t.ring_top) + t.ring_gap > t.r - 0.5:
+        out.append("the ring lets the ball out")
+    if t.deck_r > t.ring_r - 1.0:
+        out.append("the ring doesn't cover the deck's hole")
     return out

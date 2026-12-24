@@ -77,12 +77,13 @@
 #        define TRACKBALL_REST_MS 4 // between two looks at the ball; one takes 0.15 ms, and the key scan waits for it
 #    endif
 #    ifndef TRACKBALL_CPI
-#        define TRACKBALL_CPI 800 // a full turn of the ball moves the pointer 2500 pixels
+#        define TRACKBALL_CPI 800 // a full turn of the 25 mm ball moves the pointer 2500 pixels, of the 19 mm one 1900
 #    endif
 #    ifndef TRACKBALL_FORWARD
 // The sensor looks up at the ball at 45 degrees, from the side away from the keys. So
 // it sees less of the ball rolling forwards than sideways: sin(45 + 15 degrees) with
 // the finger 15 degrees off the top, towards the keys. In percent, to make up for it.
+// The 19 mm ball's sensor looks up at 40 degrees, which would want 122.
 #        define TRACKBALL_FORWARD 115
 #    endif
 #    ifndef TRACKBALL_LIFT_MS

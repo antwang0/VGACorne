@@ -104,7 +104,7 @@ which are yours to edit.
   carries only the keyboard link. It drops into a standard bay, so you can
   swap it later: an Azoteq TPS65 (multi-touch, 65 × 49 mm, landscape) or a 40 mm Cirque
   Pinnacle, picked for the firmware in `hardware/vgacorne/trackpad.py`. QMK only. See [architecture](docs/architecture.md#trackpad-optional).
-  Or fit a dock and swap [clip-in modules](docs/modules.md) by hand: a 25 mm trackball, the trackpad, a blank.
+  Or fit a dock and swap [clip-in modules](docs/modules.md) by hand: a 19 or 25 mm trackball, the trackpad, a blank.
   The corner behind it has room for a small [display](docs/display.md).
   Want none of it? A [compact right case](docs/mechanical.md#compact-right-case-no-trackpad), 34 mm narrower, takes the same board, and has room for a display on the same connector.
 - **Mouse buttons and a rotary encoder on the left half**, for the hand that

@@ -178,7 +178,7 @@ before paying.
 ## Renders
 
 `render.py` builds the assembled keyboard in Blender (the `bpy` module) and
-renders `docs/img/render-{hero,top,port}.jpg`, `render-bay.jpg` for `bay --module trackball` and `render-top-compact.jpg` for
+renders `docs/img/render-{hero,top,port}.jpg`, `render-bay.jpg` for `bay --module trackball`, `render-bay-19.jpg` for `bay --module trackball19` and `render-top-compact.jpg` for
 `top --compact` (the right half's compact case), `render-display-corner.jpg` for `display --display` and `render-display.jpg` for `display --display --compact`, with Cycles, on the GPU if one is available (`--cpu` otherwise). The case is the CAD itself: it runs
 `case3d.write_meshes` in the KiCad venv for the aluminium build's tray and
 frame (or reads STLs from `--case DIR`); the rest comes from `geometry.py` and

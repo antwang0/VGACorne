@@ -1,25 +1,40 @@
 # Clip-in modules (right half, QMK)
 
-The trackpad's bay can take a module instead of a taped-in pad: a trackball, a
+The trackpad's bay can take a module instead of a taped-in pad: one of two trackballs, a
 trackpad or a blank cover. It clips in and out by hand, also while the keyboard
 runs. The case and the main board stay as they are, so you can add
 this later, or never. The [compact right case](mechanical.md#compact-right-case-no-trackpad) has no bay
 and takes none of this.
 
-![The trackball module in the right half, rendered](img/render-bay.jpg)
+![The 19 mm trackball module in the right half, rendered](img/render-bay-19.jpg)
 
 **Nothing here has been built yet.** Print the case and a blank module, and try
 the clip before you order an aluminium case for it.
 
 | Module | Parts | In the firmware |
 |---|---|---|
-| **Trackball**, 25 mm | body, deck and ring to print; contact board; sensor board | found by itself |
+| **Trackball**, 19 mm: the low one | body, deck and ring to print; contact board; sensor board | found by itself |
+| **Trackball**, 25 mm ([picture](img/render-bay.jpg)) | the same boards, other printed parts | found by itself |
 | **Trackpad**, Azoteq TPS65 | body and deck to print; contact board | found by itself |
 | **Blank cover** | body and deck to print | nothing to find |
 
 One keyboard needs one **dock board**, which stays in the case. Other
 things can go in too, if they are 3.3 V, talk over I2C and fit: the contact board has a
 6-pin socket with power, I2C and one more line. They need firmware of their own.
+
+## 19 or 25 mm?
+
+| | 19 mm | 25 mm |
+|---|---|---|
+| Ball's top over the deck | **11 mm** | 17 mm |
+| over the keycaps | 2 mm | 8 mm |
+| What the finger gets | a cap 17 mm wide, 5 mm high | 23 mm wide, 7.5 mm high |
+| Pointer for one stroke right across it, at 800 CPI | about 670 pixels | about 910 |
+| Ball | sold for keyboards in Japan; elsewhere a plain 3/4" plastic ball | sold as a trackball |
+
+Take the 19 mm one if the hand should stay near the keys, and the 25 mm one for longer, finer
+strokes. Both use the same boards, sensor and bearings: to change over later,
+print the other body, deck and ring.
 
 ## How it holds
 
@@ -46,7 +61,7 @@ taped cover would use.
 | Contact board, `fab/vgacorne-bay-contacts/` | 1 per module, none for the blank | 2-layer, 1.6 mm, **ENIG**: the pins press on its bare pads. Fit J2 for a trackpad, J3 for a trackball, or both |
 | Sensor board, `fab/vgacorne-bay-ball/` | 1 per trackball | 2-layer, **1.6 mm**: the lens's distance depends on it |
 | Sensor PixArt PMW3610DM-SUDU **with its LM18-LSI lens** | 1 | [LCSC C42442560](https://www.lcsc.com/product-detail/C42442560.html), about $1.70 but none in stock on 2026-12-23, and without the lens. Other shops sell the two together |
-| Ball, 25.0 mm, made for a trackball | 1 | opaque, and matt or speckled: the sensor has to see its surface |
+| Ball, 19 or 19.05 mm (3/4"), **or** 25.0 mm | 1 | opaque, and matt or speckled: the sensor has to see its surface. For 19 mm: [dyed ones made for trackballs](https://booth.pm/ja/items/7667439) (¥1,200–1,500), [beekeeb](https://shop.beekeeb.jp/products/19mm-trackball) (¥1,480), or white POM bearing balls such as [McMaster 9614K25](https://www.mcmaster.com/acetal-balls) (ten, ±0.025 mm). [Another keyboard](https://github.com/konstantindenerz/k0d3ball35) runs a POM ball on this sensor; a plain white one may need dulling with fine sandpaper |
 | Zirconia (ZrO₂) balls, 2.5 mm | 3 | the ball rolls on them |
 | FFC, 6 pins, 0.5 mm, **40 mm**, contacts on the **same side** (type A) | 1 | J5 to the dock |
 | FFC, 6 pins, 0.5 mm, **40 mm**, contacts on **opposite sides** (type B) | 1 per trackpad module | contact board to the TPS65 |
@@ -80,7 +95,8 @@ supports, in PETG or ABS: PLA lets the latch go slack in a warm place.
    sheets of ordinary paper under each screw.
 4. Screw the contact board on its shelf and join the two boards with the
    JST-SH cable, along the front wall.
-5. Tape the deck on. Put the ring over the cup with its lugs in the gaps, push it down and turn it.
+5. Tape the deck on: it goes over the cup's lugs. With the ball in, put the ring over the cup with its lugs
+   in the gaps, push it down and turn it.
 6. Clip it in. The pointer should follow the ball within two seconds. With `HE_DBG` on, the console
    shows `surface quality` and `shutter`. Try one sheet of paper more or less and keep what
    gives the highest quality.
@@ -95,13 +111,16 @@ supports, in PETG or ABS: PLA lets the latch go slack in a warm place.
 
 ## The trackball's sensor
 
-- **It looks up at the ball at 45°**, from the side away from the keys. A sensor doesn't
+- **It looks up at the ball at 45°** (40° at the 19 mm one), from the side away from the keys. A sensor doesn't
   see a ball turn about its own line of sight. From the side, it would hardly notice a push
   forwards. Right underneath is best but takes 10 mm more than there is.
-- **So the ball is high:** its top is 36 mm above the case's underside, 17 mm above
-  its deck and 8 mm above the keycaps. That is the lowest this sensor allows.
+- **So the ball is high:** the sensor's lowest corner is 0.3 mm above the tray's floor. A 25 mm ball's top
+  ends up 36 mm above the case's underside, a 19 mm one's 30 mm. The flatter angle of the small one saves
+  1 mm of that. Flatter still would be lower, but then the pointer drifts more when the finger is off centre.
 - **Forwards is scaled up** by 15 % in the firmware, to match sideways
   (`TRACKBALL_FORWARD`). The figure assumes the finger rests 15° off the top, towards the keys.
+  The firmware can't tell the two balls apart. The 19 mm one would want 22 %: left as it is, forwards is
+  6 % slow, which you can set right in `config.h`.
 - **No scroll and no buttons:** buttons are on the left half's mouse column, scrolling on its knob.
 
 ## In the firmware
@@ -131,8 +150,8 @@ Settings, all in `config.h`:
 
 | Setting | Default | |
 |---|---|---|
-| `TRACKBALL_CPI` | 800 | 200 to 3200, in steps of 200 |
-| `TRACKBALL_FORWARD` | 115 | percent, forwards and back |
+| `TRACKBALL_CPI` | 800 | 200 to 3200, in steps of 200. The pointer moves as far per mm of finger with either ball; try 1000 if the small one needs too many strokes |
+| `TRACKBALL_FORWARD` | 115 | percent, forwards and back; 122 for the 19 mm ball |
 | `TRACKBALL_SWAP_XY`, `_INVERT_X`, `_INVERT_Y` | off | which way it counts |
 | `TRACKBALL_REST_MS` | 4 | between two readings |
 
@@ -140,8 +159,8 @@ Settings, all in `config.h`:
 
 | | |
 |---|---|
-| `hardware/vgacorne/modules.py` | every dimension, and `problems()`, which checks them against each other |
-| `hardware/vgacorne/module3d.py` | the printed parts, and the fit check: each module in the case and swung out on its hooks |
+| `hardware/vgacorne/modules.py` | every dimension (`BALL` and `BALL_19` are the trackballs), and `problems()`, which checks them against each other |
+| `hardware/vgacorne/module3d.py` | the printed parts, and the fit check: each module in the case and swung out on its hooks, and a trackball's parts put together from above |
 | `hardware/vgacorne/circuits.py` | `bay_dock`, `bay_contacts`, `bay_ball` |
 | `hardware/vgacorne/pcb.py`, `maze.py` | the three boards, placed and routed by `generate.py pcbs` |
 
