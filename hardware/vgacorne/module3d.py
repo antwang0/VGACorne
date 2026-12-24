@@ -440,7 +440,7 @@ def fit(m: Module) -> list[str]:
     half = Half(SIDE, TAPPED)
     near = solid(box(-45.0, -45.0, 45.0, 45.0), -1.0, 31.5)  # enough of the case
     case = {"tray": half.tray() & near, "frame": half.frame() & near, **under()}
-    for name, body in contents(SIDE).items():
+    for name, body in contents(SIDE, True).items():
         if name in ("PCB", "plate", "MCU module") or name.startswith(("parts under", "keycaps")):
             body = body & near
             if body is not None and body.volume > 0:

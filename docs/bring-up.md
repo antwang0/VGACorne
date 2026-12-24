@@ -42,13 +42,13 @@ What it comes to: [cost.md](cost.md).
 | 4-40 female jackscrews, 0.187" hex, 0.25" stud (Keystone 7229) | 4 | two per DE-15, through the case wall into its clinch nuts. Distributors list the part as "1 = 2 sets": check how many screws that is |
 | Plates, left and right | 1 + 1 | two different shapes, not mirror images. **Aluminium, 1.5 mm**, from `plate-*.dxf`: leave it bare or bead-blasted; the grounded standoffs tie it to GND ([grounding.md](grounding.md)). Or FR4 at **1.6 mm** (JLC has no 1.5) from `hardware/fab/vgacorne-plate-*/`; the switch clips may be tight ([mechanical.md](mechanical.md#plate)) |
 | Würth WE-SECF 331236362553 spring fingers (G1, G2; G3 on the left half) | 5 | aluminium case only; Farnell/RS/Mouser, no LCSC number, hand-soldered on the PCB underside |
-| Case: tray + frame per half | 1 + 1 | print `mechanical/case-printed/`, or order `mechanical/case-machined/` in aluminium with its `.dxf` drawings ([mechanical.md](mechanical.md#3d-case)) |
+| Case: tray + frame per half | 1 + 1 | print `mechanical/case-printed/`, or order `mechanical/case-machined/` in aluminium with its `.dxf` drawings ([mechanical.md](mechanical.md#3d-case)). For the right half, choose `case-right-*`, with the trackpad's bay, or [`case-right-compact-*`](mechanical.md#compact-right-case-no-trackpad), 34 mm narrower and without it |
 | M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 16 | tray to frame, eight per half |
 | M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 16 | printed case only |
 | 1/4"-20 × 6.4 heat-set inserts (CNC Kitchen or ruthex "short") | 4 | printed case only: the tripod/Arca mounts |
 | M3 × 5.7 heat-set inserts (CNC Kitchen or ruthex "standard") | 4 | printed case only: for a screwed-on palm rest. Worth fitting while the iron is hot, even without one |
-| Stick-on rubber feet, ~10 mm across, **2 mm thick at most** | 9 | at the `FEET` marks in the case plan (5 right, 4 left). Thicker ones lift every key ([why that matters](mounting.md#on-the-desk)) |
-| Tent wedges, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/tent-wedges/` once you've tried the keyboard flat. Plus four 1/4"-20 × 3/8" button-head screws, no longer, and nine more feet ([mechanical.md](mechanical.md#tent-wedges)) |
+| Stick-on rubber feet, ~10 mm across, **2 mm thick at most** | 9 | at the `FEET` marks in the case plan (5 right, 4 on the compact right case, 4 left). Thicker ones lift every key ([why that matters](mounting.md#on-the-desk)) |
+| Tent wedges, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/tent-wedges/` (`tent-right-compact-*` for that case) once you've tried the keyboard flat. Plus four 1/4"-20 × 3/8" button-head screws, no longer, and nine more feet ([mechanical.md](mechanical.md#tent-wedges)) |
 | Palm rests, flat, 5, 10 or 15° (optional) | 1 + 1 | print `mechanical/palm-rests/`, the angle of your wedges. Plus eight more feet, a 3 mm soft cover cut from `foam-palm-rest-*.dxf` and, for the tented ones, four M3 × 8 countersunk screws (DIN 7991 or ISO 10642) ([mechanical.md](mechanical.md#palm-rests)) |
 | Steeper tent or desk mount (optional) | | a mini tripod with a ball head, or an arm with an Arca clamp ([mounting.md](mounting.md)) |
 | HE switches (Gateron KS-20 magnetic, GEON Raw HE, ...) | 44 | 42 + the two mouse-button keys |

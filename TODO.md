@@ -298,6 +298,9 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [ ] Modules, on the first printed case: does the latch hold and let go, and still after a week? Do all six pins meet
       their pads? Is the ball, 8 mm above the keycaps, in the hand's way? Then the ball's directions, how much
       forwards needs scaling (`TRACKBALL_FORWARD`), and whether the pointer drifts when pushed sideways.
+- [x] Compact right case without the trackpad bay (2026-12-24): `case-right-compact-*`, 167 mm wide instead
+      of 202, for the same board ([mechanical.md](docs/mechanical.md#compact-right-case-no-trackpad)), with its own tent wedges.
+- [ ] Decide which right case to order in aluminium, after trying a printed one.
 - [ ] Trackpad bay, on the first case: does the pad lose sensitivity at its
       edges, with the aluminium ledge 0.7 mm away? Does removable tape hold the cover,
       and does it come out again? Try a printed cover before paying for glass.

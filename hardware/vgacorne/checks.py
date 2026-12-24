@@ -391,17 +391,29 @@ def bay_module_fit() -> bool:
     return not problems
 
 
+def _case(name: str) -> list[str]:
+    from . import case3d
+    return case3d.check((name,))
+
+
 def case_fit() -> bool:
     """The 3D case against what goes inside it, and its STEP files up to date (needs build123d)."""
     try:
-        from . import case3d
+        from . import case3d  # noqa: F401
     except ImportError:
         return _skip("3D case", "needs build123d")
-    problems = case3d.check()
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+
+    from . import mechanical
+
+    # Half a minute each, side by side
+    with ProcessPoolExecutor(min(3, os.cpu_count() or 1), multiprocessing.get_context("spawn")) as pool:
+        problems = [p for found in pool.map(_case, mechanical.CASES) for p in found]
     for p in problems:
         print(f"  3D case: {p}")
     if not problems:
-        print("  3D case: fits, STEP files up to date")
+        print(f"  3D case: {', '.join(mechanical.CASES)}: fit, STEP files up to date")
     return not problems
 
 

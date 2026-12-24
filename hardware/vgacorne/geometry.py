@@ -289,6 +289,11 @@ def module_rect(side: str) -> Polygon:
     return mirror(r) if side == "right" else r
 
 
+def pad_tongue(side: str) -> Polygon:
+    r = _box(*PAD_TONGUE)
+    return mirror(r) if side == "right" else r
+
+
 def mirror(geom):
     return affinity.scale(geom, xfact=-1, yfact=1, origin=(MIRROR_X / 2, 0))
 

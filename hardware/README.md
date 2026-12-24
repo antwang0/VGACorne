@@ -175,8 +175,8 @@ before paying.
 ## Renders
 
 `render.py` builds the assembled keyboard in Blender (the `bpy` module) and
-renders `docs/img/render-{hero,top,port}.jpg`, and `render-bay.jpg` for `bay --module trackball`, with Cycles, on the GPU if one
-is available (`--cpu` otherwise). The case is the CAD itself: it runs
+renders `docs/img/render-{hero,top,port}.jpg`, `render-bay.jpg` for `bay --module trackball` and `render-top-compact.jpg` for
+`top --compact` (the right half's compact case), with Cycles, on the GPU if one is available (`--cpu` otherwise). The case is the CAD itself: it runs
 `case3d.write_meshes` in the KiCad venv for the aluminium build's tray and
 frame (or reads STLs from `--case DIR`); the rest comes from `geometry.py` and
 `mechanical.py`. bpy needs Python 3.13, so it gets its own venv:
@@ -205,7 +205,7 @@ constants at the top of the script.
 | `vgacorne/firmware.py` | netlist tracer → libhmk `keyboard.json`, default keymap |
 | `vgacorne/qmk.py` | QMK `keyboard.json` layout, `he_wiring.h` (incl. the rotary encoder's levels) and `rules.mk` from the same trace |
 | `vgacorne/mechanical.py` | stack-up, plate, gasket tabs, foams, case plan |
-| `vgacorne/case3d.py` | the 3D case: tray + frame per half in two builds (tapped aluminium, printed with inserts), hole drawings, fit check |
+| `vgacorne/case3d.py` | the 3D case: tray + frame per half, and for the compact right case, in two builds (tapped aluminium, printed with inserts), hole drawings, fit check |
 | `vgacorne/tent.py` | the printable tent wedges, 5, 10 and 15° per half |
 | `vgacorne/palm.py` | the printable palm rests, flat and for each wedge |
 | `vgacorne/padplate.py` | the flat plates that hold a trackpad in its bay |

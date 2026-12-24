@@ -51,7 +51,7 @@ the order remarks, or scrape the few bare spots after anodising
 | **Electronics** | **~480-580** | buys five main and satellite boards and four or more modules |
 | Case: 2 trays | ~125 | quote × 2 |
 | Case: 2 frames | ~180-250 | estimate: bezel, pockets and the trackpad well, 1.5-2× a tray |
-| **Case** | **~300-380** | |
+| **Case** | **~300-380** | with either right case; the [compact one](mechanical.md#compact-right-case-no-trackpad)'s frame has no trackpad well, so ask for both quotes |
 | Hand-fit parts: 4 × DE-15 (two spare), jackscrews, pigtails, encoder, knob, 5 spring fingers | 35-55 | distributor prices |
 | 44 HE switches | 25-40 | |
 | Keycaps (Corne set with 1.5u thumbs, and two extra 1u) | 30-80 | |

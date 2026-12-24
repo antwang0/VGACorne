@@ -12,7 +12,7 @@ attaches to the two 1/4"-20 sockets under each half (see
   skin is left above it) and 6.4 mm into a printed half's insert. ISO 1222
   tripod screws stand 4.5 mm proud; check a plate's screws before using them.
 
-The halves' cases weigh about 280 g (left) and 345 g (right) in aluminium,
+The halves' cases weigh about 280 g (left) and 345 g (right, either shape) in aluminium,
 less printed. Everything must leave the back face clear for the VGA cable and USB-C.
 
 Prices are from 2026-10-01. Ones marked "(snippet)" came from search results,

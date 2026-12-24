@@ -1,6 +1,6 @@
 """Printable wedges that tent each half by 5, 10 or 15 degrees (needs build123d).
 
-One solid per half and angle, screwed flat against the tray's underside through
+One solid per case and angle, screwed flat against the tray's underside through
 its two 1/4"-20 mounts. It has the tray's outline, so it looks like the case
 carried on down to the desk, and is as low as the angle allows: 1.5 mm thick
 under the outer (pinky) edge, thickest under the inner one. The tilt is to the
@@ -51,11 +51,11 @@ ACCESS = 1.5                    # wider than the tray's BOOT and RESET holes by 
 class OnDesk:
     """A part under or beside a tented half: where the desk is, in the case's coordinates."""
 
-    def __init__(self, side: str, angle: float):
-        self.side, self.angle = side, angle
+    def __init__(self, case: str, angle: float):
+        self.case, self.side, self.angle = case, mech.half_of(case), angle  # case: one of mech.CASES
         self.tan = math.tan(math.radians(angle))
         self.edge = EDGE_T if angle else 0.0  # flat, the feet go straight on the tray
-        self.layers = mech.case(side)
+        self.layers = mech.case(case)
         self.outer = self.layers["OUTER_WALL"][0]
 
     def across(self, x: float) -> float:
@@ -94,11 +94,11 @@ class OnDesk:
 
 
 class Wedge(OnDesk):
-    def __init__(self, side: str, angle: float):
-        super().__init__(side, angle)
-        self.name = f"tent-{side}-{angle:g}"
+    def __init__(self, case: str, angle: float):
+        super().__init__(case, angle)
+        self.name = f"tent-{case}-{angle:g}"
         layers = self.layers
-        self.mounts = geo.mounts(side)
+        self.mounts = geo.mounts(self.side)
         self.access = [p.buffer(ACCESS) for p in layers.get("FLOOR_ACCESS", [])]
         # The palm rest's bracket goes flat against the tray, so the wedge stops short of it.
         notches = [p.centroid.buffer(mech.PALM_BRACKET_R, 32) for p in layers["PALM_MOUNTS"]]
@@ -166,7 +166,7 @@ class Wedge(OnDesk):
 
 
 def wedges() -> list[Wedge]:
-    return [Wedge(side, angle) for side in ("left", "right") for angle in ANGLES]
+    return [Wedge(case, angle) for case in ("left", "right", mech.COMPACT) for angle in ANGLES]
 
 
 def write_parts(parts, folder: Path) -> tuple[list[Path], list[str]]:

@@ -13,7 +13,8 @@ the hands goes to the desk and can't tip the keyboard.
 They print desk side down without supports. The heads sit in 90 degree
 countersinks, whose sides a printer can build as an overhang. The same rest
 fits both builds: its top is 3 mm under the aluminium case's, 5 mm under the
-printed one's, for a soft cover about 3 mm thick (foam-palm-rest-*.dxf).
+printed one's, for a soft cover about 3 mm thick (foam-palm-rest-*.dxf). The
+right one also fits the compact case, whose front is the same.
 
 Coordinates are the case's: board millimetres, Y flipped, z 0 at the tray's
 underside.
@@ -84,17 +85,22 @@ class Rest(OnDesk):
         out = sound(part, self.name)
         if len(part.solids()) != 1:
             out.append(f"{self.name}: {len(part.solids())} separate pieces")
-        if self.body.distance(self.outer) < mech.PALM_REST_GAP - 0.05:
-            out.append(f"{self.name}: runs into the case")
+        for case in (c for c in mech.CASES if mech.half_of(c) == self.side):
+            layers = mech.case(case, floor_access=False)
+            gap = self.body.distance(layers["OUTER_WALL"][0])
+            if not mech.PALM_REST_GAP - 0.05 < gap < mech.PALM_REST_GAP + 0.05:
+                out.append(f"{self.name}: {gap:.2f} mm from the {case} case")
+            if any(p.centroid.distance(Point(t)) > 0.01 for p, t in zip(layers["PALM_MOUNTS"], self.threads)):
+                out.append(f"{self.name}: its screws miss the {case} case's threads")
         for f in self.feet:
             if not self.body.contains(f):
                 out.append(f"{self.name}: a foot at {f.centroid.x:.0f}, {f.centroid.y:.0f} hangs over its edge")
         if self.lobes:
             if not 4.5 <= SCREW_L - HEAD_TOP <= MAX_REACH - SLACK:
                 out.append(f"{self.name}: its screws reach {SCREW_L - HEAD_TOP:.1f} mm into the tray")
-            wedge = Wedge(self.side, self.angle).plan
+            wedges = [Wedge(c, self.angle).plan for c in mech.CASES if mech.half_of(c) == self.side]
             for (x, y), lobe in zip(self.threads, self.lobes):
-                if lobe.distance(wedge) < 0.5:
+                if min(map(lobe.distance, wedges)) < 0.5:
                     out.append(f"{self.name}: doesn't fit the tent wedge's slots")
                 if self.thickness(x) - HEAD_D / 2 * self.tan < HEAD_TOP:
                     out.append(f"{self.name}: a screw head sticks out underneath")

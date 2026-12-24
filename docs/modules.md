@@ -3,7 +3,8 @@
 The trackpad's bay can take a module instead of a taped-in pad: a trackball, a
 trackpad or a blank cover. It clips in and out by hand, also while the keyboard
 runs. The case and the main board stay as they are, so you can add
-this later, or never.
+this later, or never. The [compact right case](mechanical.md#compact-right-case-no-trackpad) has no bay
+and takes none of this.
 
 ![The trackball module in the right half, rendered](img/render-bay.jpg)
 

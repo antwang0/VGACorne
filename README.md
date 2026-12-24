@@ -40,7 +40,7 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
 | QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad or trackball module. **Builds** (46.0 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
-| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests, a swappable trackpad bay ([mechanical.md](docs/mechanical.md#3d-case)), and printable clip-in modules for it: trackball, trackpad, blank ([modules.md](docs/modules.md)) |
+| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests, a swappable trackpad bay or a [compact right case](docs/mechanical.md#compact-right-case-no-trackpad) without one ([mechanical.md](docs/mechanical.md#3d-case)), and printable clip-in modules for it: trackball, trackpad, blank ([modules.md](docs/modules.md)) |
 
 ![Main half, underside](docs/img/main-bottom.png)
 
@@ -104,6 +104,7 @@ which are yours to edit.
   swap it later: an Azoteq TPS65 (multi-touch, 65 × 49 mm, landscape) or a 40 mm Cirque
   Pinnacle, picked for the firmware in `hardware/vgacorne/trackpad.py`. QMK only. See [architecture](docs/architecture.md#trackpad-optional).
   Or fit a dock and swap [clip-in modules](docs/modules.md) by hand: a 25 mm trackball, the trackpad, a blank.
+  Want none of it? A [compact right case](docs/mechanical.md#compact-right-case-no-trackpad), 34 mm narrower, takes the same board.
 - **Mouse buttons and a rotary encoder on the left half**, for the hand that
   isn't on the trackpad. They fill the satellite muxes' three spare channels;
   the encoder's two contacts share one channel as four voltage levels. See

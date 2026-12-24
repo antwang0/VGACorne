@@ -1,4 +1,5 @@
-"""3D case: a CNC aluminium bottom tray and top frame per half, as STEP files.
+"""3D case: a CNC aluminium bottom tray and top frame per half, as STEP files,
+and a compact pair for the main half without a trackpad (:data:`mechanical.CASES`).
 
 Everything comes from the 2D case plan (:func:`mechanical.case`, the layers of
 ``case-plan-*.dxf``) and the Z stack-up (:data:`mechanical.STACK`):
@@ -321,10 +322,10 @@ def _hole(x: float, y: float, d: float, z0: float, z1: float) -> Part:
 # ---------------------------------------------------------------------------
 
 class Half:
-    def __init__(self, side: str, build: Build = TAPPED):
-        self.side, self.build = side, build
-        self.main = side == geo.MAIN_SIDE
-        self.layers = mech.case(side)
+    def __init__(self, name: str, build: Build = TAPPED):
+        self.name, self.side, self.build = name, mech.half_of(name), build  # name: one of mech.CASES
+        self.main = self.side == geo.MAIN_SIDE
+        self.layers = mech.case(name)
         self.outer = self.layers["OUTER_WALL"][0]
         self.inner = self.layers["INNER_WALL"][0]
         self.roof = unary_union(self.layers["ROOF"])
@@ -348,7 +349,7 @@ class Half:
                             + self.layers["FEET"] + self.layers["MOUNT_ZONE"] + self.layers.get("FLOOR_ACCESS", []))
         for p in map(Point, out):
             if not wall.contains(p.buffer(need, 16)) or taken.intersects(p.buffer(mech.PALM_BRACKET_R)):
-                raise ValueError(f"{self.side}: no room for the palm rest's hole at x {p.x:.1f}")
+                raise ValueError(f"{self.name}: no room for the palm rest's hole at x {p.x:.1f}")
         for b in BUILDS:
             if b.palm_hole[1] - b.bottom > SEAM - GASKET_SET - PALM_ROOF:
                 raise ValueError(f"{b.name}: the palm rest's holes run into the gasket pockets")
@@ -524,11 +525,11 @@ class Half:
     # -- what goes inside ----------------------------------------------------
 
     def contents(self) -> dict[str, Part]:
-        return contents(self.side)
+        return contents(self.side, "TRACKPAD" in self.layers)
 
 
 @functools.cache
-def contents(side: str) -> dict[str, Part]:
+def contents(side: str, trackpad: bool) -> dict[str, Part]:
     """Solids for the parts inside the case, at their nominal positions, inset
     FIT_SLACK in plan so parts that touch by design (the DE-15's flange on the
     back wall) don't count."""
@@ -553,6 +554,7 @@ def contents(side: str) -> dict[str, Part]:
             [p for p, d in under if d == depth], ST.pcb_bottom - depth, ST.pcb_bottom)
     if main:
         out["MCU module"] = body(geo.module_rect(side), pcb_top, ST.module_top)
+    if trackpad:
         # Every pad the bay is meant to take, whichever one is chosen.
         under_plate = TOP - BAY.plate_t
         out["trackpad plate"] = body(BAY.outline(side), under_plate, TOP)
@@ -567,7 +569,7 @@ def contents(side: str) -> dict[str, Part]:
         # The room the two cables need, not the cables: from above J5 to under the pad.
         out["cable at J5"] = body(a.j5_cable(side), pcb_top + 0.5, pcb_top + 3.5)
         out["the round Cirque's cable"] = body(a.pad_cable(side), ST.floor + 0.1, TOP - PADS["cirque40"].depth)
-    else:
+    if not main:
         x, y = geo.corne(*geo.ENCODER)
         if side == "right":
             x, y = geo.mirror_point(x, y)
@@ -580,6 +582,22 @@ def contents(side: str) -> dict[str, Part]:
     return out
 
 
+def thin_walls(half: Half) -> list[str]:
+    """Where a wall is thinner than MIN_WALL, away from the flat back face."""
+    out = []
+    ring = half.outer.exterior
+    for name, polys in (("cavity", [half.inner]), ("gasket pocket", half.pockets),
+                        ("trackpad", half.layers.get("TRACKPAD", []) + half.layers.get("TRACKPAD_POCKET", []))):
+        for p in polys:
+            spots = [q for q in (p.exterior.interpolate(d / 4) for d in range(int(p.exterior.length * 4)))
+                     if q.y > half.face + mech.MIN_WALL]
+            worst = min(spots, key=lambda q: ring.distance(q) if half.outer.contains(q) else -ring.distance(q))
+            wall = ring.distance(worst) if half.outer.contains(worst) else 0.0
+            if wall < mech.MIN_WALL - 0.02:
+                out.append(f"{half.name}: only {wall:.2f} mm of wall outside the {name} at {worst.x:.0f}, {worst.y:.0f}")
+    return out
+
+
 FIT_SLACK = 0.05
 
 
@@ -588,16 +606,16 @@ def _inset(geom):
 
 
 def fit_check(half: Half, tray: Part, frame: Part, tolerance: float = 1e-3) -> list[str]:
-    """Interference between the case parts and what goes inside (mm^3 above ``tolerance``)."""
-    problems = []
+    """Thin walls, and interference between the case parts and what goes inside (mm^3 above ``tolerance``)."""
+    problems = thin_walls(half)
     for name, body in half.contents().items():
         for part_name, part in (("tray", tray), ("frame", frame)):
             v = (body & part).volume
             if v > tolerance:
-                problems.append(f"{half.side} {name} runs into the {part_name} ({v:.2f} mm^3)")
+                problems.append(f"{half.name} {name} runs into the {part_name} ({v:.2f} mm^3)")
     v = (tray & frame).volume
     if v > tolerance:
-        problems.append(f"{half.side} tray and frame overlap ({v:.2f} mm^3)")
+        problems.append(f"{half.name} tray and frame overlap ({v:.2f} mm^3)")
     return problems
 
 
@@ -645,11 +663,11 @@ def _export(part: Part, path: Path) -> bool:
     return True
 
 
-def preview(tray: Part, frame: Part, side: str, path: Path) -> Path | None:
+def preview(tray: Part, frame: Part, name: str, path: Path) -> Path | None:
     """Exploded view of the tray and frame, visible edges only; None if unchanged."""
     bb = tray.bounding_box()
     cx, cy = (bb.min.X + bb.max.X) / 2, (bb.min.Y + bb.max.Y) / 2
-    away = -1 if side == "right" else 1  # look from the outer end
+    away = -1 if mech.half_of(name) == "right" else 1  # look from the outer end
     shapes = Compound(children=[tray, frame.moved(Location((0, 0, 30)))])
     visible, _ = shapes.project_to_viewport((cx - away * 250, cy - 300, 300), viewport_up=(0, 0, 1),
                                             look_at=(cx, cy, 20))
@@ -686,6 +704,14 @@ DRAWING_NOTES = [
     "the D pads on the floor top and, in the tray, the floors of the two gasket pockets drawn BARE.",
     "Under 0.1 ohm between any two bare areas of a part.",
 ]
+
+
+def _notes(half: Half) -> list[str]:
+    """The drawing's notes: the compact case has no trackpad, and its frame no wordmark."""
+    if half.name != mech.COMPACT:
+        return DRAWING_NOTES
+    out = [n for n in DRAWING_NOTES if not n.startswith(("Trackpad", "Slot for the trackpad", "WORDMARK"))]
+    return [n.replace(" Leave the trackpad counterbore's rim sharp.", "") for n in out]
 
 
 def _back_view(half: Half, part: str) -> tuple[dict[str, list], list[str], float]:
@@ -777,7 +803,7 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
         msp.add_circle((x, -y), d / 2, dxfattribs={"layer": "HOLES" if kind != "D" else "BARE"})
         msp.add_text(f"{kind}{n}", height=2.0, dxfattribs={"layer": "TEXT"}).set_placement((x + 3, -y + 1))
     x0, y0, x1, y1 = half.outer.bounds
-    lines = [f"{path.stem}: {b.material}"] + DRAWING_NOTES + [""]
+    lines = [f"{path.stem}: {b.material}"] + _notes(half) + [""]
     for kind in sorted({k[0] for k in rows}):
         refs = [k for k in rows if k[0] == kind]
         lines.append(f"{refs[0]}-{refs[-1]} ({len(refs)}x): {rows[refs[0]]}")
@@ -815,27 +841,27 @@ def _stl(part: Part, path: Path) -> None:
 
 
 def write_meshes(out: Path) -> None:
-    """The aluminium build's four parts as STLs, for render.py (whose Python has no build123d)."""
+    """The aluminium build's parts as STLs, for render.py (whose Python has no build123d)."""
     out.mkdir(parents=True, exist_ok=True)
-    for side in (geo.MAIN_SIDE, geo.SATELLITE_SIDE):
-        half = Half(side)
-        _stl(half.tray(), out / f"case-{side}-tray.stl")
-        _stl(half.frame(), out / f"case-{side}-frame.stl")
+    for case in mech.CASES:
+        half = Half(case)
+        _stl(half.tray(), out / f"case-{case}-tray.stl")
+        _stl(half.frame(), out / f"case-{case}-frame.stl")
 
 
-def write(side: str, out: Path) -> tuple[list[Path], list[str]]:
-    """Write each build's ``case-<side>-<tray|frame>.step`` into its own folder
+def write(case: str, out: Path) -> tuple[list[Path], list[str]]:
+    """Write each build's ``case-<case>-<tray|frame>.step`` into its own folder
     (``case-machined/`` with a hole drawing per part, ``case-printed/`` with an
-    STL per part) plus a ``case-<side>.svg`` preview; return the paths written
+    STL per part) plus a ``case-<case>.svg`` preview; return the paths written
     and any fit problems."""
     written, problems = [], []
     for build in BUILDS:
-        half = Half(side, build)
+        half = Half(case, build)
         tray, frame = half.tray(), half.frame()
         folder = out / build.folder
         folder.mkdir(parents=True, exist_ok=True)
         for name, part in (("tray", tray), ("frame", frame)):
-            path = folder / f"case-{side}-{name}.step"
+            path = folder / f"case-{case}-{name}.step"
             stl = path.with_suffix(".stl")
             if _export(part, path):
                 written.append(path)
@@ -844,29 +870,29 @@ def write(side: str, out: Path) -> tuple[list[Path], list[str]]:
                 written.append(stl)
         problems += fit_check(half, tray, frame)
         if build is TAPPED:
-            written += [p for p in [preview(tray, frame, side, out / f"case-{side}.svg"),
-                                    drawing(half, "tray", folder / f"case-{side}-tray.dxf"),
-                                    drawing(half, "frame", folder / f"case-{side}-frame.dxf")] if p]
+            written += [p for p in [preview(tray, frame, case, out / f"case-{case}.svg"),
+                                    drawing(half, "tray", folder / f"case-{case}-tray.dxf"),
+                                    drawing(half, "frame", folder / f"case-{case}-frame.dxf")] if p]
         for name, part in (("tray", tray), ("frame", frame)):
-            problems += sound(part, f"{build.name} {side} {name}")
+            problems += sound(part, f"{build.name} {case} {name}")
     return written, problems
 
 
-def check() -> list[str]:
+def check(cases: tuple[str, ...] = mech.CASES) -> list[str]:
     """Fit problems, and any STEP file that is out of date."""
     problems = []
-    for side in (geo.MAIN_SIDE, geo.SATELLITE_SIDE):
+    for case in cases:
         for build in BUILDS:
-            half = Half(side, build)
+            half = Half(case, build)
             tray, frame = half.tray(), half.frame()
             problems += fit_check(half, tray, frame)
             for name, part in (("tray", tray), ("frame", frame)):
-                path = mech.OUT / build.folder / f"case-{side}-{name}.step"
+                path = mech.OUT / build.folder / f"case-{case}-{name}.step"
                 tmp = path.with_suffix(".check")
                 part.label = path.stem
                 export_step(part, str(tmp))
                 if _step_body(tmp) != _step_body(path):
                     problems.append(f"{path.name} is out of date: run generate.py case")
                 tmp.unlink()
-                problems += sound(part, f"{build.name} {side} {name}")
+                problems += sound(part, f"{build.name} {case} {name}")
     return problems

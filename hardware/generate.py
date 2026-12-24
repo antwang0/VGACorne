@@ -154,6 +154,7 @@ def do_case(_force: bool) -> None:
 
     problems = []
     for write in (lambda out: case3d.write("left", out), lambda out: case3d.write("right", out),
+                  lambda out: case3d.write(mechanical.COMPACT, out),
                   tent.write, palm.write, padplate.write, module3d.write):
         written, fit = write(mechanical.OUT)
         problems += fit

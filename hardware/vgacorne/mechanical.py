@@ -29,6 +29,16 @@ from .trackpad import BAY, FFC_MOUTH, PADS
 HARDWARE = Path(__file__).resolve().parent.parent
 OUT = HARDWARE / "mechanical"
 
+# The cases, by the name their files carry. The compact one holds the main half
+# without a trackpad: same board, plate and foams, 34 mm narrower.
+COMPACT = f"{geo.MAIN_SIDE}-compact"
+CASES = (geo.MAIN_SIDE, geo.SATELLITE_SIDE, COMPACT)
+
+
+def half_of(case_name: str) -> str:
+    """The keyboard half ("left" or "right") that goes into a case."""
+    return geo.MAIN_SIDE if case_name == COMPACT else case_name
+
 
 @dataclass(frozen=True)
 class Stack:
@@ -466,7 +476,7 @@ PALM_LOBE_R = 7.0       # what goes under the tray to each thread, inside PALM_B
 def palm_rest(side: str) -> dict[str, Polygon | list[Polygon]]:
     """The palm rest in plan: its body, the shape its rounded top is cut from
     (which carries on under the case), a lobe to each M3 thread, and a cover for
-    the flat of its top."""
+    the flat of its top. The compact case takes the main half's (palm.py checks)."""
     def mirrored(g):
         return g if side == "left" else affinity.scale(g, -1, 1, origin=(geo.mirror_point(0.0, 0.0)[0] / 2, 0.0))
 
@@ -531,6 +541,34 @@ def _straight_back(outer: Polygon, side: str) -> Polygon:
     return outer.buffer(OUTSIDE_R, join_style="round").buffer(-OUTSIDE_R, join_style="round")
 
 
+def _compact_side(outer: Polygon, side: str) -> Polygon:
+    """The compact case's inner side. The PCB's tongue for the trackpad's
+    connector stays on and decides the width: the side runs straight past it,
+    MIN_WALL from the cavity, until it meets the line of the tilted thumb key's
+    inner edge, and follows that down to the front."""
+    tongue = geo.pad_tongue(side)
+    left = side == "left"
+    out = 1 if left else -1                         # the x direction out of the case here
+    edge = tongue.bounds[2 if left else 0] + out * (WALL_CLEARANCE + MIN_WALL)
+    thumb = next(k for k in geo.keys_for(side) if k.name == "T2")
+    a = math.radians(90.0 - abs(thumb.rot))
+    nx, ny = out * math.cos(a), math.sin(a)         # out of the thumb key's inner edge
+    x0, y0, x1, y1 = outer.bounds
+    line, touch = max((x * nx + y * ny, y) for x, y in outer.exterior.coords if y > thumb.y - geo.U)
+    tip = max(outer.exterior.coords, key=lambda p: p[1])[0]
+    # What lies behind the point where that line touches the thumb cluster, up to
+    # the straight side, cut off along the line. In front of it nothing changes.
+    foot = (nx * line, ny * line)
+    along = (-ny * 500.0, nx * 500.0)
+    away = (nx * 500.0, ny * 500.0)
+    beyond = Polygon([(foot[0] - along[0], foot[1] - along[1]), (foot[0] + along[0], foot[1] + along[1]),
+                      (foot[0] + along[0] + away[0], foot[1] + along[1] + away[1]),
+                      (foot[0] - along[0] + away[0], foot[1] - along[1] + away[1])])
+    strip = box(min(edge, tip), y0, max(edge, tip), touch).difference(beyond)
+    beside = box(x0 - 1, y0 - 1, edge, y1 + 1) if not left else box(edge, y0 - 1, x1 + 1, y1 + 1)
+    return unary_union([outer.difference(beside), strip])
+
+
 # Wordmark, engraved in the satellite's roof over the VGA bay. Each letter is
 # drawn as the path of a round cutter, in units of the cap height with y down:
 # straight-sided capitals on half-round ends, like the case's own corners.
@@ -578,8 +616,9 @@ def wordmark(side: str) -> list[Polygon]:
     return letters
 
 
-def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
-    """Case-plan layers. ``floor_access`` reads the button positions from the PCB (needs pcbnew)."""
+def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
+    """Case-plan layers of one of CASES. ``floor_access`` reads the button positions from the PCB (needs pcbnew)."""
+    side, compact = half_of(name), name == COMPACT
     outline, _, _ = plate(side)
     # Cavity: PCB + clearance, and the daughterboard bay behind the keys. Inside
     # corners no tighter than a 3 mm end mill.
@@ -591,7 +630,7 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     # profile (no concave radius under OUTSIDE_R) instead of following every pocket.
     trackpad = []
     main = side == geo.MAIN_SIDE
-    if main:
+    if main and not compact:
         # The pad's plate sits in a counterbore flush with the top, its rim on a
         # ledge; the pad hangs into a well that opens into the tab cavity.
         trackpad = [BAY.counterbore(side), BAY.hollow(side)]
@@ -609,6 +648,8 @@ def case(side: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     outer = outer.intersection(box(ox0 - 1, face, ox1 + 1, oy1 + 1))
     if main:
         outer = _straight_back(outer, side)
+    if compact:
+        outer = _compact_side(outer, side)
     outer = outer.buffer(-CORNER_R, join_style="round").buffer(CORNER_R, join_style="round")
     # Ports through the back face: DE-15 shell cutout, 4-40 screwlocks 24.99 mm
     # apart, and the USB-C opening on the main half.
@@ -768,6 +809,7 @@ def write_all() -> list[Path]:
         out.append(_dxf(OUT / f"foam-palm-rest-{side}.dxf", {"OUTLINE": [palm_rest(side)["COVER"]]}))
         out.append(_dxf(OUT / f"case-plan-{side}.dxf", case(side)))
         out.append(write_plate_pcb(side))
+    out.append(_dxf(OUT / f"case-plan-{COMPACT}.dxf", case(COMPACT)))  # everything else is the main half's
     for name, plan, _ in trackpad_plates():
         out.append(_dxf(OUT / PAD_PLATES / f"{name}.dxf", {"OUTLINE": [plan]}))
     return out

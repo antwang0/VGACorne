@@ -185,7 +185,7 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 
 ## Case (CNC aluminium)
 
-`case-plan-*.dxf` layers:
+`case-plan-*.dxf` layers (`-right-compact` has no `TRACKPAD*` or `CABLE_SLOT`):
 
 | Layer | Meaning |
 |---|---|
@@ -217,7 +217,8 @@ and the lower tab pockets. The frame carries the edge around the keys, the
 upper tab pockets and the **1.5 mm roof** (`ROOF`), which covers the VGA bay,
 the tab and the USB-C ear. Eight M2.5 screws per half come up from below through
 the wall thickness, clear of the gasket pockets. The left half is about
-150 × 116 mm. The right half is 202 × 116 mm, whichever trackpad you fit.
+150 × 116 mm. The right half is 202 × 116 mm, whichever trackpad you fit, or
+167 × 116 mm in the [compact case](#compact-right-case-no-trackpad) without one.
 
 Milling:
 
@@ -240,6 +241,34 @@ Milling:
   bend inside that.
 - **Webs:** at least 1.5 mm everywhere in the back face: 1.6 mm between each
   jackscrew slot and the D cutout, 1.76 mm under the USB-C opening.
+
+### Compact right case (no trackpad)
+
+![The keyboard with the compact right case, rendered](img/render-top-compact.jpg)
+
+If you don't want a trackpad or a [clip-in module](modules.md), print or order
+`case-right-compact-{tray,frame}` in place of `case-right-{tray,frame}`.
+Nothing has been built yet, in either shape.
+
+| | Compact | With the trackpad bay | Left half |
+|---|---|---|---|
+| Size | 167 × 116 mm | 202 × 116 mm | 150 × 116 mm |
+| Aluminium | about 350 g | about 345 g | about 280 g |
+
+- **The same inside:** main board, plate, foams, gaskets, screws, spring fingers
+  and firmware don't change, and neither do the palm rests. J5 stays empty; QMK
+  looks there once a second and finds nothing.
+- **Different:** the tray and frame, no trackpad foam, four feet instead of five, and its own
+  [tent wedges](#tent-wedges) (`tent-right-compact-*`), which are 9 mm lower at
+  the inner end at 15°.
+- **Why it isn't as narrow as the left half:** the board has a tongue for the
+  trackpad's connector, 20 mm long. The inner side runs straight past it, 3 mm from
+  the cavity, then follows the tilted thumb key's edge down to the front
+  (`mechanical._compact_side`).
+- **Why it isn't lighter:** its inner corners are solid, where the other tray has a
+  pocket. That saves a milling step and leaves room for two of the eight screws on that side.
+- **You can change your mind:** move the board and plate into the other case. The case
+  is all you'd have to buy or print again.
 
 ### VGA daughterboard
 
@@ -431,7 +460,8 @@ reaches the back face behind column 4, beside the DE-15.
 ![3D case, right half: frame above, tray below](../hardware/mechanical/case-right.svg)
 
 `generate.py case` (`vgacorne/case3d.py`, needs build123d) extrudes the
-case-plan layers into a tray and a frame per half, in two builds. Everything is
+case-plan layers into a tray and a frame per half, in two builds, and the same again
+for the [compact right case](#compact-right-case-no-trackpad) (`<side>` is `right-compact`). Everything is
 in `hardware/mechanical/`. The outlines are true lines and arcs, within 0.05 mm
 of the 2D plan.
 
@@ -496,7 +526,9 @@ of the 2D plan.
   - The [printable palm rests](#palm-rests) use them.
 - **Weight**, in 6061: about 280 g for the left half and 345 g for the right
   (the `tapped` build). The tray's pocket under the trackpad saves 71 g there.
-- **Fit check:** `generate.py case` and `check` build what goes inside as solids
+  The compact right one is about 350 g.
+- **Fit check:** `generate.py case` and `check` fail if a wall is under 3 mm away from
+  the back face. They also build what goes inside as solids
   and fail if any runs into the tray or frame:
   - the PCB, every part under it (from the board file) and the standoff screw heads;
   - the plate with its tabs;
@@ -591,14 +623,15 @@ Not modelled; tell the machinist or add them later:
 `generate.py case` also writes a printable wedge per half for 5, 10 and 15° of
 tent (`tent-wedges/tent-<side>-<angle>.{step,stl}`, from `vgacorne/tent.py`).
 Each follows the case's outline, so the case looks like it carries on down to
-the desk. The same wedge fits the aluminium and the printed case. None has been
-printed yet.
+the desk. The same wedge fits the aluminium and the printed case, but the compact right
+case needs its own: `tent-right-compact-<angle>`. None has been printed yet.
 
 | | Flat | 5° | 10° | 15° |
 |---|---|---|---|---|
 | Home row above the desk, index finger (aluminium) | 31 mm | 41 mm | 48 mm | 56 mm |
 | The same, printed case | 33 mm | 43 mm | 50 mm | 58 mm |
 | Wedge at its inner end, left / right half | – | 15 / 19 mm | 28 / 37 mm | 41 / 55 mm |
+| The same, compact right case | – | 16 mm | 31 mm | 46 mm |
 | Plastic for the pair, at most (PLA) | – | 135 g | 190 g | 245 g |
 
 - **Print it** with the flat side that meets the tray on the bed, without
@@ -623,7 +656,8 @@ Also from `generate.py case`: a printable palm rest per half
 (`palm-rests/palm-rest-<side>-<flat|5|10|15>.{step,stl}`, from
 `vgacorne/palm.py`). It follows the case's front edge from the outer corner to
 the thumb cluster, 0.8 mm away, and ends 133 mm from the home row, so the heel of
-the hand lies on it and the wrist doesn't. None has been printed yet.
+the hand lies on it and the wrist doesn't. The right one fits the compact case too.
+None has been printed yet.
 
 - **On a wedge (5, 10, 15°):** two lobes reach through the wedge's slots to the
   M3 threads, so the rest tilts with the half. Use the one with the wedge's
@@ -653,7 +687,8 @@ half. It is the camera world's standard thread, shared by tripods, ball heads,
 Arca-Swiss quick-release plates, desk clamps and arms.
 
 - **Sockets:** front to back, in a column gap near the half's centre of mass
-  (about 5 mm from it on the left half and 15 mm on the right, by estimate).
+  (about 5 mm from it on the left half and 15 mm on the right, by estimate; a
+  little more with the compact case).
   They are 38.6 mm apart on the left half and 38.2 mm on the right.
 - **One socket** takes any single-screw tripod head.
 - **Both sockets** take a two-screw Arca-Swiss plate, which stops the half

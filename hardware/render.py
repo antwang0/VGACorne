@@ -343,9 +343,10 @@ def stl_mesh(name: str, path: Path, xy) -> bpy.types.Mesh:
 
 
 class Half:
-    def __init__(self, side: str, mats):
-        self.side, self.mats = side, mats
-        self.layers = mech.case(side, floor_access=False)
+    def __init__(self, case: str, mats):
+        self.case, self.side, self.mats = case, mech.half_of(case), mats  # case: one of mech.CASES
+        side = self.side
+        self.layers = mech.case(case, floor_access=False)
         self.outer = self.layers["OUTER_WALL"][0]
         minx, miny, maxx, maxy = self.outer.bounds
         self.c = ((minx + maxx) / 2, (miny + maxy) / 2)
@@ -382,7 +383,7 @@ class Half:
         m, xy, root = self.mats, self.xy, self.root
         opening = mech.plate_outline(self.side).buffer(mech.WALL_CLEARANCE, join_style="round")
         for part in ("tray", "frame"):
-            mesh_object(f"{self.side}_{part}", stl_mesh(f"{self.side}_{part}", CASE_DIR / f"case-{self.side}-{part}.stl", xy),
+            mesh_object(f"{self.side}_{part}", stl_mesh(f"{self.side}_{part}", CASE_DIR / f"case-{self.case}-{part}.stl", xy),
                         m["case"], root)
         slab(f"{self.side}_cavity", opening.buffer(0.3), ST.floor, ST.plate_bottom - 0.5, 0.0, xy, m["cavity"], root)
 
@@ -694,12 +695,12 @@ def setup_render(samples: int, cpu: bool) -> None:
     scene.render.image_settings.quality = 90
 
 
-def build() -> tuple[Half, Half]:
+def build(compact: bool) -> tuple[Half, Half]:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = materials()
     halves = []
     for side in ("left", "right"):
-        h = Half(side, mats)
+        h = Half(mech.COMPACT if compact and side == geo.MAIN_SIDE else side, mats)
         h.build()
         halves.append(h)
     left, right = halves
@@ -719,6 +720,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("views", nargs="*", choices=[[], "hero", "top", "port", "bay"], help="default: the first three")
     ap.add_argument("--module", choices=MODULES, help="a clip-in module in the trackpad's bay (docs/modules.md)")
+    ap.add_argument("--compact", action="store_true",
+                    help="the main half in its compact case, without a trackpad: writes render-<view>-compact.jpg")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--scale", type=float, default=1.0, help="resolution scale")
     ap.add_argument("--out", type=Path, default=OUT, help="output directory")
@@ -726,6 +729,8 @@ def main() -> None:
     ap.add_argument("--cpu", action="store_true", help="render on the CPU")
     ap.add_argument("--case", type=Path, help="case STLs to use (default: mesh the CAD now)")
     args = ap.parse_args()
+    if args.compact and ("bay" in args.views or args.module):
+        ap.error("the compact case has no bay")
 
     global CASE_DIR, MODULE
     MODULE = args.module
@@ -740,7 +745,7 @@ def main() -> None:
 
 def render(args: argparse.Namespace) -> None:
 
-    left, right = build()
+    left, right = build(args.compact)
     setup_render(args.samples, args.cpu)
     scene = bpy.context.scene
     cams = views(left, right)
@@ -754,7 +759,7 @@ def render(args: argparse.Namespace) -> None:
         cam, (w, h) = cams[name]
         scene.camera = cam
         scene.render.resolution_x, scene.render.resolution_y = round(w * args.scale), round(h * args.scale)
-        path = args.out / f"render-{name}.jpg"
+        path = args.out / f"render-{name}{'-compact' if args.compact else ''}.jpg"
         scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)
         print(f"  wrote {path}")
