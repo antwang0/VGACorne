@@ -137,8 +137,8 @@ qmk/keyboards/vgacorne/
                      learned bottom-out spans
   trackpad_thread.c/.h  the trackpad or the trackball module, read in a thread of its own
   pmw3610.c/.h       the trackball's sensor, on the trackpad's three wires
-  display.c/.h       the display: a 1.09" OLED behind the trackpad, on the same bus, or in the compact case,
-                     on the trackpad's three wires, a nice!view or a 0.91" OLED
+  display.c/.h       the display in the compact case, on the trackpad's three wires: a nice!view or a 0.91" OLED
+  corner.c/.h        the display behind the trackpad, a 1.09" OLED: a port and a thread of its own
   screen.c/.h        the picture on it
   status_led.c/.h    what the module's LED shows
   vgacorne.c         glue: early pin setup, QMK's hooks, bring-up console output

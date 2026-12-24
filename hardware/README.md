@@ -50,7 +50,7 @@ because they're read back from the schematics.
 - the clip-in modules' boards: every signal from J5 through the dock's pins and the module's
   pads to the TPS65 or the ball's sensor, and holes and outlines where the printed parts have them
 - the two display boards: every signal from J5 round the cable's turn to the pins of either display in the compact case, and
-  from the expansion pads through the lead and round the tail's turn to the panel behind the trackpad; their
+  from the F446 through the module's pads, the lead and the tail's turn to the panel behind the trackpad; their
   outlines and screws against the case, and no signal under them where they lie on the tray's bare metal
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
@@ -171,7 +171,7 @@ parts not listed fall back to a turn by package (SOT-23 180, SOIC/TSSOP/QFP
 270, anything else 0). Bottom parts get JLC's bottom-side angle, 180 minus
 KiCad's, before the correction. Still look over the hall sensors, the LQFP,
 the USB-C socket J1, the FFC connector J5 (and J1/J2 on the Cirque adapter: J2's correction is
-taken over from J5's), J1 and J2 on the clip-in modules' boards, J1 on the compact case's display board, their JST-SH sockets (`C160405`, also taken over), J1 and J2 on the board behind the trackpad (`C160404`, `C262563`: taken over from their six-pin versions), the encoder ENC1 and the modules'
+taken over from J5's), J1 and J2 on the clip-in modules' boards, J1 on the compact case's display board, their JST-SH sockets (`C160405`, also taken over), J1 and J2 on the board behind the trackpad (J2, `C324724`, has no correction yet: its mouth faces J1), the encoder ENC1 and the modules'
 LED D1 (anode towards the pin-1 edge) in JLC's placement preview
 before paying.
 
@@ -216,7 +216,7 @@ constants at the top of the script.
 | `vgacorne/corner.py` | the display behind the trackpad ([guide](../docs/display.md)): the panel, its board's outline, the window, the lead and the case's corner |
 | `vgacorne/display.py` | the compact case's display: both displays' dimensions, its board's outline, the window and the cable's turn |
 | `vgacorne/maze.py` | the router for the clip-in modules' and the displays' boards |
-| `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff, pigtail-pad, display-pin and 16-pin FFC footprints |
+| `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff, pigtail-pad, display-pin, lead-pad and 14-pin FPC footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |
 | `vgacorne/panel.py` | the modules' assembly panel |

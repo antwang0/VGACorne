@@ -437,8 +437,8 @@ def display_board() -> bool:
 
 def corner_display_board() -> bool:
     """The board behind the trackpad (corner.py), from where things lie on the two boards and on
-    the maker's drawing: every wire of the lead, every conductor of the panel's tail as it turns
-    under the board, what the chip needs round it, and the board against the case."""
+    the maker's drawing: every wire of the lead from the F446's own pins on, every conductor of the
+    panel's tail as it turns under the board, what the chip needs round it, and the board against the case."""
     import pcbnew
     from shapely.geometry import LineString, Polygon, box
     from .corner import CORNER, LEAD
@@ -455,13 +455,13 @@ def corner_display_board() -> bool:
         return {p.GetNumber(): (*mm(p.GetPosition()), p.GetNetname().removeprefix("/")) for p in fp.Pads() if p.GetNumber()}
 
     bad, d, panel = [], CORNER, CORNER.panel
-    main = load("main")[1]
+    module = load("module_f446")[1]
     pcb, fps = load("display_corner")
-    # The lead: wire n is on J1's pin n and goes to the main PCB's n-th expansion pad
-    for i, (net, _) in enumerate(LEAD):
-        x, y, got = pads(main[f"TP{16 + i}"])["1"]
-        if got != net or main[f"TP{16 + i}"].GetLayer() != pcbnew.B_Cu or math.dist((x, y), d.pads()[i]) > 0.05:
-            bad.append(f"the main PCB's TP{16 + i} isn't {net} at {d.pads()[i]}")
+    # The lead: wire n joins pad n on the module to J1's pin n
+    for i, net in enumerate(LEAD):
+        x, y, got = pads(module["J2"])[str(i + 1)]
+        if got != net or module["J2"].GetLayer() != pcbnew.F_Cu or math.dist((x, y), d.pads()[i]) > 0.05:
+            bad.append(f"the F446 module's J2 pad {i + 1} isn't {net} at {d.pads()[i]}")
         if pads(fps["J1"])[str(i + 1)][2] != net:
             bad.append(f"J1's pin {i + 1} is {pads(fps['J1'])[str(i + 1)][2]}, not {net}")
     # The tail. Seen from the front, upright, the panel's pin 1 is at the left of its lower end.
@@ -473,19 +473,22 @@ def corner_display_board() -> bool:
     signals = {n: p for n, p in pads(j2).items() if n != "MP"}
     if min(p[0] for p in signals.values()) < min(p[0] for n, p in pads(j2).items()) or len(signals) != len(panel.pins):
         bad.append("J2's mouth isn't towards the tail")
-    # SSD1312, in I2C: what each pin has to be on (SA0 = DC high is address 0x3D, see display.c)
-    must = {"VBAT": "+3V3", "VDD": "+3V3", "IM1": "+3V3", "DC": "+3V3", "CS": "GND", "VSS": "GND", "SCL": "I2C_SCL", "SDA": "I2C_SDA"}
+    # What each of the panel's pins ends on: the F446's pins of SPI2 (RM0390: PB13 SCK, PB15 MOSI), at 3.3 V
+    gpio = {"33": "PB12", "34": "PB13", "35": "PB14", "36": "PB15"}    # its data sheet's LQFP64
+    mcu = {p[2]: gpio.get(n, f"the F446's pin {n}") for n, p in pads(module["U1"]).items() if p[2] in LEAD and p[2] not in ("GND", "+3V3")}
+    must = {"VDD": "+3V3", "VSS": "GND", "SCLK": "PB13", "SDIN": "PB15", "CS": "PB12", "DC": "PB14"}
     net_of = {}
     for i, pin in enumerate(panel.pins):
         x, y, net = min(signals.values(), key=lambda p: abs(p[1] - d.pin(i)))
         net_of[pin] = net
         if abs(y - d.pin(i)) > 0.05:
             bad.append(f"the panel's {pin} meets no pin")
-        elif net != must.get(pin, net) or (pin not in must and net in ("GND", "+3V3", "I2C_SDA", "I2C_SCL")):
-            bad.append(f"the panel's {pin} meets {net}")
+        elif mcu.get(net, net) != must.get(pin, net) or (pin not in must and net in LEAD):
+            bad.append(f"the panel's {pin} meets {mcu.get(net, net)}")
     parts = {frozenset(p[2] for p in pads(fp).values()): fp.GetValue() for ref, fp in fps.items() if ref[0] in "RC"}
-    for a, b, value in (("C1P", "C1N", "1u"), ("C2P", "C2N", "1u"), ("VPP", "VSS", "4.7u"), ("VCOMH", "VSS", "4.7u"),
-                        ("IREF", "VSS", "560k"), ("RES", "VSS", "1u"), ("RES", "VDD", "47k")):
+    for a, b, value in (("C1P", "C1N", "1u"), ("C2P", "C2N", "1u"), ("VCC", "VSS", "4.7u"), ("VCOMH", "VSS", "4.7u"),
+                        ("IREF", "VSS", "560k"), ("RES", "VSS", "1u"), ("RES", "VDD", "47k"),
+                        ("DC", "VSS", "4.7k"), ("CS", "VDD", "47k")):    # how the firmware finds it; quiet until it does
         if parts.get(frozenset((net_of[a], net_of[b]))) != value:
             bad.append(f"no {value} between the panel's {a} and {b}")
     # The board as cut, and its screws, are the case's
@@ -516,7 +519,7 @@ def corner_display_board() -> bool:
             bad.append(f"{ref} sits on the tray's metal")
         if ref != "J2" and body.intersects(d.tail_room()):
             bad.append(f"{ref} is in the tail's way")
-    print("  corner display board: " + ("main PCB's pads to every pin of the panel's tail, fits the case" if not bad
+    print("  corner display board: " + ("the F446's pins to every pin of the panel's tail, fits the case" if not bad
                                           else "WRONG " + "; ".join(bad[:4])))
     return not bad
 

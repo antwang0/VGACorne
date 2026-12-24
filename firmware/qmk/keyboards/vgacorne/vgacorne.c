@@ -8,8 +8,9 @@
 #include "he_config.h"
 #include "he_matrix.h"
 #include "status_led.h"
+#include "corner.h"
+#include "display.h"
 #ifdef POINTING_DEVICE_ENABLE
-#    include "display.h"
 #    include "trackpad_thread.h"
 #endif
 
@@ -34,17 +35,17 @@ void keyboard_pre_init_kb(void) {
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_setup();
 #endif
+    corner_setup();
     keyboard_pre_init_user();
 }
 
-#ifdef POINTING_DEVICE_ENABLE
 // ---------------------------------------------------------------------------
-// The display, if there is one: screen.h has what it shows
+// The display, if there is one (display.c, corner.c): screen.h has what it shows
 // ---------------------------------------------------------------------------
 
-#    ifndef DISPLAY_OFF_MS
-#        define DISPLAY_OFF_MS 60000 // an OLED's dots age while they are lit: dark this long after the last key
-#    endif
+#ifndef DISPLAY_OFF_MS
+#    define DISPLAY_OFF_MS 60000 // an OLED's dots age while they are lit: dark this long after the last key
+#endif
 
 static keypos_t last_key = {.row = 0xFF}; // the last one pressed
 
@@ -84,7 +85,7 @@ static void update_display(bool asleep) {
     static uint32_t looked_at;
     static keypos_t problem;
     static uint8_t  problem_kind;
-    if (display_found() == DISPLAY_NONE || (!asleep && timer_elapsed(last) < 50)) return;
+    if ((display_found() == DISPLAY_NONE && !corner_found()) || (!asleep && timer_elapsed(last) < 50)) return;
     last = timer_read();
 
     screen_t s;
@@ -129,8 +130,8 @@ static void update_display(bool asleep) {
         }
     }
     display_show(&s);
+    corner_show(&s);
 }
-#endif
 
 void keyboard_post_init_kb(void) {
     he_config_load();
@@ -142,8 +143,8 @@ bool process_record_kb(uint16_t keycode, keyrecord_t *record) {
     if (!he_config_process(keycode, record)) return false;
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_key(keycode, record);
-    if (IS_KEYEVENT(record->event) && record->event.pressed) last_key = record->event.key;
 #endif
+    if (IS_KEYEVENT(record->event) && record->event.pressed) last_key = record->event.key;
     if (!process_record_user(keycode, record)) return false;
     if (keycode == HE_DBG) {
         if (record->event.pressed) {
@@ -168,8 +169,8 @@ void suspend_power_down_kb(void) {
 #endif
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_pause(true);
-    update_display(true);
 #endif
+    update_display(true);
     he_sleep();
     suspend_power_down_user();
 }
@@ -205,9 +206,9 @@ static void print_values(void) {
     static const char *const problems[] = {"", " AT A SUPPLY RAIL", " REST VALUE FAR FROM THE OTHERS", " NEVER KEPT STILL"};
     uprintf("HE: other half %s, last dropped: %s\n", he_remote_connected() ? "connected" : "absent",
             faults[he_link_fault()]);
+    if (corner_found()) uprintf("display: 1.09\" OLED behind the trackpad\n");
 #    ifdef POINTING_DEVICE_ENABLE
     const trackpad_stats_t pad = trackpad_thread_stats();
-    if (display_found() == DISPLAY_CORNER) uprintf("display: 1.09\" OLED behind the trackpad\n");
     if (pad.found == TRACKPAD_BALL) {
         uprintf("trackball: %lu reads, surface quality %u, shutter %u\n", (unsigned long)pad.reads, pad.squal, pad.shutter);
     } else if (pad.found == TRACKPAD_DISPLAY) {
@@ -236,8 +237,8 @@ void housekeeping_task_kb(void) {
 #ifdef POINTING_DEVICE_ENABLE
     trackpad_thread_pause(false);
     trackpad_thread_tap_clicks(he_config_tap_clicks());
-    update_display(false);
 #endif
+    update_display(false);
     he_config_task();
 #ifdef STATUS_LED_PIN
     update_status_led();

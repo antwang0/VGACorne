@@ -707,7 +707,7 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     if (display := DISPLAYS.get(name)) is not None:
         # In the tray: room for its cable, and M2.5 threads. The rest: in the frame with the window
         layers["DISPLAY_POCKET"] = ([DISPLAY.pocket()] if compact else
-                                    [CORNER.trough_outline(layers["TRACKPAD_POCKET"][0], inner_wall)])
+                                    CORNER.finer(layers["TRACKPAD_POCKET"][0], inner_wall))
         layers["DISPLAY_SCREWS"] = [Point(xy).buffer(1.25, 32) for xy in display.holes]
         layers["DISPLAY_HOLLOW"] = [display.hollow()]
         layers["DISPLAY_PANE"] = [display.recess()]

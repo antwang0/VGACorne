@@ -116,7 +116,8 @@ pigtail are out of reach once the plate and the tray are on.
 7. **Fit the frame.**
    - Right half: put the FFC into J5 first, and lead it up through the
      trackpad's opening as the frame goes on. With a [display](display.md), screw its board in
-     now, and check that it comes up. The one behind the trackpad needs its lead soldered to the main board before step 6.
+     now, and check that it comes up. The one behind the trackpad hangs on a lead
+     soldered to the processor module, which you can still reach from above.
    - Hold frame and tray together, turn them over and start all the M2.5
      screws before tightening any. The gaskets push back a little, but the
      seam should close all round by hand. If it doesn't, something is trapped.
@@ -218,7 +219,7 @@ The satellite has nine more on its underside, by the link connector:
 **Expansion pads.** Four larger pads in a row by the trackpad connector,
 2.54 mm apart: `SCL`, `SDA`, `3V3`, `GND`. They are the trackpad's I2C bus
 (400 kHz, 4.7 kΩ pull-ups on the board, 3.3 V only) for another
-sensor: solder wires on. The [display behind the trackpad](display.md#behind-the-trackpad) uses them, at 0x3D. (The compact case's plugs into J5 instead.) Whatever goes there shares the bus with the
+sensor: solder wires on. Nothing uses them so far: the [displays](display.md) are connected elsewhere. Whatever goes there shares the bus with the
 trackpad, so its address must differ, and it needs QMK: libhmk has no I2C
 devices.
 

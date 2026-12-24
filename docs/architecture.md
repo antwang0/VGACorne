@@ -398,6 +398,8 @@ chosen by which module you solder in:
 | `module_at32` | AT32F405RCT7 | high speed (internal PHY) | libhmk, 8 kHz polling | 12 MHz |
 | `module_f446` | STM32F446RET6 | full speed (PA11/PA12) | QMK (generic F446 board) or libhmk, 1 kHz | 8 MHz |
 
+The F446 module also has six pads for the [display behind the trackpad](display.md#behind-the-trackpad).
+
 ![AT32 module, top and underside](img/module_at32-top.png) ![](img/module_at32-bottom.png)
 
 QMK doesn't support the AT32F405: only the AT32F415 is in QMK `master` and
@@ -547,7 +549,7 @@ A host test runs the real matrix code against simulated sensors. VIA support and
 - **RGB.** Left out: it would use pins and power budget, and libhmk doesn't
   drive it.
 - **A display on the main board.** Left out for the same reasons. Either right case can
-  have [one on a board of its own](display.md) instead, with QMK: behind the trackpad on the expansion pads,
+  have [one on a board of its own](display.md) instead, with QMK: behind the trackpad on six pads of the F446 module,
   or in the compact case on J5.
 
 ## Open items

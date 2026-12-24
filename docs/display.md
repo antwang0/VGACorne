@@ -6,14 +6,15 @@ A small display in the right half that shows the layer, a key's travel and what 
 |---|---|---|
 | Case | the full one, with its trackpad or [clip-in module](modules.md) | the [compact one](mechanical.md#compact-right-case-no-trackpad), without either |
 | Display | 1.09" OLED, 128 × 64, lying down | nice!view or 0.91" OLED, upright |
-| Joins the main board at | the expansion pads: a cable soldered on | J5, the trackpad's connector |
+| Joins the keyboard at | six pads on the processor module: a lead soldered on | J5, the trackpad's connector |
 
 ![The display behind the trackpad, rendered](img/render-display-corner.jpg)
 
 **Nothing here has been built yet.** The boards pass their checks, the firmware draws on simulated displays, and the
 parts fit on paper. Try yours in a printed case before you order an aluminium frame for it.
 
-Either way the main board stays as it is, and the tray is the same with and without a display: only the frame differs.
+Either way the main board stays as it is, and the tray is the same with and without a display: only the frame differs. Both need QMK,
+so the [STM32F446 module](architecture.md#mcu-modules): the AT32 one has no pads for a display.
 
 ## What it shows
 
@@ -35,45 +36,54 @@ It is blank while the computer sleeps. The OLEDs also go dark a minute after the
 ## Behind the trackpad
 
 The display lies across the corner behind the trackpad, centred on it, 26 × 11 mm. The trackpad keeps its own connector and cable,
-and every pad and clip-in module fits as before.
+and every pad and clip-in module fits as before. You can add the display later: only the trackpad and the frame have to come off.
 
 ### What to order (trackpad)
 
 | Item | Qty | Notes |
 |---|---|---|
-| Longtech **LGO64128B-109**, a bare 1.09" OLED, 14 × 32 mm with a 16-pin tail | 1 | [the maker's page](https://longtech-display.com/product/1-09%E2%80%B3-64x128-monochrome-oled-display-lgo64128b-109/). **Buy this first:** see below |
+| BuyDisplay **ER-OLED1.09-2W**, a bare 1.09" OLED, 14 × 32 mm with a 14-pin tail | 1 | [its page](https://www.buydisplay.com/white-1-09-inch-graphic-oled-display-screen-128x64-ssd1312-controller): $2.18, in stock (December 2026). A spare costs little |
 | Display board, `fab/vgacorne-display-corner/` | 1 | 2-layer, **1.6 mm**, all parts on the underside. Have it assembled, or solder it with a fine tip: the finest pitch is 0.5 mm |
-| Lead, 4-pin JST-SH plug to bare wires, **100 mm** | 1 | sold for "Qwiic" and "STEMMA QT" sensors |
+| Processor module, `fab/vgacorne-module-f446/` | – | the keyboard's own, **from files of 24 December 2026 or later**: it has six pads in a column, marked `OLED` |
+| Lead, **6-pin JST-SH** plug (1.0 mm) to bare wires, **100 mm** | 1 | 28 AWG or thinner, on one end only. The way is 67 mm, so don't shorten it before it is laid |
 | Double-sided **foam tape, 1.0 mm** thick | 30 × 12 mm | holds the panel on the board. It has to be 1.0: it sets the height under the window |
 | M2.5 × 5 button-head screws (ISO 7380) | 2 | board to tray |
 | M2.5 × 4.0 heat-set inserts | 2 | printed case only, the same as the frame's |
 | Clear pane, **30.7 × 13.6 × 1.0 mm**, corners r 1.4 | 1 | cast acrylic, laser-cut. Plus clear glue: the rim it sits on is only 0.6 mm wide along the front and back, 1.8 mm at the ends |
 | Frame, `case-right-frame-display` | 1 | in place of `case-right-frame` |
 
-**The panel is the uncertain part.** Longtech is the only maker found whose version speaks I2C, the trackpad's two-wire bus, which is all
-that is free. It shows no price, and no shop was found that sells single pieces (December 2026): ask for a sample, and for the
-data sheet that goes with it. Two things look the same and don't work:
+**Look-alikes.** The panel is sold under other names too, but the case leaves only 0.4 mm round this one, and its pin order is the board's:
 
-- **[BuyDisplay's ER-OLED1.09-2W](https://www.buydisplay.com/white-1-09-inch-graphic-oled-display-screen-128x64-ssd1312-controller)** and similar
-  panels, about $2: SPI only, with another pin order.
-- **Ready-made boards with four pins**, about $2.30: these do speak I2C, but they don't state their size, and this corner has 0.4 mm to
-  spare round the bare panel.
+- Others have 15 or 16 pins, or another order.
+- Ready-made boards with four or seven pins are too big.
+- The same shop's ER-OLED1.09-1 has another chip (CH1115), which this firmware doesn't drive.
 
 ### Building it (trackpad)
 
-If you think you might want this one day, **solder the lead on when you build the keyboard** (step 3): later you'd have to take the right half
-out of its tray for it.
+The names of the lead's wires are printed on the display board, beside J1. Its other end goes to the processor module in the same order:
+
+| J1, and pad on the module | Name | Pin of the F446 |
+|---|---|---|
+| 1, at the back | `SDI` | PB15 |
+| 2 | `DC` | PB14 |
+| 3 | `SCK` | PB13 |
+| 4 | `CS` | PB12 |
+| 5 | `3V3` | |
+| 6, at the front | `GND` | |
+
+![The bare processor module from above: the six pads are at its front right corner, 1 at the back](img/module_f446-display-pads.png)
 
 1. **Panel to board.** Lay the board parts up and push the panel's tail into J2, its bare contacts towards the board, then
    close the latch. Turn the board over and fold the panel round onto it, glass up. Stick it down with the foam tape, its back edge and its end
    without the tail flush with the board's edges. The tail makes one loose turn at the other end: don't crease it.
-2. **Check with a meter:** no short between `3V3` and `GND` at J1. The names of its four pins are on the board.
-3. **Lead to main board.** Solder the bare ends to the four expansion pads on the main board's underside, by their names: `GND` black,
-   `3V3` red, `SDA` blue, `SCL` yellow. Check the colours against the plug, pin 1 to 4, because some sellers mix them up.
-   Leave the wires flat, pointing to the trackpad's side.
-4. **Try it on the bench.** Plug the lead into J1 and connect USB. The display should come up within two seconds.
-5. **Into the tray.** Unplug the lead. Lower the right half in with it lying in the trough that runs from the
-   pads to the corner, and plug it in again. Lay what is left over in the pocket under the display's board. Then the two screws.
+2. **Check with a meter:** no short between `3V3` and `GND` at J1.
+3. **Lead to module.** The pads are on top of the module, at its front right corner, `1` at the back. With the trackpad and the frame off you can reach them
+   from above. Go by the plug's pins, not by the colours: sellers don't agree on those. Plug the lead into J1 and measure from
+   each bare end to the board. Tin the wires, cut the bare part to 1.5 mm, and lay each on its pad from the processor's side.
+4. **Try it on the bench.** Measure once more between `3V3` and `GND` before you connect USB. The display should come up within two seconds.
+5. **Lay the lead.** Unplug it at J1. From the pads it goes to the back at the right of the processor, along the module's back edge to the left,
+   down past the main board's edge and through the tray's trough into the corner. Tape it down on the module, no more than two wires on
+   top of each other: the frame and the trackpad sit close above it. Plug it in again, and fold what is left over into the pocket under the display's board. Then the two screws.
 6. **Fit the frame,** and only then the pane: blow the dust out first. It ends flush with the case. Then the trackpad, as always.
 
 The frame comes off again without unplugging anything but the trackpad.
@@ -82,11 +92,11 @@ The frame comes off again without unplugging anything but the trackpad.
 
 | | |
 |---|---|
-| Nothing at all | 3.3 V between `3V3` and `GND` at J1? `SDA` and `SCL` the right way round? Is the tail in J2 as far as it goes, contacts towards the board? With the console on, `HE_DBG` prints a line for the display once it is found |
-| Found, but dark | about 7.5 V across C4? The panel makes it itself, only while it is lit |
-| The trackpad stopped working too | something holds the bus down. Unplug the lead: the pad should be back within a second |
+| Nothing at all | 3.3 V between `3V3` and `GND` at J1? Are the wires in the right order at both ends? About 4.7 kΩ between `DC` and `GND` with the keyboard off? That resistor tells the firmware that a display is there; with the console on, `HE_DBG` prints a line once it is found |
+| Found, but dark | Is the tail in J2 as far as it goes, contacts towards the board? About 7.5 V across C4? The panel makes it itself, only while it is lit. The firmware can't tell: the panel never answers |
+| Snow, or a shifted picture | a bad joint at `SCK` or `SDI`. It is put right within four seconds if it was only a disturbance |
 | Goes dark after a while | a minute after the last key, or while the computer sleeps: that is meant |
-| Mirrored or upside down | which way up it is can't be told from the maker's drawings. Set `CORNER_COLUMNS` and `CORNER_LINES` in `config.h`; `display.c` says which does what |
+| Mirrored or upside down | the shop's example and its drawing disagree about the lines; the firmware goes by the example. Set `CORNER_LINES` to 0xC8 in `config.h`, or `CORNER_COLUMNS` to 0xA0: `corner.c` says which does what |
 | Too bright or too dim | `CORNER_CONTRAST`, 0x60 of 0xFF. Dimmer lasts longer |
 
 ## In the compact case
@@ -161,15 +171,16 @@ quote with and without: it adds a hollow from below, and a recess and the window
 
 ## In the firmware
 
-`display.c` drives whichever is there from the trackpad's thread, `screen.c` draws the picture.
+`screen.c` draws the picture. `corner.c` sends it to the display behind the trackpad, `display.c` to the one in the compact case, from the trackpad's thread.
 
-**Behind the trackpad,** the OLED shares the I2C bus with whatever is in the bay: the trackpad is at 0x74, the OLED at 0x3D.
+**Behind the trackpad,** the OLED has a port of its own, SPI2 at 5.6 MHz, and a thread of its own. The trackpad doesn't notice it.
 
-- **Taking turns:** the pad has data every 10 ms or so and is read at once. The thread then lets it rest for 5 ms, and sends the display a piece of the
-  picture in that time: 16 columns, 3 ms. So the pad doesn't lose a reading, and a new layer still shows within 0.05 s.
-- **With the trackball,** which uses the two wires in its own way, the pins go to the I2C driver for each piece and back again.
-  The test listens in on the ball's traffic as the OLED would: none of it looks like the OLED's address.
-- **Coming and going:** the thread looks for the display once a second until it is there. If it stops answering, the trackpad works on.
+- **Finding it:** the panel can't answer, so its board has a resistor from D/C to ground, stronger than the processor's pull-up. The
+  thread looks once a second. Without a display that is all it does.
+- **In small pieces:** 16 columns at a time by DMA, beside the key scan, 0.2 ms each with 2 ms of rest. A new layer shows within
+  about 20 ms.
+- **Putting itself right:** the settings and the whole picture are sent again every four seconds or so, even if nothing changes, because
+  a disturbance on the wires would otherwise stay in the picture.
 
 **In the compact case,** the trackpad's three wires do another job for each display:
 
@@ -202,8 +213,8 @@ To change it:
 |---|---|
 | `hardware/vgacorne/corner.py` | behind the trackpad: the panel's dimensions and pins, the board's outline, the window, the case's corner, and `problems()`, which checks them against each other |
 | `hardware/vgacorne/display.py` | the same for the compact case's two displays |
-| `hardware/vgacorne/circuits.py`, `pcb.py` | `display_corner` and `display`: the boards, placed and routed by `generate.py pcbs` |
+| `hardware/vgacorne/circuits.py`, `pcb.py` | `display_corner` and `display`: the boards, placed and routed by `generate.py pcbs`. `module_f446` has the six pads |
 | `hardware/vgacorne/case3d.py` | the frames with a window, the trays' pockets and threads, and the fit check with each display in place |
 
 Another display in the compact case needs a `Module` in `display.py`, a row of holes on the board and a driver in `display.c`. Behind the trackpad it needs a
-`Panel` in `corner.py`, its pins in `NETS`, and I2C: anything else would need more wires than are free.
+`Panel` in `corner.py`, its pins in `NETS`, and SPI with a clock, data, select and D/C: those are the wires there are.

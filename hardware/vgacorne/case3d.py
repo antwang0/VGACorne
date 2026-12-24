@@ -602,7 +602,10 @@ def contents(side: str, trackpad: bool) -> dict[str, Part]:
         out[f"parts under the PCB ({depth:g} mm)"] = body(
             [p for p, d in under if d == depth], ST.pcb_bottom - depth, ST.pcb_bottom)
     if main:
-        out["MCU module"] = body(geo.module_rect(side), pcb_top, ST.module_top)
+        # Its parts stay clear of the display's pads, where a lead may be soldered on
+        rect, pads = geo.module_rect(side), unary_union([Point(p) for p in CORNER.pads()]).envelope.buffer(0.8)
+        out["MCU module"] = body(rect, pcb_top, pcb_top + ST.module_stack + ST.module_pcb)
+        out["MCU module's parts"] = body(rect.difference(pads), pcb_top + ST.module_stack + ST.module_pcb, ST.module_top)
     if trackpad:
         # Every pad the bay is meant to take, whichever one is chosen.
         under_plate = TOP - BAY.plate_t
@@ -644,23 +647,17 @@ def corner_contents() -> dict[str, Part]:
     d, p, top = CORNER, CORNER.panel, SEAM + CORNER.pcb
     back = top + d.tape
     j1, j2 = d.connectors()
-    x0, _, x1, _ = d.trough
-    pads = unary_union([Point(xy) for xy in d.pads()]).envelope.buffer(1.2)
     return {
         "display board": body(d.outline(), SEAM, top),
         "display": body(d.panel_outline().buffer(p.tolerance / 2, join_style="mitre"), back, back + p.height),
         "display's tape": body(d.panel_outline().intersection(d.outline()), top, back),
-        # Its tail: past the end of the glass, and flat under the board
-        "display's tail": body(d.turn_room(), SEAM - FFC_SLOT - 1.0, back + p.glass + 0.3),
-        "display's tail under the board": body(d.tail_room().difference(d.turn_room()), SEAM - FFC_SLOT - 1.0, SEAM),
+        **{f"display's {what}": body(room, z0, z1) for what, (room, z0, z1) in d.tail_rooms(ST).items()},
         "display board's connector for the lead": body(j1, SEAM - d.j1_size[2], SEAM),
-        "display board's connector": body(j2, SEAM - FFC_H, SEAM),
+        "display board's connector": body(j2, SEAM - d.j2.height, SEAM),
         "display board's other parts": body(d.parts_room(), SEAM - d.parts_h, SEAM),
         "display board's screws": body([Point(xy).buffer(d.head[0] / 2, 32) for xy in d.holes], top, top + d.head[1]),
-        # The lead: its plug, down the trough, and over the case foam to the pads under the main PCB
-        "display's lead, at its plug": body(d.lead_room(), ST.floor + 0.1, SEAM),
-        "display's lead": body(d.lead_way(), ST.floor + 0.1, ST.floor + 0.1 + 2 * d.lead[1] + 0.3),
-        "display's lead at the pads": body(pads, ST.floor + ST.case_foam + ST.foam_gap - d.lead[1], ST.floor + ST.case_foam + ST.foam_gap),
+        # The lead: from its plug through the trough, up past the main PCB's edge and over the MCU module
+        **{f"display's lead, {where}": body(room, z0, z1) for where, (room, z0, z1) in d.lead_rooms(ST).items()},
         "window pane": body(d.pane_outline(), TOP - d.pane, TOP),
     }
 

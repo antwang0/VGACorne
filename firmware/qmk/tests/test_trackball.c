@@ -9,7 +9,6 @@
 #include "hal.h"
 #include "pointing_device.h"
 #include "drivers/sensors/azoteq_iqs5xx.h"
-#include "display.h"
 #include "pmw3610.h"
 #include "trackpad_thread.h"
 
@@ -137,34 +136,11 @@ static void sensor(void) {
     ball.clk = clk;
 }
 
-// --- a display in the corner, on the same bus ------------------------------------
-// It listens all the time: the data line falling while the clock is high starts a
-// transfer, and the byte after that is an address. Its own is 0x3D.
-static struct {
-    bool     fitted, scl, sda, listening, on;
-    uint8_t  shift, bits;
-    int      starts, pieces;
-} oled = {.scl = true, .sda = true};
-static void overhear(void) {
-    const bool scl = line(SCL), sda = line(SDA);
-    if (scl && oled.scl && sda != oled.sda) {
-        oled.listening = !sda, oled.bits = 0, oled.starts += !sda;
-    } else if (scl && !oled.scl && oled.listening) {
-        oled.shift = oled.shift << 1 | sda;
-        if (++oled.bits == 8) {
-            FAULT(oled.shift >> 1 == 0x3D, "FAIL: the display takes the ball's traffic for its own");
-            oled.listening = false;
-        }
-    }
-    oled.scl = scl, oled.sda = sda;
-}
-static void wires(void) { sensor(), overhear(); }
-
 // --- QMK and ChibiOS -----------------------------------------------------------
 static bool stopped = true; // the I2C driver
 I2CDriver   I2CD1;
 void        i2cStop(I2CDriver *d) { (void)d, stopped = true; }
-static void mode(pin_t p, enum mode m) { mcu[p].mode = m, wires(); }
+static void mode(pin_t p, enum mode m) { mcu[p].mode = m, sensor(); }
 void        gpio_set_pin_input(pin_t p) { mode(p, IN_FLOATING); }
 void        gpio_set_pin_input_low(pin_t p) { mode(p, IN_DOWN); }
 void        gpio_set_pin_input_high(pin_t p) { mode(p, IN_UP); }
@@ -172,7 +148,7 @@ void        gpio_set_pin_output(pin_t p) {
     if (p == SCL || p == SDA) FAULT(!stopped, "FAIL: a bus pin taken from the running I2C driver");
     mode(p, OUT);
 }
-void gpio_write_pin(pin_t p, int level) { mcu[p].level = level, wires(); }
+void gpio_write_pin(pin_t p, int level) { mcu[p].level = level, sensor(); }
 void gpio_write_pin_high(pin_t p) { gpio_write_pin(p, 1); }
 void gpio_write_pin_low(pin_t p) { gpio_write_pin(p, 0); }
 int  gpio_read_pin(pin_t p) { return line(p); }
@@ -215,13 +191,9 @@ static bool init_pad(void) {
     wait_ms(100);
     return traffic();
 }
-i2c_status_t i2c_transmit(uint8_t a, const uint8_t *d, uint16_t n, uint16_t t) { // for a display: see test_display.c
-    (void)t, traffic();
-    if (!oled.fitted || a != 0x7A) return I2C_STATUS_TIMEOUT;
-    now_us += (n + 1) * 25; // the thread sleeps
-    oled.pieces += d[0] == 0x40;
-    if (d[0] == 0 && d[n - 1] == 0xAF) oled.on = true;
-    return I2C_STATUS_SUCCESS;
+i2c_status_t i2c_transmit(uint8_t a, const uint8_t *d, uint16_t n, uint16_t t) { // for a display: test_display.c
+    (void)a, (void)d, (void)n, (void)t, traffic();
+    return I2C_STATUS_TIMEOUT;
 }
 void         chSysPolledDelayX(uint32_t cycles) { (void)cycles; }
 i2c_status_t azoteq_iqs5xx_get_base_data(azoteq_iqs5xx_base_data_t *d) {
@@ -356,26 +328,6 @@ int main(void) {
     const int resets = ball.resets;
     run(5000);
     CHECK(FOUND == TRACKPAD_BALL && ball.resets == resets, "bits of the sensor's own in a setting don't make it start over");
-
-    // With a display in the corner
-    oled.fitted = true;
-    run(1500);
-    CHECK(display_found() == DISPLAY_CORNER && oled.on && FOUND == TRACKPAD_BALL, "a display in the corner is found beside it, and lit");
-    screen_t s = {.layer = "BASE", .live = true, .key = "J"};
-    int      rolled = 0, got = 0, pieces = oled.pieces, reads = trackpad_thread_stats().reads;
-    for (int i = 0; i < 500; i++) { // both busy, and every pattern on the data line
-        s.depth = i, display_show(&s);
-        const int16_t dx = (i * 37) % 255 - 127;
-        roll(dx, i % 9 - 4, &x, &y);
-        rolled += dx, got += x;
-    }
-    printf("     %d readings, %d pieces of the picture, %d starts overheard\n", (int)trackpad_thread_stats().reads - reads, oled.pieces - pieces, oled.starts);
-    CHECK(got == rolled && FOUND == TRACKPAD_BALL, "while the picture changes, not a count is lost");
-    CHECK(oled.pieces - pieces > 100 && oled.starts > 100, "and the picture is sent");
-    CHECK(ball.garbage == 0, "nothing meant for the display reached the sensor");
-    oled.fitted = false;
-    run(6000);
-    CHECK(display_found() == DISPLAY_NONE && FOUND == TRACKPAD_BALL, "gone again: noticed, and the ball works on");
 
     // Asleep
     plug(BALL);

@@ -63,11 +63,10 @@ suspends only the thread that asked.
   the thread looks again once a second, starting from the init. `HE_DBG` counts the refused reads as "unanswered".
 - **Sleep:** the pad is left alone while the computer sleeps. It keeps its power (2–4
   mA), and a touch doesn't wake the computer.
-- **Display:** the one [behind the trackpad](../docs/display.md#in-the-firmware) is on the same bus. This thread sends it a piece of
-  the picture in the 5 ms rest after a reading, so the pad doesn't wait. If neither pad nor ball is there, the thread also
-  looks for the compact case's display on the pad's connector, and draws on that.
+- **Display:** if neither pad nor ball is there, the thread also looks for the compact case's
+  [display](../docs/display.md#in-the-firmware) on the pad's connector, and draws on that. The one behind the trackpad has wires of its own.
 - **Shared bus:** nothing outside this thread uses I2C. Another sensor on the expansion pads should be read from here too, in the
-  same rests (`rest()` in `trackpad_thread.c`), or it needs locking. It also has to put up with the trackball and the
+  thread's 5 ms rest after a reading, or it needs locking. It also has to put up with the trackball and the
   nice!view, which use the bus's two wires for protocols of their own.
 
 **Tap bug in QMK, worked around.** From reading the code (not confirmed on

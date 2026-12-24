@@ -230,6 +230,7 @@ class Wiring:
     led_pin: str | None = None      # GPIO of the module's status LED (lit when high)
     rdy_pin: str | None = None      # GPIO that reads the trackpad's data-ready line
     sensor_power_pin: str | None = None  # GPIO that switches both halves' sensor supplies (high = on)
+    display_pins: dict[str, str] | None = None  # the display lead's nets (corner.LEAD) -> GPIO, where the module has its pads
 
 
 def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
@@ -314,6 +315,11 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     power = [g.mcu_gpio(pin) for pin, net in pins
              if g.reach("module", net, lambda b, r, p: b == "main" and r == MODULE_CONN[0]
                         and mainl.pin_net[(r, p)] in behind)]
+    # The display behind the trackpad: the module's own pads, if it has them (the F446's does)
+    pads = {net.lstrip("/") for r, p in mnl.pin_net if r == "J2" for net in [mnl.pin_net[(r, p)]]} - POWER
+    display = {net.lstrip("/"): g.mcu_gpio(pin) for pin, net in pins if net.lstrip("/") in pads}
+    if set(display) != pads:
+        raise ValueError(f"display pads {sorted(pads - set(display))} reach no MCU pin")
     # Every board revision has these. If tracing stops finding one, the generated
     # firmware would quietly lose the feature, so stop instead.
     missing = [name for name, found in (("cable detect", det), ("trackpad I2C", i2c_pins),
@@ -323,7 +329,7 @@ def build_matrix(module: Netlist, main: Netlist, sat: Netlist) -> Wiring:
     if missing:
         raise ValueError(f"tracing found no {', '.join(missing)}: check the schematics")
     return Wiring(select_pins, inputs, matrix, sides, det.pop(), i2c_pins, encoder, led[0],
-                  rdy[0], power[0])
+                  rdy[0], power[0], display or None)
 
 
 def _check_sensor(board: str, nl: Netlist, net: str, key: str) -> None:

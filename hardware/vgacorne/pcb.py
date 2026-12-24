@@ -486,7 +486,7 @@ def place_beside_pins(b: Builder, cx: float, cy: float) -> None:
         except ValueError:
             return 0.0
 
-    rest = [r for r in b.fps if r not in ("J1", "U1")]
+    rest = [r for r in b.fps if r not in ("J1", "J2", "U1")]
     crystal = [r for r in rest if r.startswith("Y")]
     for ref in crystal:
         pads = [p for n in nets_of(ref) for p in net_pads.get(n, [])]
@@ -537,6 +537,9 @@ def build_module(c: Circuit, pcb_path: Path) -> Builder:
     b.occupied["F"] = [(r, g) for r, g in b.occupied["F"] if r != "J1"] + [
         ("J1", box(*unary_union(row).bounds).buffer(0.35, join_style="mitre")) for row in rows.values()]
     b.put("U1", cx, cy, 0, "F", mirror=False)
+    if "J2" in b.fps:  # the display's pads, beside their pins: pad 1 at the back
+        pads = CORNER.pads()
+        b.put("J2", pads[0][0], (pads[0][1] + pads[-1][1]) / 2, 0, "F", mirror=False)
     place_beside_pins(b, cx, cy)
     b.edge(outline)
     # Four layers: solid GND and +3V3 planes under everything, so every cap and
@@ -800,24 +803,24 @@ def build_display_corner(c: Circuit, pcb_path: Path) -> Builder:
     outline = d.outline()
     b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False, thickness=d.pcb)
     b.face("J1", *d.j1, (0, 1), mirror=False)
-    b.face("J2", d.j2_x, d.y, (-1, 0), mirror=False)
+    b.face("J2", d.j2_x, d.y + d.panel.tail_off, (-1, 0), mirror=False)
     for ref, at in zip(("H1", "H2"), d.holes):
         b.put(ref, *at, 0, "F", mirror=False)
-    # Fanned out in the order of the pins, the panel's 1 at the back
-    for ref, x, y, rot in (("C2", 133.6, 25.6, 90), ("C3", 135.4, 26.4, 90), ("C1", 137.7, 26.5, 90), ("C4", 140.2, 27.3, 90),
-                           ("C5", 142.5, 28.1, 90), ("R1", 133.8, 30.4, 0), ("C7", 134.6, 32.2, 0), ("R2", 134.4, 34.0, 0),
-                           ("C6", 134.2, 36.6, 0)):
+    # Between the tail and the front edge, in the order in which J2's tracks turn to the front
+    for ref, x, y, rot in (("C4", 133.7, 34.7, 270), ("C5", 131.6, 34.4, 270), ("R1", 129.9, 34.4, 270), ("C7", 128.2, 34.4, 270),
+                           ("R2", 126.7, 34.1, 270), ("C6", 125.0, 34.4, 270), ("C3", 122.3, 34.1, 0), ("C2", 118.7, 34.1, 0),
+                           ("C1", 133.0, 37.7, 180), ("R4", 129.8, 37.8, 0), ("R3", 127.4, 37.8, 0)):
         b.put(ref, x, y, rot, mirror=False)
     for fp in b.fps.values():
         fp.Reference().SetVisible(False)
-    _label(b, ("J2:", d.panel.mpn[:9], d.panel.mpn[9:]), 121.0, 26.0, pcbnew.B_SilkS)
-    _label(b, ("J1 to main:", *(f"{i + 1} {net.removeprefix('I2C_').removeprefix('+')}" for i, (net, _) in enumerate(LEAD))),
-           121.0, 31.6, pcbnew.B_SilkS)
+    _label(b, (f"J2: {d.panel.mpn}",), 130.0, 30.4, pcbnew.B_SilkS)
+    _label(b, ("J1 = pads on the module:", *(" ".join(f"{i + 1} {net.removeprefix('OLED_').removeprefix('+')}" for i, net in part)
+                                             for part in (list(enumerate(LEAD))[:3], list(enumerate(LEAD))[3:]))), 130.0, 25.4, pcbnew.B_SilkS)
     b.text("< tail       panel on this side", 131.0, 38.4, pcbnew.F_SilkS, size=1.0)
     b.edge(outline)
-    _finish(b, [("C2P", 0.2), ("C2N", 0.2), ("C1P", 0.2), ("C1N", 0.2), ("VPP", 0.3), ("VCOMH", 0.3), ("IREF", 0.2), ("RES", 0.2),
-                ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("+3V3", 0.3)], heads=d.holes, head_r=d.head[0] / 2 + 0.15,
-            rests_on=display_rest(geo.MAIN_SIDE).buffer(0.3))
+    _finish(b, [("C2P", 0.2), ("C2N", 0.2), ("C1P", 0.2), ("C1N", 0.2), ("VCC", 0.3), ("VCOMH", 0.3), ("IREF", 0.2), ("RES", 0.2),
+                ("OLED_SCK", 0.2), ("OLED_SDI", 0.2), ("OLED_DC", 0.2), ("OLED_CS", 0.2), ("+3V3", 0.3)], heads=d.holes,
+            head_r=d.head[0] / 2 + 0.15, rests_on=display_rest(geo.MAIN_SIDE).buffer(0.3))
     return b
 
 

@@ -550,6 +550,44 @@ def ffc_footprint(n: int = 12) -> tuple[str, str]:
     return name, re.sub(r'\(uuid "[^"]*"\)', lambda _: f'(uuid "{_uid()}")', text)
 
 
+def display_pads_footprint(n: int = 6, pitch: float = 1.2) -> tuple[str, list]:
+    """On the F446 module, along its edge beside a free SPI port: one pad under the other,
+    1 at the top, for the six wires to the display behind the trackpad (corner.py)."""
+    w, h = 1.35, 0.8
+    name = f"WirePads_{n}x01_P{pitch:g}mm"
+    fp = _header(name, f"{n} solder pads {w:g} x {h:g} mm, {pitch:g} mm apart, for a pre-crimped JST-SH lead", "wire solder pad lead",
+                 "smd", -(n - 1) * pitch / 2 - 1.2, "exclude_from_pos_files", "exclude_from_bom")
+    y1 = (n - 1) * pitch / 2 + h / 2 + 0.05
+    fp.append(_rect(-w / 2 - 0.05, -y1, w / 2 + 0.05, y1, "F.CrtYd", 0.05))
+    for i in range(n):
+        fp.append(S("pad", str(i + 1), Sym("smd"), Sym("rect"), S("at", 0, round((i - (n - 1) / 2) * pitch, 3)),
+                    S("size", w, h), S("layers", "F.Cu", "F.Mask"), S("uuid", _uid())))  # hand-soldered: no paste
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
+def fh34_footprint(n: int = 14) -> tuple[str, list]:
+    """Hirose's FH34SRJ FFC connector: 1.0 mm high, contacts on both sides, and only 1.25 mm wider
+    at each end than its row of pins. The mouth is at +y. Its catalogue's mounting pattern (E and
+    F: the lugs), body (A, 3.8 with the actuator at the back closed) and numbering, 1 at the right."""
+    row = (n - 1) * 0.5
+    name = f"Hirose_FH34SRJ-{n}S-0.5SH_1x{n}-1MP_P0.50mm_Horizontal"
+    fp = _header(name, f"Hirose FH34SRJ-{n}S-0.5SH(50), 0.5 mm FFC/FPC connector, 1.0 mm high, contacts on both sides, back flip",
+                 "Hirose FH34 FFC FPC connector 0.5mm", "smd", -3.0)
+    a, front, back = row / 2 + 1.25, 1.85, -1.95
+    fp += [_rect(-a, back, a, front, "F.Fab", 0.1), _rect(-a - 0.2, back - 0.15, a + 0.2, front + 0.2, "F.CrtYd", 0.05),
+           _line(-a - 0.05, back + 0.8, -a - 0.05, 0.6, "F.SilkS"), _line(a + 0.05, back + 0.8, a + 0.05, 0.6, "F.SilkS"),
+           _line(row / 2 + 0.35, -1.9, row / 2 + 0.35, -1.3, "F.SilkS")]        # pin 1
+    for i in range(n):
+        fp.append(S("pad", str(i + 1), Sym("smd"), Sym("rect"), S("at", round(row / 2 - i * 0.5, 3), -1.25), S("size", 0.3, 0.8),
+                    S("layers", "F.Cu", "F.Mask", "F.Paste"), S("uuid", _uid())))
+    for x in (-1, 1):
+        fp.append(S("pad", "MP", Sym("smd"), Sym("rect"), S("at", round(x * (row / 2 + 1.0), 3), 1.25), S("size", 0.4, 0.8),
+                    S("layers", "F.Cu", "F.Mask", "F.Paste"), S("uuid", _uid())))
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
 def write_footprints() -> Path:
     pretty = LIB_DIR / "vgacorne.pretty"
     pretty.mkdir(parents=True, exist_ok=True)
@@ -572,8 +610,9 @@ def write_footprints() -> Path:
     for make in (pmw3610_footprint, spring_pin_footprint, contact_pads_footprint, display_pins_footprint):
         name, fp = make()
         (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
-    name, text = ffc_footprint(16)
-    (pretty / f"{name}.kicad_mod").write_text(text)
+    for make in (display_pads_footprint, fh34_footprint):
+        name, fp = make()
+        (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
     return pretty
 
 

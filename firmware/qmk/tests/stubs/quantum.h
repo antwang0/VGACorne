@@ -30,6 +30,10 @@ typedef uint16_t adcsample_t;
 #define B6 22
 #define B7 23
 #define B8 24
+#define B12 28
+#define B13 29
+#define B14 30
+#define B15 31
 
 typedef struct { int dummy; } ADCConfig;
 typedef struct { int dummy; } ADCDriver;

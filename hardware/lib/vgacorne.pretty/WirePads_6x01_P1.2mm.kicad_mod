@@ -1,0 +1,101 @@
+(footprint "WirePads_6x01_P1.2mm"
+	(version 20241229)
+	(generator "vgacorne")
+	(generator_version "1.0")
+	(layer "F.Cu")
+	(descr "6 solder pads 1.35 x 0.8 mm, 1.2 mm apart, for a pre-crimped JST-SH lead")
+	(tags "wire solder pad lead")
+	(property "Reference" "REF**"
+		(at 0 -4.2 0)
+		(layer "F.SilkS")
+		(uuid "54cddbdb-54b3-5478-98cc-3e0a0cd4300d")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Value" "WirePads_6x01_P1.2mm"
+		(at 0 4.2 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6b2120d4-f924-5db5-a297-02d609d1415f")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b587b03a-88d6-5026-8feb-f8511503f7e7")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "29d7cbe4-6ec6-5d01-be70-7695d11851c8")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "221f7872-fbde-5fa8-9643-0d570bcdfd02")
+		(effects
+			(font (size 1 1) (thickness 0.15))
+		)
+	)
+	(attr smd exclude_from_pos_files exclude_from_bom)
+	(fp_rect
+		(start -0.725 -3.45)
+		(end 0.725 3.45)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "9eccc947-eac2-572a-87e0-2d83e32cfc5b")
+	)
+	(pad "1" smd rect
+		(at 0 -3)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "86c24828-ba68-5c23-955c-a9c673c203c1")
+	)
+	(pad "2" smd rect
+		(at 0 -1.8)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "426168b0-abee-53bd-8c32-40617df54154")
+	)
+	(pad "3" smd rect
+		(at 0 -0.6)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "bb6e248c-4f1a-54a5-8c9e-348cf69e143e")
+	)
+	(pad "4" smd rect
+		(at 0 0.6)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "948be4b5-2d2e-5aeb-8c7a-94d3013bae15")
+	)
+	(pad "5" smd rect
+		(at 0 1.8)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "b86967a0-cf10-5b62-8efe-f834f9b6d8d5")
+	)
+	(pad "6" smd rect
+		(at 0 3)
+		(size 1.35 0.8)
+		(layers "F.Cu" "F.Mask")
+		(uuid "a5436c35-80fa-543b-9694-a1432c49834f")
+	)
+	(embedded_fonts no)
+)

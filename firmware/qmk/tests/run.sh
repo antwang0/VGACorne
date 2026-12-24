@@ -44,6 +44,7 @@ echo "--- trackpad thread, the Azoteq"; flags=-DPOINTING_DEVICE_DRIVER_azoteq_iq
 build_run "$kb" test_trackpad_thread trackpad_thread.c
 echo "--- trackball module"; build_run "$kb" test_trackball trackpad_thread.c pmw3610.c display.c screen.c
 echo "--- display"; build_run "$kb" test_display trackpad_thread.c pmw3610.c display.c screen.c; flags=
+echo "--- display behind the trackpad"; build_run "$kb" test_corner corner.c screen.c
 
 # The other sensor (DRV5055A3 <-> MT9102ET in circuits.py): readings mirrored,
 # and its filter and setting floors (as circuits.SENSOR would generate them).

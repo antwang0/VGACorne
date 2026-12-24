@@ -127,3 +127,11 @@
 #define AZOTEQ_IQS5XX_TPS65 // landscape; if both axes come out reversed add AZOTEQ_IQS5XX_ROTATION_180
 #define TRACKPAD_RDY_PIN B8 // high while the pad has data to read, see trackpad_thread.c
 #define TRACKBALL_NCS_PIN B8 // the same line selects the trackball module's sensor, see pmw3610.c
+
+// The display behind the trackpad, on the module's own pads (corner.c): SPI2.
+#define CORNER_SPI SPID2
+#define CORNER_SPI_PAL_MODE 5
+#define CORNER_SCK_PIN B13
+#define CORNER_SDI_PIN B15
+#define CORNER_CS_PIN B12
+#define CORNER_DC_PIN B14

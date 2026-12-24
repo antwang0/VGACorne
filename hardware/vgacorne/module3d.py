@@ -17,7 +17,7 @@ from shapely.ops import unary_union
 
 from . import mechanical as mech
 from . import modules as mod
-from .case3d import TAPPED, Half, _cut, _face, _flip, contents, prism, sound
+from .case3d import TAPPED, Half, _cut, _face, _flip, contents, corner_contents, prism, sound
 from .modules import BALL, BOARD, BODY, DOCK, LEDGE_Z, LIP_Z, MODULES, PIN, SIDE, TOP, Module
 from .tent import check_parts, write_parts
 from .trackpad import FFC_H, FFC_MOUTH, PADS
@@ -440,8 +440,9 @@ def fit(m: Module) -> list[str]:
     half = Half(SIDE, TAPPED)
     near = solid(box(-45.0, -45.0, 45.0, 45.0), -1.0, 31.5)  # enough of the case
     case = {"tray": half.tray() & near, "frame": half.frame() & near, **under()}
-    for name, body in contents(SIDE, True).items():
-        if name in ("PCB", "plate", "MCU module") or name.startswith(("parts under", "keycaps")):
+    display = corner_contents()     # which may be there too, behind the bay, with its lead across the MCU module
+    for name, body in {**contents(SIDE, True), **display}.items():
+        if name in ("PCB", "plate", *display) or name.startswith(("parts under", "keycaps", "MCU module")):
             body = body & near
             if body is not None and body.volume > 0:
                 case[name] = body
