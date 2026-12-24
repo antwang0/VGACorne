@@ -21,4 +21,7 @@ void he_config_flush(void);
 bool he_config_process(uint16_t keycode, keyrecord_t *record);
 
 uint8_t he_config_profile(void);
+// Whether somebody is tuning: keys are picked, or a tuning keycode was used within the
+// last HE_TUNING_MS. ``key``: the first picked one, else left alone.
+bool    he_config_tuning(keypos_t *key);
 bool    he_config_tap_clicks(void); // on the trackpad

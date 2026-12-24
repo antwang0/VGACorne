@@ -401,6 +401,27 @@ def contact_pads_footprint() -> tuple[str, list]:
     return name, fp
 
 
+def display_pins_footprint() -> tuple[str, list]:
+    """Two rows of holes at the display board's front end, one for each display it takes:
+    1-5 the nice!view's, 6-9 the OLED's, left to right with the pins to the front."""
+    from .display import MODULES, OLED, NICE_VIEW, DISPLAY
+    name = "DisplayPins_1x05_1x04"
+    ys = [y - sum(DISPLAY.rows) / 2 for y in DISPLAY.rows]
+    fp = _header(name, "2.54 mm header holes for a nice!view (1-5) or a 0.91 inch 4-pin OLED (6-9): fit one", "display header",
+                 "through_hole", ys[0] - 2.0, "exclude_from_pos_files", "exclude_from_bom")
+    r = 0.85
+    fp.append(_rect(NICE_VIEW.pin_x(0) - r - 0.25, ys[0] - r - 0.25, NICE_VIEW.pin_x(4) + r + 0.25, ys[1] + r + 0.25, "F.CrtYd"))
+    n = 0
+    for m, y in zip(MODULES, ys):
+        for i in range(len(m.pins)):
+            n += 1
+            fp.append(S("pad", str(n), Sym("thru_hole"), Sym("circle"), S("at", round(m.pin_x(i), 3), round(y, 3)),
+                        S("size", 2 * r, 2 * r), S("drill", 1.0), S("layers", "*.Cu", "*.Mask"), S("uuid", _uid())))
+    assert (n, OLED.pins[0]) == (9, "I2C_SDA")
+    fp.append(S("embedded_fonts", Sym("no")))
+    return name, fp
+
+
 MODULE_PITCH = 1.27
 MODULE_PADS = 12        # per edge; odd pins along the top edge, even along the bottom
 CASTELLATION_DRILL = 0.6
@@ -548,7 +569,7 @@ def write_footprints() -> Path:
     (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
     name, text = ffc_footprint()
     (pretty / f"{name}.kicad_mod").write_text(text)
-    for make in (pmw3610_footprint, spring_pin_footprint, contact_pads_footprint):
+    for make in (pmw3610_footprint, spring_pin_footprint, contact_pads_footprint, display_pins_footprint):
         name, fp = make()
         (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
     return pretty

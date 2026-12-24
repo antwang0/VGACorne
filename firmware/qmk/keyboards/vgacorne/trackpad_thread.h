@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The trackpad, read in a thread of its own when its data-ready line says so, or the
-// trackball module in its place. Either may come and go while the keyboard runs.
+// trackball module in its place, or the display (display.h). Any may come and go while
+// the keyboard runs.
 #pragma once
 
 #include <stdbool.h>
@@ -10,7 +11,7 @@
 
 #include "quantum.h"
 
-typedef enum { TRACKPAD_NONE, TRACKPAD_PAD, TRACKPAD_BALL } trackpad_kind_t;
+typedef enum { TRACKPAD_NONE, TRACKPAD_PAD, TRACKPAD_BALL, TRACKPAD_DISPLAY } trackpad_kind_t;
 
 typedef struct {
     trackpad_kind_t found; // what is there now
@@ -23,7 +24,7 @@ typedef struct {
 
 // Put the thread in front of QMK's driver. Call before pointing_device_init().
 void trackpad_thread_setup(void);
-// Stop reading while the computer sleeps.
+// Stop reading while the computer sleeps. A display goes on: it is told to go blank.
 void trackpad_thread_pause(bool pause);
 // Whether a tap clicks.
 void trackpad_thread_tap_clicks(bool on);

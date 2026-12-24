@@ -27,6 +27,9 @@
 #ifndef HE_PICK_MS
 #    define HE_PICK_MS 30000
 #endif
+#ifndef HE_TUNING_MS
+#    define HE_TUNING_MS 10000 // the display shows how deep a key is for this long after a change
+#endif
 #ifndef HE_RESET_MS
 #    define HE_RESET_MS 1000 // how long to hold HE_DFLT to reset every key
 #endif
@@ -53,6 +56,7 @@ static uint32_t    changed_at;
 static bool         picking; // HE_KEY is down
 static matrix_row_t picked[MATRIX_ROWS], held_back[MATRIX_ROWS];
 static uint32_t     used_at; // when the pick was last made or used
+static bool         tuned;   // ever: then used_at says when
 
 static he_settings_t default_settings(uint8_t profile, uint8_t row, uint8_t col) {
     he_settings_t s = HE_DEFAULT_SETTINGS;
@@ -152,6 +156,18 @@ void he_config_flush(void) {
     if (unsaved) save();
 }
 
+bool he_config_tuning(keypos_t *key) {
+    for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
+        for (uint8_t col = 0; col < MATRIX_COLS; col++) {
+            if (!((picked[row] >> col) & 1)) continue;
+            *key = (keypos_t){.row = row, .col = col};
+            return true;
+        }
+    }
+    if (tuned && timer_elapsed32(used_at) >= HE_TUNING_MS) tuned = false;
+    return tuned;
+}
+
 uint8_t he_config_profile(void) {
     return config.profile;
 }
@@ -213,6 +229,7 @@ static void tune(uint16_t keycode) {
     apply();
     changed();
     used_at = timer_read32();
+    tuned   = true;
 #ifdef CONSOLE_ENABLE
     if (all) uprintf("HE: profile %u changed on every key\n", config.profile + 1);
 #endif

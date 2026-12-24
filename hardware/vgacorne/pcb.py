@@ -23,6 +23,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import geometry as geo
+from .display import DISPLAY, MODULES as DISPLAY_MODULES, PIN_NAMES
 from .modules import BALL, BOARD, DOCK, SIDE as BAY_SIDE, place, place_point
 from .trackpad import BAY, CIRQUE_ADAPTER
 from .circuits import MUX_REFS, key_index
@@ -652,9 +653,11 @@ def build_cirque_adapter(c: Circuit, pcb_path: Path) -> Builder:
     return b
 
 
-def _finish(b: Builder, nets: list[tuple[str, float]], cutouts=(), heads=(), seed: int = 1) -> None:
+def _finish(b: Builder, nets: list[tuple[str, float]], cutouts=(), heads=(), seed: int = 1, head_r: float = 1.9,
+            rests_on: Polygon | None = None) -> None:
     """Pours and tracks of a small board. ``nets`` is the order to try first; the screws'
-    ``heads`` (on the component side) keep tracks from under them."""
+    ``heads`` (on the component side, M2 pan heads unless ``head_r`` says otherwise) keep
+    tracks from under them, and so does the bare metal that the other side ``rests_on``."""
     from .maze import Maze
 
     full = {n.lstrip("/"): n for n in {p.GetNetname() for fp in b.board.GetFootprints() for p in fp.Pads()}}
@@ -669,7 +672,7 @@ def _finish(b: Builder, nets: list[tuple[str, float]], cutouts=(), heads=(), see
         b.board.BuildConnectivity()
         return b.board.GetConnectivity().GetUnconnectedCount(False) == 0
 
-    Maze(b, b.outline, list(cutouts), heads, seed).solve([(full[net], width) for net, width in nets], "GND", joined)
+    Maze(b, b.outline, list(cutouts), [(*h, head_r) for h in heads], seed, rests_on).solve([(full[net], width) for net, width in nets], "GND", joined)
 
 
 def _label(b: Builder, lines, x: float, y: float, layer=pcbnew.F_SilkS, size: float = 1.0) -> None:
@@ -759,10 +762,39 @@ def build_bay_ball(c: Circuit, pcb_path: Path) -> Builder:
     return b
 
 
+def build_display(c: Circuit, pcb_path: Path) -> Builder:
+    """Drawn where it lies on the compact tray, in the main PCB's coordinates."""
+    from .mechanical import display_rest
+
+    d = DISPLAY
+    outline = d.outline()
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False, thickness=d.pcb)
+    b.face("J1", *d.j1, (0, 1), layer="F", mirror=False)
+    b.put("J2", d.x, sum(d.rows) / 2, 0, "F", mirror=False)
+    for ref, at in zip(("H1", "H2"), d.holes):
+        b.put(ref, *at, 0, "F", mirror=False)
+    b.put("R1", d.j1[0] - 2.4, d.j1[1] - 4.6, 0, "F", mirror=False)
+    b.put("C1", d.j1[0] + 1.6, d.j1[1] - 4.6, 0, "F", mirror=False)
+    for ref in ("J1", "J2", "H1", "H2"):
+        b.fps[ref].Reference().SetVisible(False)
+    _label(b, ("to main J5:", f"{d.cable[0]} mm,", *d.cable[1].split()), 151.4, 44.4)
+    _label(b, ("BACK ROW", "nice!view"), 150.6, 62.9)
+    _label(b, ("FRONT ROW", '0.91" OLED'), 150.6, 67.0)
+    for m, row in zip(DISPLAY_MODULES, d.rows):  # the outer pins' names beside each row
+        names, n = PIN_NAMES[m.name], len(m.pins)
+        for i, sign in ((0, -1), (n - 1, 1)):
+            b.text(names[i], d.pin(m, i)[0] + sign * (1.05 + 0.4 * len(names[i])) - (0.15 if i == 0 else 0), row, pcbnew.F_SilkS, size=1.0)
+    b.edge(outline)
+    _finish(b, [("+3V3", 0.3), ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("I2C_RDY", 0.2)], heads=d.holes, head_r=d.head[0] / 2 + 0.15,
+            rests_on=display_rest().buffer(0.3))
+    return b
+
+
 BUILDERS = {"main": build_main, "satellite": build_satellite, "link": build_link,
             "module_at32": build_module, "module_f446": build_module,
             "cirque_adapter": build_cirque_adapter,
-            "bay_dock": build_bay_dock, "bay_contacts": build_bay_contacts, "bay_ball": build_bay_ball}
+            "bay_dock": build_bay_dock, "bay_contacts": build_bay_contacts, "bay_ball": build_bay_ball,
+            "display": build_display}
 
 
 def sync_fields(c: Circuit, pcb_path: Path) -> list[str]:

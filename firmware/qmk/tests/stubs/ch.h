@@ -13,5 +13,7 @@ typedef uint32_t sysinterval_t;
 #define THD_FUNCTION(name, arg) void name(void *arg)
 void chThdCreateStatic(void *stack, size_t size, int priority, void (*f)(void *), void *arg);
 void chThdSleepMilliseconds(uint32_t ms);
+#define CPU_CLOCK 180000000
+void chSysPolledDelayX(uint32_t cycles);
 void chSysLock(void);
 void chSysUnlock(void);

@@ -13,7 +13,12 @@
 #    include "drivers/sensors/azoteq_iqs5xx.h"
 #endif
 #include "pmw3610.h"
+#include "display.h"
 #include "trackpad_thread.h"
+
+// No display here: test_display.c has those.
+bool display_find(void) { return false; }
+bool display_step(void) { return false; }
 
 void trackpad_thread_step(void);
 trackpad_kind_t trackpad_thread_find(void);

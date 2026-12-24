@@ -300,6 +300,12 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       forwards needs scaling (`TRACKBALL_FORWARD`), and whether the pointer drifts when pushed sideways.
 - [x] Compact right case without the trackpad bay (2026-12-24): `case-right-compact-*`, 167 mm wide instead
       of 202, for the same board ([mechanical.md](docs/mechanical.md#compact-right-case-no-trackpad)), with its own tent wedges.
+- [x] Display in the compact right case (2026-12-24): a small board on J5 that takes a nice!view or a 0.91" OLED, a second
+      frame with a window, and the firmware ([display.md](docs/display.md)).
+- [ ] Display, before ordering its board: lay a real nice!view on a 1:1 print of it. Do the parts on its back fall into the
+      11.2 mm opening? Its drawing doesn't show them. Look at J1 in JLC's preview.
+- [ ] Display, on the first one: is the picture the right way round, does the cable make its turn without
+      pushing the board up, does the window frame the picture, and do reflections in the pane bother you?
 - [ ] Decide which right case to order in aluminium, after trying a printed one.
 - [ ] Trackpad bay, on the first case: does the pad lose sensitivity at its
       edges, with the aluminium ledge 0.7 mm away? Does removable tape hold the cover,
@@ -332,14 +338,6 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
 - [ ] Hot-plug ring on +5V; ESD/dry-day test with and without the main G2
       finger.
 - [ ] DET glitch margin with select activity; QMK scan time.
-
-### OLED: not on rev 0.1
-
-No free MCU pin (I2C only, shared with the trackpad), no room in the case
-(the 0.91" panel is ~0.6 mm too thick for the roof over the VGA bay), QMK's
-driver blocks the scan, libhmk has no display support. If wanted in rev 0.2:
-a bare 0.91" 128x32 SSD1306 under a window over the VGA bay, a Qwiic-style
-connector off I2C1, QMK only, after the trackpad thread exists.
 
 ## Design review (2026-12-18)
 

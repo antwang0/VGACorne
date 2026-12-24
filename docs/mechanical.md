@@ -205,6 +205,8 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `TRACKPAD_WELL` | well under it for the pad and its cable, 66.4 × 50.4 mm, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
 | `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5). It saves weight and gives the pad's cable room. 3 mm of wall all round, corners r 5 |
 | `CABLE_SLOT` | slot through the top of the wall between J5 and that pocket, 10 mm wide, down to z 8.5: J5's cable goes straight out through it |
+| `DISPLAY_POCKET`, `DISPLAY_SCREWS` | compact right case, tray: a pocket for the [display](display.md)'s cable, from the seam down to z 8.2, and two M2.5 threads for its board |
+| `DISPLAY_HOLLOW`, `DISPLAY_PANE`, `DISPLAY_WINDOW` | the same case's frame with a window: the hollow over the display's board, up to the roof; the recess for the pane, 1.1 mm deep; the opening in it, 11.3 × 26.3 mm |
 | `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
 | `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
@@ -256,7 +258,7 @@ Nothing has been built yet, in either shape.
 | Aluminium | about 350 g | about 345 g | about 280 g |
 
 - **The same inside:** main board, plate, foams, gaskets, screws, spring fingers
-  and firmware don't change, and neither do the palm rests. J5 stays empty; QMK
+  and firmware don't change, and neither do the palm rests. Without a display J5 stays empty; QMK
   looks there once a second and finds nothing.
 - **Different:** the tray and frame, no trackpad foam, four feet instead of five, and its own
   [tent wedges](#tent-wedges) (`tent-right-compact-*`), which are 9 mm lower at
@@ -269,6 +271,9 @@ Nothing has been built yet, in either shape.
   pocket. That saves a milling step and leaves room for two of the eight screws on that side.
 - **You can change your mind:** move the board and plate into the other case. The case
   is all you'd have to buy or print again.
+- **It can have a display:** `case-right-compact-frame-display` is the same frame with a window
+  over a small [display](display.md), which takes J5. The tray has the cable's pocket and two threads
+  for it either way, so you can swap the frame later.
 
 ### VGA daughterboard
 
@@ -461,8 +466,8 @@ reaches the back face behind column 4, beside the DE-15.
 
 `generate.py case` (`vgacorne/case3d.py`, needs build123d) extrudes the
 case-plan layers into a tray and a frame per half, in two builds, and the same again
-for the [compact right case](#compact-right-case-no-trackpad) (`<side>` is `right-compact`). Everything is
-in `hardware/mechanical/`. The outlines are true lines and arcs, within 0.05 mm
+for the [compact right case](#compact-right-case-no-trackpad) (`<side>` is `right-compact`, and there is a
+second frame, `frame-display`). Everything is in `hardware/mechanical/`. The outlines are true lines and arcs, within 0.05 mm
 of the 2D plan.
 
 | Build | Files per half | For |
@@ -537,6 +542,7 @@ of the 2D plan.
   - the trackpad plate, and every pad the bay is meant to take;
   - the round Cirque's cable adapter, and the room both its cables need;
   - the encoder, its collar and the knob;
+  - the display's board with either display, its cable's turn and the pane;
   - the keycaps, pressed, up to 0.5 mm off centre.
 
   The bodies are inset 0.05 mm, so parts that touch by design pass: the DE-15
@@ -575,6 +581,7 @@ would overhang the print bed.
   plate only, and check the ledge is flat after removing them, since the
   plate sits on it. The ledge is 1.5 mm thick where it spans the cavity
   (`case3d.LEDGE`; the roof alone would leave 0.35 mm under the counterbore).
+  The compact frame needs none, or, with a [display](display.md), a little in the pane's recess.
   The wordmark prints on the bed as two 0.2 mm layers; its 0.6 mm strokes may
   partly close up.
 - **Calibrate the holes first:** print a coupon with 4.0–4.3 mm and 8.0–8.4 mm

@@ -24,13 +24,15 @@ from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygo
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
+from .display import DISPLAY
 from .trackpad import BAY, FFC_MOUTH, PADS
 
 HARDWARE = Path(__file__).resolve().parent.parent
 OUT = HARDWARE / "mechanical"
 
 # The cases, by the name their files carry. The compact one holds the main half
-# without a trackpad: same board, plate and foams, 34 mm narrower.
+# without a trackpad: same board, plate and foams, 34 mm narrower. It has a second
+# frame, with a window for the display (display.py).
 COMPACT = f"{geo.MAIN_SIDE}-compact"
 CASES = (geo.MAIN_SIDE, geo.SATELLITE_SIDE, COMPACT)
 
@@ -616,6 +618,12 @@ def wordmark(side: str) -> list[Polygon]:
     return letters
 
 
+def display_rest():
+    """Where the display's board lies on the compact tray: bare metal, on an aluminium one."""
+    layers = case(COMPACT)
+    return layers["OUTER_WALL"][0].difference(unary_union([layers["INNER_WALL"][0], *layers["GASKET_POCKETS"], *layers["DISPLAY_POCKET"]]))
+
+
 def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     """Case-plan layers of one of CASES. ``floor_access`` reads the button positions from the PCB (needs pcbnew)."""
     side, compact = half_of(name), name == COMPACT
@@ -683,6 +691,12 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         layers["TRACKPAD_WELL"] = trackpad[1:]
         layers["TRACKPAD_POCKET"] = [pad_pocket(outer, inner_wall, gasket_pockets)]
         layers["CABLE_SLOT"] = [cable_slot(side, inner_wall, layers["TRACKPAD_POCKET"][0])]
+    if compact:
+        layers["DISPLAY_POCKET"] = [DISPLAY.pocket()]                                      # tray: its cable's turn
+        layers["DISPLAY_SCREWS"] = [Point(xy).buffer(1.25, 32) for xy in DISPLAY.holes]     # tray: M2.5 threads
+        layers["DISPLAY_HOLLOW"] = [DISPLAY.hollow()]                                      # the frame with the window
+        layers["DISPLAY_PANE"] = [DISPLAY.recess()]
+        layers["DISPLAY_WINDOW"] = [DISPLAY.hole()]
     layers["MOUNTS"] = [Point(x, y).buffer(geo.MOUNT_BOSS / 2, 64) for x, y in geo.mounts(side)]
     layers["MOUNT_ZONE"] = [mount_zone(side)]
     # Left bare when anodising, so the case is one conductor and bonds to the

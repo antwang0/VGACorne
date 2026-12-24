@@ -57,6 +57,7 @@ the order remarks, or scrape the few bare spots after anodising
 | Keycaps (Corne set with 1.5u thumbs, and two extra 1u) | 30-80 | |
 | Trackpad TPS65, cover, FFC (optional) | 45-60 | Keycapsss or Mouser; at its end of life ([alternatives](../firmware/pointing-devices.md#alternatives-to-the-tps65)). A spare module, worth having for that reason, isn't in the total. A round Cirque instead: ~10 for the pad, plus five bare adapter boards (~5, estimate), two connectors under 1 and two cables |
 | Clip-in trackball module (optional, not in the total) | ~50-90 | estimate: five of each of the three small boards, bare (~15-20, the contact board in ENIG), their parts (~10), sensor and lens (~5), ball and bearings (~10-20), cables, filament, and shipping for all of it ([modules.md](modules.md#what-to-order)) |
+| Display in the compact case (optional, not in the total) | ~30-45 | estimate: five bare boards (~5), their parts (~2), a nice!view (~20; an OLED is ~2), cable, screws and pane (~5-10). An aluminium frame with the window costs more than one without: ask for both ([display.md](display.md#what-to-order)) |
 | Plate, 2 × 1.5 mm aluminium, laser or waterjet | 30-60 | FR4 from JLC would be cheaper, but only comes 1.6 mm thick |
 | Standoffs, screws, feet, VGA cable | 35-50 | includes 2 bags of NBK SNSS-M2-3-SD small-head plate screws (about ¥1,780 a bag) |
 | PORON gaskets and foams | 15-25 | or CustomKBD 3 mm PORON cut from the DXFs, ~6 a side |

@@ -41,6 +41,7 @@ sys.path.insert(0, str(HERE))
 
 from vgacorne import geometry as geo  # noqa: E402
 from vgacorne import mechanical as mech  # noqa: E402
+from vgacorne.display import DISPLAY, NICE_VIEW  # noqa: E402
 from vgacorne.modules import MODULES, place_point  # noqa: E402
 from vgacorne.trackpad import BAY, MODEL as PAD  # noqa: E402
 
@@ -55,6 +56,7 @@ VGA_Z = mech.VGA_Z            # DE-15 shell centre
 USB_Z = mech.USB_Z             # USB-C centre above the case underside
 CASE_DIR: Path | None = None   # the case parts as STLs (main() sets it)
 MODULE: str | None = None      # the clip-in module in the bay, a key of MODULES (main() sets it)
+WITH_DISPLAY = False           # a display in the compact case (main() sets it)
 
 # Cherry-like sculpt: (height at the dish edge, tilt in degrees; + faces the typist).
 PROFILE = {0: (8.6, 6.0), 1: (7.5, 0.0), 2: (8.1, -6.0), 3: (7.8, 0.0), 4: (7.8, 0.0), 5: (7.8, 0.0)}
@@ -113,6 +115,54 @@ def material(name: str, colour: str, metallic: float = 0.0, rough: float = 0.5,
     return m
 
 
+def screen_material() -> bpy.types.Material:
+    """The first of the screens the firmware's test drew (firmware/qmk/tests/run.sh screens), on a memory LCD's grey."""
+    m = bpy.data.materials.new("screen")
+    nt = m.node_tree
+    bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
+    img = bpy.data.images.load(str(HERE.parent / "docs" / "img" / "display-screens.png"))
+    w, h = img.size
+    n = h // (160 + 128 + 24)                       # pixels to a dot; the margin is 8 dots
+    where = nt.nodes.new("ShaderNodeMapping")
+    where.inputs["Location"].default_value = (8 * n / w, 1 - 168 * n / h, 0)
+    where.inputs["Scale"].default_value = (68 * n / w, 160 * n / h, 1)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image, tex.interpolation = img, "Closest"
+    shade = nt.nodes.new("ShaderNodeMix")
+    shade.data_type = "RGBA"
+    shade.inputs["A"].default_value = (*srgb("#26292b"), 1.0)
+    shade.inputs["B"].default_value = (*srgb("#c3c8c2"), 1.0)
+    nt.links.new(nt.nodes.new("ShaderNodeUVMap").outputs["UV"], where.inputs["Vector"])
+    nt.links.new(where.outputs["Vector"], tex.inputs["Vector"])
+    nt.links.new(tex.outputs["Color"], shade.inputs["Factor"])
+    nt.links.new(shade.outputs["Result"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.6
+    return m
+
+
+def pane_material() -> bpy.types.Material:
+    """Clear acrylic, without its (dark, noisy) shadow."""
+    m = bpy.data.materials.new("pane")
+    nt = m.node_tree
+    out = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeOutputMaterial")
+    mix, gloss = nt.nodes.new("ShaderNodeMixShader"), nt.nodes.new("ShaderNodeBsdfGlossy")
+    gloss.inputs["Roughness"].default_value = 0.08
+    # Only what meets the outside from outside is reflected: from inside, the node gives total reflection
+    outside = nt.nodes.new("ShaderNodeMath")
+    outside.operation = "SUBTRACT"
+    outside.inputs[0].default_value = 1.0
+    nt.links.new(nt.nodes.new("ShaderNodeNewGeometry").outputs["Backfacing"], outside.inputs[1])
+    part = nt.nodes.new("ShaderNodeMath")
+    part.operation = "MULTIPLY"
+    nt.links.new(nt.nodes.new("ShaderNodeFresnel").outputs["Fac"], part.inputs[0])
+    nt.links.new(outside.outputs["Value"], part.inputs[1])
+    nt.links.new(part.outputs["Value"], mix.inputs["Fac"])
+    nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs["BSDF"], mix.inputs[1])
+    nt.links.new(gloss.outputs["BSDF"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    return m
+
+
 def materials() -> dict[str, bpy.types.Material]:
     c = COLOURS
     return {
@@ -134,6 +184,7 @@ def materials() -> dict[str, bpy.types.Material]:
         "plug": material("plug", c["plug"], rough=0.45),
         "cable": material("cable", c["cable"], rough=0.55),
         "desk": material("desk", c["desk"], rough=0.75),
+        **({"screen": screen_material(), "pane": pane_material()} if WITH_DISPLAY else {}),
     }
 
 
@@ -382,7 +433,7 @@ class Half:
     def build(self) -> None:
         m, xy, root = self.mats, self.xy, self.root
         opening = mech.plate_outline(self.side).buffer(mech.WALL_CLEARANCE, join_style="round")
-        for part in ("tray", "frame"):
+        for part in ("tray", "frame-display" if WITH_DISPLAY and self.case == mech.COMPACT else "frame"):
             mesh_object(f"{self.side}_{part}", stl_mesh(f"{self.side}_{part}", CASE_DIR / f"case-{self.case}-{part}.stl", xy),
                         m["case"], root)
         slab(f"{self.side}_cavity", opening.buffer(0.3), ST.floor, ST.plate_bottom - 0.5, 0.0, xy, m["cavity"], root)
@@ -415,12 +466,32 @@ class Half:
                 slab(f"{self.side}_trackpad_{name}", plan.buffer(-0.1), top - BAY.plate_t,
                      top - 0.03, 0.3, xy, m["trackpad_glass" if PAD.gloss else "trackpad"], root)
 
+        elif WITH_DISPLAY and self.case == mech.COMPACT:
+            self._display()
+
         if self.side == geo.SATELLITE_SIDE:
             self._logo()
             self._knob()
         self._vga_plug()
         if self.side == geo.MAIN_SIDE:
             self._usb_plug()
+
+    def _display(self) -> None:
+        """A nice!view under its pane, showing what the firmware draws."""
+        d, m, row, xy = DISPLAY, NICE_VIEW, DISPLAY.rows[0], self.xy
+        z = ST.plate_bottom + d.pcb
+        slab("display_board", d.outline(), ST.plate_bottom, z, 0.0, xy, self.mats["cavity"], self.root)
+        slab("display_module", d.module_outline(m), z, z + m.pcb, 0.0, xy, self.mats["cavity"], self.root)
+        slab("display_glass", m.area(d.x, row, m.dark, m.dark_width), z + m.pcb, z + m.height, 0.0, xy,
+             self.mats["trackpad_glass"], self.root)
+        slab("display_pane", d.pane_outline(), ST.case_height - d.pane, ST.case_height - 0.02, 0.1, xy, self.mats["pane"], self.root)
+        x0, y0, x1, y1 = m.area(d.x, row, m.picture, m.picture_width).bounds
+        me = bpy.data.meshes.new("display_picture")
+        me.from_pydata([(*xy(x, y), (z + m.height + 0.01) * MM) for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))], [], [(0, 1, 2, 3)])
+        uv = me.uv_layers.new()
+        for loop, at in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+            uv.data[loop].uv = at
+        mesh_object("display_picture", me, self.mats["screen"], self.root)
 
     def _module(self) -> None:
         """A clip-in module instead of the taped-in trackpad."""
@@ -653,6 +724,7 @@ def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[in
     main = left if left.side == geo.MAIN_SIDE else right
     port = main.vga_end - main.vga_dir * 0.02  # middle of the plug
     bay = main.world(*place_point(0.0, 0.0), mech.STACK.case_height)
+    eye = main.world(DISPLAY.x, DISPLAY.window_y, mech.STACK.case_height)
     s = main.inward  # +x points from the main half towards the other half
     return {
         "hero": (camera("cam_hero", (0.0, -0.58, 0.33), (0.03, 0.035, 0.0), lens=44, fstop=11), (2400, 1350)),
@@ -660,7 +732,9 @@ def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[in
         # From behind the main half: DE-15 and USB-C side by side in the back face.
         "port": (camera("cam_port", port + Vector((0.07 * s, 0.135, 0.085)), port + Vector((-0.012 * s, 0.0, -0.002)),
                         lens=60, fstop=16.0), (1800, 1200)),
-        # The bay beside the keys, from the user's side.
+        # The bay, or the display, beside the keys, from the user's side.
+        "display": (camera("cam_display", eye + Vector((0.03 * s, -0.1, 0.23)), eye + Vector((0.016 * s, 0.002, 0.0)), lens=75,
+                           fstop=16.0), (1800, 1200)),
         "bay": (camera("cam_bay", bay + Vector((0.13 * s, -0.24, 0.2)), bay + Vector((0.012 * s, 0.0, 0.0)), lens=60, fstop=16.0),
                 (1800, 1200)),
     }
@@ -718,10 +792,12 @@ def build(compact: bool) -> tuple[Half, Half]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("views", nargs="*", choices=[[], "hero", "top", "port", "bay"], help="default: the first three")
+    ap.add_argument("views", nargs="*", choices=[[], "hero", "top", "port", "bay", "display"], help="default: the first three")
     ap.add_argument("--module", choices=MODULES, help="a clip-in module in the trackpad's bay (docs/modules.md)")
     ap.add_argument("--compact", action="store_true",
                     help="the main half in its compact case, without a trackpad: writes render-<view>-compact.jpg")
+    ap.add_argument("--display", action="store_true",
+                    help="the compact case with a display in its window (docs/display.md): writes render-<view>-display.jpg")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--scale", type=float, default=1.0, help="resolution scale")
     ap.add_argument("--out", type=Path, default=OUT, help="output directory")
@@ -729,11 +805,14 @@ def main() -> None:
     ap.add_argument("--cpu", action="store_true", help="render on the CPU")
     ap.add_argument("--case", type=Path, help="case STLs to use (default: mesh the CAD now)")
     args = ap.parse_args()
+    args.compact |= args.display
     if args.compact and ("bay" in args.views or args.module):
         ap.error("the compact case has no bay")
+    if "display" in args.views and not args.display:
+        ap.error("the display view needs --display")
 
-    global CASE_DIR, MODULE
-    MODULE = args.module
+    global CASE_DIR, MODULE, WITH_DISPLAY
+    MODULE, WITH_DISPLAY = args.module, args.display
     with tempfile.TemporaryDirectory() as tmp:
         CASE_DIR = args.case or Path(tmp)
         if not args.case:
@@ -759,7 +838,7 @@ def render(args: argparse.Namespace) -> None:
         cam, (w, h) = cams[name]
         scene.camera = cam
         scene.render.resolution_x, scene.render.resolution_y = round(w * args.scale), round(h * args.scale)
-        path = args.out / f"render-{name}{'-compact' if args.compact else ''}.jpg"
+        path = args.out / f"render-{name}{'-display' if args.display and name != 'display' else '-compact' if args.compact and not args.display else ''}.jpg"
         scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)
         print(f"  wrote {path}")

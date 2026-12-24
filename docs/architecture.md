@@ -433,7 +433,7 @@ on the carrier: USB-C and its ESD, both regulators, the BOOT/RESET buttons
 **Test and expansion pads.** The main PCB's underside has 15 labelled probe
 pads (rails, select lines, all six mux outputs at the ADC, cable detect) and
 a row of four solder pads carrying the trackpad's I2C bus, 3.3 V and ground
-for a display or another sensor. What each should read is in
+for another sensor. What each should read is in
 [bring-up](bring-up.md#test-and-expansion-pads).
 
 Changing module later means desoldering it with hot air. The main PCB is the
@@ -544,8 +544,10 @@ A host test runs the real matrix code against simulated sensors. VIA support and
 - **Connector on the PCB.** A DE-15 is 12.5 mm tall with its flange and the
   cable is stiff. On a gasket-mounted PCB it would load the gaskets and need a
   taller case. See [mechanical.md](mechanical.md#vga-daughterboard).
-- **RGB / OLED.** Left out: they'd use pins and power budget, and libhmk
-  doesn't drive them.
+- **RGB.** Left out: it would use pins and power budget, and libhmk doesn't
+  drive it.
+- **A display on the main board.** Left out for the same reasons. The compact right case can
+  have [one on J5](display.md) instead, with QMK.
 
 ## Open items
 

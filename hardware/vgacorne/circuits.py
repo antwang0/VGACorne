@@ -13,6 +13,8 @@
                    the main PCB's J5 to the pad's own.
 * ``bay_*``     -- the clip-in modules (modules.py): the dock on the tray's floor,
                    the contact board in every module, the trackball's sensor.
+* ``display``   -- in the compact case instead of a trackpad: J5's cable to a
+                   nice!view or a 0.91" OLED (display.py).
 
 Only the main half has a microcontroller. The satellite's three mux outputs
 travel to the MCU's ADC over the VGA cable's three 75-ohm coax pairs; the three
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .display import DISPLAY, MODULES as DISPLAY_MODULES
 from .geometry import MAIN_SIDE, MODULE_SIZE, SATELLITE_SIDE, all_keys, frame_keys
 from .modules import BALL, BOARD, DOCK, PIN
 from .trackpad import BAY, CIRQUE_ADAPTER
@@ -871,6 +874,40 @@ def bay_ball() -> Circuit:
     return Circuit("vgacorne-bay-ball", "VGACorne - trackball sensor board", REV, p, blocks, notes, paper="A4")
 
 
+# ---------------------------------------------------------------------------
+# Display in the compact case (display.py)
+# ---------------------------------------------------------------------------
+
+def display() -> Circuit:
+    """J5's cable to the pins of a nice!view or a 0.91" OLED."""
+    d = DISPLAY
+    j1 = {k: net for k, net in BAY.j5_pins.items() if net != "TP_NRST"}
+    pins = [net for m in DISPLAY_MODULES for net in m.pins]
+    p = [
+        Part("J1", "Connector_Generic_MountingPin:Conn_01x06_MountingPin", "To J5", BAY.j5_fp, j1, "conn",
+             fields={"MPN": BAY.j5_mpn},
+             description=f"{d.cable[0]} mm 6-pin 0.5 mm FFC, bare on {d.cable[1]} (type B), to J5 right underneath on the main "
+                         "PCB. The cable makes a U-turn: same pin numbers as J5"),
+        R("R1", "4.7k", "I2C_RDY", "GND", "conn",
+          description="Tells the firmware that a display's board is here, against the MCU's pull-up of 25k at least, and "
+                      "keeps the nice!view unselected"),
+        C("C1", "1u", "+3V3", "GND", "conn", fp=C0603),
+        Part("J2", "Connector_Generic:Conn_01x09", "Display", "vgacorne:DisplayPins_1x05_1x04",
+             {str(i + 1): net for i, net in enumerate(pins)}, "pins", in_bom=False,
+             description="One display, its pins to the front. 1-5 nice!view: MOSI, SCK, VCC, GND, CS. "
+                         '6-9 0.91" OLED: SDA, SCL, VCC, GND'),
+        *[Part(ref, "Mechanical:MountingHole", "M2.5", "MountingHole:MountingHole_2.7mm_M2.5", {}, "conn", in_bom=False)
+          for ref in ("H1", "H2")],
+    ]
+    blocks = [("conn", "Cable from the main PCB's J5, bottom contact", (20.32, 38.1), 190),
+              ("pins", "Holes for either display", (20.32, 110.0), 190)]
+    notes = [("Screwed to the compact tray's corner, over J5 and the MCU module. The bus's pull-ups, series resistors and\n"
+              "ESD clamps are at J5. The nice!view takes the bus's lines as SCK and MOSI, and RDY as its active-high CS.",
+              (20.32, 165.0))]
+    return Circuit("vgacorne-display", "VGACorne - display board for the compact case", REV, p, blocks, notes, paper="A4")
+
+
 BOARDS = {"main": main, "satellite": satellite, "link": link,
           "module_at32": module_at32, "module_f446": module_f446, "cirque_adapter": cirque_adapter,
-          "bay_dock": bay_dock, "bay_contacts": bay_contacts, "bay_ball": bay_ball}
+          "bay_dock": bay_dock, "bay_contacts": bay_contacts, "bay_ball": bay_ball,
+          "display": display}

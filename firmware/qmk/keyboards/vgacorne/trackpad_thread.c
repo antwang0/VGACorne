@@ -18,7 +18,8 @@
 //
 // Modules may be swapped while the keyboard runs: with nothing there, or once what
 // was there stops answering, the thread looks once a second, first for the trackpad
-// on I2C, then for the trackball's sensor (pmw3610.c), which has the same wires.
+// on I2C, then for the trackball's sensor (pmw3610.c), which has the same wires, and
+// then for the compact right case's display (display.c), which has them too.
 
 #include "quantum.h"
 
@@ -30,6 +31,7 @@
 #    ifdef POINTING_DEVICE_DRIVER_azoteq_iqs5xx
 #        include "drivers/sensors/azoteq_iqs5xx.h"
 #    endif
+#    include "display.h"
 #    include "pmw3610.h"
 #    include "trackpad_thread.h"
 
@@ -320,7 +322,7 @@ static void ball_step(void) {
 // The thread
 // ---------------------------------------------------------------------------
 
-// Look for a trackpad, then for a trackball.
+// Look for a trackpad, then for a trackball, then for a display.
 trackpad_kind_t trackpad_thread_find(void) {
     trackpad_kind_t found = TRACKPAD_NONE;
     expect_pad(false);
@@ -338,6 +340,8 @@ trackpad_kind_t trackpad_thread_find(void) {
     } else if (find_ball()) {
         cpi   = ball_cpi;
         found = TRACKPAD_BALL;
+    } else if (display_find()) {
+        found = TRACKPAD_DISPLAY;
 #    endif
     }
     chSysLock();
@@ -347,7 +351,7 @@ trackpad_kind_t trackpad_thread_find(void) {
 }
 
 void trackpad_thread_step(void) {
-    if (paused) {
+    if (paused && stats.found != TRACKPAD_DISPLAY) {
         chThdSleepMilliseconds(50);
         return;
     }
@@ -358,6 +362,13 @@ void trackpad_thread_step(void) {
 #    ifdef TRACKBALL_NCS_PIN
         case TRACKPAD_BALL:
             ball_step();
+            break;
+        case TRACKPAD_DISPLAY:
+            if (display_step()) break;
+            bus_to_i2c();
+            chSysLock();
+            stats.found = TRACKPAD_NONE;
+            chSysUnlock();
             break;
 #    endif
         default:

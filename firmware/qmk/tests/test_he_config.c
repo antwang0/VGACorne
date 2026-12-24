@@ -104,11 +104,16 @@ static int     rapid_keys(void) {
         printf("ok   %s\n", msg);                           \
     } while (0)
 
+static bool is(keypos_t k, uint8_t row, uint8_t col) { return k.row == row && k.col == col; }
+
 int main(void) {
+    keypos_t shown = {.row = 9}; // the key whose travel the display would show
     memset(eeprom, 0xFF, sizeof(eeprom));
     he_config_load();
     CHECK(eeprom_valid && he_config_profile() == HE_PROFILE_TYPING, "first start: defaults saved, typing");
     CHECK(act(W) == HE_DEFAULT_ACTUATION && act(SHIFT) == HE_DEFAULT_ACTUATION && rapid_keys() == 0, "typing: one fixed point on every key");
+
+    CHECK(!he_config_tuning(&shown), "nobody is tuning yet");
 
     const status_led_state_t none = {0};
     tap(HE_PROF);
@@ -133,6 +138,7 @@ int main(void) {
     tap(HE_RTSD);
     tap(HE_RTSD);
     CHECK(act(W) == 58 && act(A) == 58 && sens(W) == 13 && act(1, 2) == 64 && sens(1, 2) == 19, "tuning changes the picked keys only");
+    CHECK(he_config_tuning(&shown) && (is(shown, W) || is(shown, A)), "the display shows one of the picked keys");
     tap(HE_RTTG);
     CHECK(!rapid(W) && !rapid(A) && rapid_keys() == ALL - 5, "rapid trigger off on the picked keys only");
     tap(HE_RTTG);
@@ -142,6 +148,11 @@ int main(void) {
     tap(HE_KEY);
     tap(HE_ACTU);
     CHECK(act(W) == 64 && act(1, 2) == 70 && act(SHIFT) == HE_DEFAULT_ACTUATION + 6, "HE_KEY alone: every key steps, differences kept");
+
+    shown = (keypos_t){.row = 9};
+    CHECK(he_config_tuning(&shown) && is(shown, 9, 0), "no pick: the display keeps to the key it had");
+    pass_ms(11000);
+    CHECK(!he_config_tuning(&shown), "ten seconds later the tuning is over");
 
     // A key held back is let go of quietly even when HE_KEY comes up first.
     event(HE_KEY, TUNE_ROW, 0, true);

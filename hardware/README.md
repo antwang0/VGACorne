@@ -49,6 +49,8 @@ because they're read back from the schematics.
   lie on the main board, the adapter and Cirque's drawing
 - the clip-in modules' boards: every signal from J5 through the dock's pins and the module's
   pads to the TPS65 or the ball's sensor, and holes and outlines where the printed parts have them
+- the display's board: every signal from J5 round the cable's turn to the pins of either display, its
+  outline and screws against the case, and no signal under it where it lies on the tray's bare metal
 - a check that each generated firmware file is current, and the QMK matrix host
   test (needs a host C compiler)
 - the 3D case's fit check, the tent wedges' and palm rests' screws and feet,
@@ -168,7 +170,7 @@ parts not listed fall back to a turn by package (SOT-23 180, SOIC/TSSOP/QFP
 270, anything else 0). Bottom parts get JLC's bottom-side angle, 180 minus
 KiCad's, before the correction. Still look over the hall sensors, the LQFP,
 the USB-C socket J1, the FFC connector J5 (and J1/J2 on the Cirque adapter: J2's correction is
-taken over from J5's), J1 and J2 on the clip-in modules' boards, their JST-SH sockets (`C160405`, also taken over), the encoder ENC1 and the modules'
+taken over from J5's), J1 and J2 on the clip-in modules' boards, J1 on the display's, their JST-SH sockets (`C160405`, also taken over), the encoder ENC1 and the modules'
 LED D1 (anode towards the pin-1 edge) in JLC's placement preview
 before paying.
 
@@ -176,7 +178,7 @@ before paying.
 
 `render.py` builds the assembled keyboard in Blender (the `bpy` module) and
 renders `docs/img/render-{hero,top,port}.jpg`, `render-bay.jpg` for `bay --module trackball` and `render-top-compact.jpg` for
-`top --compact` (the right half's compact case), with Cycles, on the GPU if one is available (`--cpu` otherwise). The case is the CAD itself: it runs
+`top --compact` (the right half's compact case) and `render-display.jpg` for `display --display`, with Cycles, on the GPU if one is available (`--cpu` otherwise). The case is the CAD itself: it runs
 `case3d.write_meshes` in the KiCad venv for the aluminium build's tray and
 frame (or reads STLs from `--case DIR`); the rest comes from `geometry.py` and
 `mechanical.py`. bpy needs Python 3.13, so it gets its own venv:
@@ -199,7 +201,7 @@ constants at the top of the script.
 |---|---|
 | `vgacorne/geometry.py` | Corne v4 key positions, `MAIN_SIDE`, the left half's mouse column and rotary encoder, PCB outline, VGA bay, USB ear, MCU module and pad tongue, standoffs, anchors |
 | `vgacorne/trackpad.py` | the optional trackpad: `BAY` (the opening in the case and J5, the same for every pad), `PADS` (Azoteq TPS65, Cirque TM040040), `MODEL` and `CIRQUE_ADAPTER` (where the cable adapter and its connectors lie) |
-| `vgacorne/circuits.py` | the six circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules, cable adapter for the round Cirque) and the clip-in modules' three, `SENSOR`, mux channels, the VGA, link and module pinouts |
+| `vgacorne/circuits.py` | the six circuits (main + optional trackpad, satellite + rotary encoder, link, two MCU modules, cable adapter for the round Cirque), the clip-in modules' three and the display's, `SENSOR`, mux channels, the VGA, link and module pinouts |
 | `vgacorne/schematic.py` | label-based `.kicad_sch` writer (library symbols embedded and flattened) |
 | `vgacorne/pcb.py` | pcbnew placement: per-key clusters, muxes, MCU, connectors, collision-aware auto-placer |
 | `vgacorne/firmware.py` | netlist tracer → libhmk `keyboard.json`, default keymap |
@@ -210,8 +212,9 @@ constants at the top of the script.
 | `vgacorne/palm.py` | the printable palm rests, flat and for each wedge |
 | `vgacorne/padplate.py` | the flat plates that hold a trackpad in its bay |
 | `vgacorne/modules.py`, `module3d.py` | the clip-in modules ([guide](../docs/modules.md)): dimensions, and the printed parts with their fit check |
-| `vgacorne/maze.py` | the router for the clip-in modules' boards |
-| `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff and pigtail-pad footprints |
+| `vgacorne/display.py` | the compact case's display ([guide](../docs/display.md)): both displays' dimensions, its board's outline, the window and the cable's turn |
+| `vgacorne/maze.py` | the router for the clip-in modules' and the display's boards |
+| `vgacorne/customlib.py` | AT32F405RCT7 symbol; HE switch, M2 standoff, pigtail-pad and display-pin footprints |
 | `vgacorne/checks.py` | the `check` step |
 | `vgacorne/fab.py` | the `fab` step and its LCSC part numbers |
 | `vgacorne/panel.py` | the modules' assembly panel |

@@ -62,6 +62,7 @@ What it comes to: [cost.md](cost.md).
 | Trackpad cover, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | `mechanical/trackpad-plates/trackpad-cover.dxf`. Non-metal, matte/etched top; laser-cut black acrylic works, and a print from the `.stl` will do to start with. Plus **removable** 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | Round Cirque instead of the TPS65 (optional) | 1 | TM040040-2023-302 (I2C), or `-2024-` and remove its R1. Plus: `trackpad-cirque40-plate` and `-back` instead of the cover; the adapter board `fab/vgacorne-cirque-adapter/` (2-layer, 1.6 mm); a 30 mm 6-pin 0.5 mm FFC, contacts on the **same side** (type A); a 50 mm 12-pin 0.5 mm FFC, contacts on **opposite sides** (type B) |
+| Display, compact right case only (optional) | | its own [list](display.md#what-to-order): a small board, a nice!view or 0.91" OLED, a cable, a pane and another frame |
 | Clip-in modules: trackball, trackpad, blank (optional) | | their own [list](modules.md#what-to-order): a dock board, a contact board per module and printed parts |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 | Conductive fabric-over-foam gasket, ~3.2 mm thick | 4 × 10 × 4.5 mm | aluminium case and plate only: under two plate tabs per half ([grounding.md](grounding.md#3-plate)) |
@@ -114,7 +115,8 @@ pigtail are out of reach once the plate and the tray are on.
    - Screw the two jackscrews in from outside, finger-tight.
 7. **Fit the frame.**
    - Right half: put the FFC into J5 first, and lead it up through the
-     trackpad's opening as the frame goes on.
+     trackpad's opening as the frame goes on. With a [display](display.md#building-it), screw its board in
+     now, and check that it comes up.
    - Hold frame and tray together, turn them over and start all eight M2.5
      screws before tightening any. The gaskets push back a little, but the
      seam should close all round by hand. If it doesn't, something is trapped.
@@ -215,8 +217,8 @@ The satellite has nine more on its underside, by the link connector:
 
 **Expansion pads.** Four larger pads in a row by the trackpad connector,
 2.54 mm apart: `SCL`, `SDA`, `3V3`, `GND`. They are the trackpad's I2C bus
-(400 kHz, 4.7 kΩ pull-ups on the board, 3.3 V only) for a display or another
-sensor: solder wires on. Whatever goes there shares the bus with the
+(400 kHz, 4.7 kΩ pull-ups on the board, 3.3 V only) for another
+sensor: solder wires on. (The compact case's [display](display.md) plugs into J5 instead.) Whatever goes there shares the bus with the
 trackpad, so its address must differ, and it needs QMK: libhmk has no I2C
 devices.
 

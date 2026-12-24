@@ -137,6 +137,8 @@ qmk/keyboards/vgacorne/
                      learned bottom-out spans
   trackpad_thread.c/.h  the trackpad or the trackball module, read in a thread of its own
   pmw3610.c/.h       the trackball's sensor, on the trackpad's three wires
+  display.c/.h       the compact case's display, on the same three wires: nice!view or 0.91" OLED
+  screen.c/.h        the picture on it
   status_led.c/.h    what the module's LED shows
   vgacorne.c         glue: early pin setup, QMK's hooks, bring-up console output
   keyboard.json      generated: layout with matrix positions traced from the schematics
@@ -279,7 +281,7 @@ With Caps Lock on, a rhythm shows as gaps in the light. If several apply, the mo
 pressing one shows: profile, calibrating, left half, key. Using the right half
 on its own therefore blinks once every 1.6 s for as long as the cable is out.
 The LED sits under the trackpad and has no window in the case, so for now you
-see it with the pad out.
+see it with the pad out. The compact case's [display](../docs/display.md) says the same in words.
 
 **Trackpad.** The optional trackpad beside Y/H/N is chosen by `MODEL` in
 `hardware/vgacorne/trackpad.py`; nothing but the firmware depends on it. Its QMK driver and settings are generated
@@ -329,7 +331,7 @@ TPS65 driver and the rotary encoder, no warnings. Rebuilt on 2026-12-22 (QMK
 `8994cbe`, GCC 13.2) with the profiles, trackpad thread and light patterns, and
 on 2026-12-23 with the typing rule for the trackpad and the sensors off in sleep:
 44.6 KB, no warnings; also with the Cirque pad and with `CONSOLE_ENABLE = yes`.
-With the trackball module: 46.0 KB, no warnings.
+With the trackball module and the display: 51.1 KB, no warnings.
 GCC 7 is too old for current QMK's USB code.
 
 | Keycode | Action |

@@ -3,9 +3,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
-typedef int i2c_status_t;
-#define I2C_STATUS_SUCCESS 0
-#define I2C_STATUS_TIMEOUT -2
+#include "i2c_master.h"
 typedef struct { bool single_tap, press_and_hold; } azoteq_iqs5xx_gesture_events_0_t;
 typedef struct { bool two_finger_tap, scroll; } azoteq_iqs5xx_gesture_events_1_t;
 typedef struct { uint8_t h, l; } azoteq_iqs5xx_relative_xy_t;

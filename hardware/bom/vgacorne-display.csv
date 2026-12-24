@@ -1,0 +1,4 @@
+"Refs","Value","Tolerance","Footprint","MPN","Qty","DNP"
+"C1","1u","","Capacitor_SMD:C_0603_1608Metric","","1",""
+"J1","To J5","","Connector_FFC-FPC:Jushuo_AFC07-S06FCA-00_1x6-1MP_P0.50_Horizontal","AFC07-S06FCA-00","1",""
+"R1","4.7k","","Resistor_SMD:R_0402_1005Metric","","1",""

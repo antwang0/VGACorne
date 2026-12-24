@@ -59,6 +59,12 @@ const uint16_t PROGMEM encoder_map[][NUM_ENCODERS][NUM_DIRECTIONS] = {
 #endif
 // clang-format on
 
+// For the display in the compact right case
+const char *display_layer_name_user(uint8_t layer) {
+    static const char *const names[] = {[_BASE] = "BASE", [_LOWER] = "LOWER", [_RAISE] = "RAISE", [_ADJUST] = "ADJUST"};
+    return layer < ARRAY_SIZE(names) ? names[layer] : NULL;
+}
+
 layer_state_t layer_state_set_user(layer_state_t state) {
     return update_tri_layer_state(state, _LOWER, _RAISE, _ADJUST);
 }

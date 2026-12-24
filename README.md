@@ -35,12 +35,12 @@ per-key actuation, the [hmkconf](https://hmkconf.com) web configurator). The
 | Part | State |
 |---|---|
 | Architecture, VGA link pinout, power budget | Done: [docs/architecture.md](docs/architecture.md) |
-| Schematics (main, satellite, VGA daughterboard, 2 MCU modules, optional trackpad cable adapter, three boards for the clip-in modules) | Done. KiCad 10, ERC clean |
-| PCBs | All placed and DRC clean, with module edge pads verified pin-for-pin against the landing pads. All nine boards **routed**: the VGA daughterboard, both (4-layer) MCU modules and the satellite by Freerouting, the main board too except its USB pair, laid by hand as a differential pair (0.4 mm / 0.15 mm, lengths matched to 0.01 mm), and the small ones for the trackpad bay (cable adapter, clip-in modules) by script. `generate.py check` passes |
+| Schematics (main, satellite, VGA daughterboard, 2 MCU modules, optional trackpad cable adapter, three boards for the clip-in modules, one for the display) | Done. KiCad 10, ERC clean |
+| PCBs | All placed and DRC clean, with module edge pads verified pin-for-pin against the landing pads. All ten boards **routed**: the VGA daughterboard, both (4-layer) MCU modules and the satellite by Freerouting, the main board too except its USB pair, laid by hand as a differential pair (0.4 mm / 0.15 mm, lengths matched to 0.01 mm), and the small ones (cable adapter, clip-in modules, display) by script. `generate.py check` passes |
 | Firmware | libhmk `keyboard.json` per module, traced from the schematics, plus a small libhmk patch for hot-plugging the VGA cable (host-tested). **Both compile** (AT32 34.4 KB, F446 38.1 KB); no rotary encoder under libhmk |
-| QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad or trackball module. **Builds** (46.0 KB) and passes host tests; VIA not yet |
+| QMK | F446 module: hall-effect matrix with per-key actuation + rapid trigger in a typing and a gaming profile, the rotary encoder and the optional trackpad, trackball module or display. **Builds** (51.1 KB) and passes host tests; VIA not yet |
 | Plate (aluminium DXF + FR4 KiCad board), foams, case plan | Done: [docs/mechanical.md](docs/mechanical.md) |
-| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests, a swappable trackpad bay or a [compact right case](docs/mechanical.md#compact-right-case-no-trackpad) without one ([mechanical.md](docs/mechanical.md#3d-case)), and printable clip-in modules for it: trackball, trackpad, blank ([modules.md](docs/modules.md)) |
+| 3D case | Done: tray + frame per half, for aluminium (STEP + tap drawing) or FDM printing with heat-set inserts (STEP/STL), fit-checked against the boards; 1/4"-20 tripod/Arca mounts for tenting and desk arms, printable 5/10/15° tent wedges and palm rests, a swappable trackpad bay or a [compact right case](docs/mechanical.md#compact-right-case-no-trackpad) without one, which can have a [display](docs/display.md) ([mechanical.md](docs/mechanical.md#3d-case)), and printable clip-in modules for it: trackball, trackpad, blank ([modules.md](docs/modules.md)) |
 
 ![Main half, underside](docs/img/main-bottom.png)
 
@@ -54,6 +54,7 @@ docs/
   bring-up.md         ordering, assembly, first power-up, flashing, calibration
   sensors.md          Hall/TMR sensor options and the field the common HE switches give
   modules.md          clip-in modules for the trackpad bay: trackball, trackpad, blank
+  display.md          a small display in the compact right case: nice!view or 0.91" OLED
   mounting.md         tenting stands and desk/chair mounts for the 1/4"-20 sockets
   grounding.md        grounding plan for the aluminium case, plate and knob
   cost.md             what a build costs: JLC quotes and estimates, one unit and a batch of five
@@ -61,7 +62,7 @@ hardware/
   generate.py         regenerates everything below (see hardware/README.md)
   vgacorne/           the generator: layout, circuits, schematic/PCB writers, checks
   lib/                project symbols/footprints (AT32F405RCT7, HE switch, M2 standoff...)
-  kicad/{main,satellite,link,module_at32,module_f446,cirque_adapter,bay_dock,bay_contacts,bay_ball}/   KiCad 10 projects
+  kicad/{main,satellite,link,module_at32,module_f446,cirque_adapter,bay_dock,bay_contacts,bay_ball,display}/   KiCad 10 projects
   mechanical/         plate, foam and case-plan DXFs (+ SVG previews), FR4 plate boards;
                       case-machined/ (STEP + hole drawings) and case-printed/ (STEP + STL)
   bom/                grouped BOM CSVs
@@ -104,7 +105,7 @@ which are yours to edit.
   swap it later: an Azoteq TPS65 (multi-touch, 65 × 49 mm, landscape) or a 40 mm Cirque
   Pinnacle, picked for the firmware in `hardware/vgacorne/trackpad.py`. QMK only. See [architecture](docs/architecture.md#trackpad-optional).
   Or fit a dock and swap [clip-in modules](docs/modules.md) by hand: a 25 mm trackball, the trackpad, a blank.
-  Want none of it? A [compact right case](docs/mechanical.md#compact-right-case-no-trackpad), 34 mm narrower, takes the same board.
+  Want none of it? A [compact right case](docs/mechanical.md#compact-right-case-no-trackpad), 34 mm narrower, takes the same board, and has room for a small [display](docs/display.md) on the same connector.
 - **Mouse buttons and a rotary encoder on the left half**, for the hand that
   isn't on the trackpad. They fill the satellite muxes' three spare channels;
   the encoder's two contacts share one channel as four voltage levels. See

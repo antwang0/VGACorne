@@ -31,7 +31,6 @@ CLEAR = 0.2
 EDGE = 0.35                     # copper to the board's edge
 VIA_D, VIA_DRILL = 0.6, 0.3
 POUR_GAP, POUR_MIN = 0.25, 0.2    # as pcb.Builder.ground_zones sets them
-HEAD_R = 1.9                    # M2 pan head
 VIA_COST = 6.0                  # mm of track
 _STEPS = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
           (1, 1, math.sqrt(2)), (1, -1, math.sqrt(2)), (-1, 1, math.sqrt(2)), (-1, -1, math.sqrt(2))]
@@ -54,7 +53,8 @@ def _shape(pad, layer) -> Polygon:
 
 
 class Maze:
-    def __init__(self, builder, outline: Polygon, cutouts: list[Polygon] = (), heads: list[tuple[float, float]] = (), seed: int = 1):
+    def __init__(self, builder, outline: Polygon, cutouts: list[Polygon] = (), heads: list[tuple[float, float, float]] = (), seed: int = 1,
+                 rests_on: Polygon | None = None):
         self.b, self.seed = builder, seed
         self.drawn: list = []
         self.seen: dict = {}
@@ -70,8 +70,10 @@ class Maze:
         self.nx, self.ny = int((x1 - x0) / GRID) + 2, int((y1 - y0) / GRID) + 2
         gx, gy = np.meshgrid(x0 + np.arange(self.nx) * GRID, y0 + np.arange(self.ny) * GRID, indexing="ij")
         self.gx, self.gy = gx, gy
-        # Copper on each layer, as (net, shape); holes without copper belong to no net
-        self.copper: list[list[tuple[str, Polygon]]] = [[("", Point(h).buffer(HEAD_R, 32)) for h in heads], []]
+        # Copper on each layer, as (net, shape); holes without copper belong to no net. Bare metal the
+        # board lies on is grounded: it keeps the signals away, and its own pour may touch it
+        self.copper: list[list[tuple[str, Polygon]]] = [[("", Point(x, y).buffer(r, 32)) for x, y, r in heads],
+                                                        [("GND", rests_on)] if rests_on else []]
         self.pads: dict[str, list[tuple[Polygon, tuple[int, ...]]]] = {}
         self.holes: list[tuple[str, Polygon]] = []
         self.fine: list[tuple[str, Polygon]] = []       # pads of fine-pitch connectors

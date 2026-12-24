@@ -366,6 +366,75 @@ def bay_modules() -> bool:
     return not bad
 
 
+def display_board() -> bool:
+    """The display's board, from where things lie on the two boards and on the makers'
+    drawings: every signal from J5 round the cable's turn to the display's pin, and the
+    board against the case that was cut for it and the metal it lies on."""
+    import pcbnew
+    from shapely.geometry import LineString, Polygon
+    from .display import DISPLAY, NICE_VIEW, OLED, PIN_NAMES
+    from .mechanical import display_rest
+
+    def load(board: str):
+        pcb = pcbnew.LoadBoard(str(KICAD / board / f"vgacorne-{board}.kicad_pcb"))
+        return pcb, {f.GetReference(): f for f in pcb.GetFootprints()}
+
+    def mm(p) -> tuple[float, float]:
+        return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+
+    def pads(fp) -> dict:
+        """{number: (x, y, signal)}. TP_ is the main PCB's side of the bus's series resistors."""
+        return {p.GetNumber(): (*mm(p.GetPosition()), p.GetNetname().removeprefix("/").replace("TP_", "I2C_"))
+                for p in fp.Pads() if p.GetNumber() not in ("", "MP")}
+
+    bad = []
+    j5 = load("main")[1]["J5"]
+    pcb, fps = load("display")
+    j1, j2 = fps["J1"], fps["J2"]
+    # One above the other, both on top with the mouth to the front: a conductor keeps its
+    # x round the turn. The turn puts the cable's other side down, where J1 has its contacts.
+    if any(fp.GetLayer() != pcbnew.F_Cu or round(math.cos(fp.GetOrientation().AsRadians()), 3) != 1 for fp in (j5, j1)):
+        bad.append("J5 and J1 don't face the same way")
+    if DISPLAY.cable[1] != "opposite sides":
+        bad.append("the cable must be bare on opposite sides")
+    for n, (x, y, sig) in pads(j5).items():
+        a, b, got = min(pads(j1).values(), key=lambda p: abs(p[0] - x))
+        if abs(a - x) > 0.05 or abs(b - y) > 0.05 or (got != sig and not (sig == "I2C_NRST" and got.startswith("unconnected-"))):
+            bad.append(f"J5 pin {n} ({sig}) meets {got}")
+    # What each display calls the signals, and where its maker's drawing puts the pins
+    is_called = {"MOSI": "I2C_SDA", "SCK": "I2C_SCL", "CS": "I2C_RDY", "SDA": "I2C_SDA", "SCL": "I2C_SCL", "VCC": "+3V3", "GND": "GND"}
+    holes = list(pads(j2).values())
+    for m, row in ((NICE_VIEW, 0), (OLED, 1)):
+        names = PIN_NAMES[m.name]
+        for i, name in enumerate(names):
+            x, y = DISPLAY.x + (i - (len(names) - 1) / 2) * 2.54, DISPLAY.rows[row]
+            a, b, sig = min(holes, key=lambda p: math.dist(p[:2], (x, y)))
+            if math.dist((a, b), (x, y)) > 0.05 or sig != is_called[name]:
+                bad.append(f"{m.name}'s {name} meets {sig}")
+    r1 = {p[2] for p in pads(fps["R1"]).values()}
+    if r1 != {"I2C_RDY", "GND"} or fps["R1"].GetValue() != "4.7k":
+        bad.append("R1 must hold RDY low: the firmware looks for it")
+    # The board as cut, and its screws, are the case's
+    shape = pcbnew.SHAPE_POLY_SET()
+    pcb.GetBoardPolygonOutlines(shape, False)
+    o = shape.Outline(0)
+    cut = Polygon([mm(o.CPoint(i)) for i in range(o.PointCount())])
+    if cut.symmetric_difference(DISPLAY.outline()).area > 0.5 or shape.OutlineCount() != 1:
+        bad.append("the board's outline isn't display.py's")
+    if any(math.dist(mm(fps[ref].GetPosition()), xy) > 0.02 for ref, xy in zip(("H1", "H2"), DISPLAY.holes)):
+        bad.append("the screws' holes aren't over the tray's threads")
+    # The solder mask alone doesn't insulate it from the tray's bare metal
+    metal = display_rest()
+    for t in pcb.GetTracks():
+        via = t.Type() == pcbnew.PCB_VIA_T
+        if t.GetNetname() != "GND" and (via or t.GetLayer() == pcbnew.B_Cu):
+            width = pcbnew.ToMM(t.GetWidth(pcbnew.B_Cu) if via else t.GetWidth())
+            if (LineString([mm(t.GetStart()), mm(t.GetEnd())]).distance(metal) - width / 2) < 0.3:
+                bad.append(f"{t.GetNetname()} runs under the board where it lies on the tray")
+    print("  display board: " + ("J5 to every pin of either display, fits the case" if not bad else "WRONG " + "; ".join(bad[:4])))
+    return not bad
+
+
 def _module_fit(name: str) -> list[str]:
     from . import module3d
     return module3d.fit(module3d.MODULES[name])
@@ -446,6 +515,7 @@ def run_all() -> bool:
         ok &= module_connector(module)
     ok &= cirque_adapter()
     ok &= bay_modules()
+    ok &= display_board()
     ok &= firmware_config()
     ok &= qmk_host_test()
     ok &= libhmk_host_test()

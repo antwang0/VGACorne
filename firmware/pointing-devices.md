@@ -63,9 +63,10 @@ suspends only the thread that asked.
   the thread looks again once a second, starting from the init. `HE_DBG` counts the refused reads as "unanswered".
 - **Sleep:** the pad is left alone while the computer sleeps. It keeps its power (2–4
   mA), and a touch doesn't wake the computer.
-- **Shared bus:** a display or sensor on the expansion pads would need
-  locking: nothing else uses I2C today. They would also have to put up with the trackball, which
-  uses the bus's two wires for a protocol of its own.
+- **Shared bus:** a sensor on the expansion pads would need
+  locking: nothing outside this thread uses I2C today. It would also have to put up with the trackball and the
+  [nice!view](../docs/display.md#in-the-firmware), which use the bus's two wires for protocols of their own.
+- **Display:** if neither pad nor ball is there, the thread looks for the compact case's display and draws on it.
 
 **Tap bug in QMK, worked around.** From reading the code (not confirmed on
 hardware): `azoteq_iqs5xx_get_report()` starts from the previous report's

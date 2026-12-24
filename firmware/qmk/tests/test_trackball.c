@@ -166,6 +166,7 @@ void chSysLock(void) { failures += locked, locked = true; }
 void chSysUnlock(void) { failures += !locked, locked = false; }
 void chThdCreateStatic(void *s, size_t n, int p, void (*f)(void *), void *a) { (void)s, (void)n, (void)p, (void)f, (void)a; }
 uint32_t timer_read32(void) { return now_us / 1000; }
+uint32_t timer_elapsed32(uint32_t since) { return now_us / 1000 - since; }
 uint8_t  get_mods(void) { return 0; }
 msg_t    palWaitLineTimeoutS(pin_t p, sysinterval_t ms) {
     for (uint32_t t = 0; t < ms; t++) {
@@ -190,6 +191,11 @@ static bool init_pad(void) {
     wait_ms(100);
     return traffic();
 }
+i2c_status_t i2c_transmit(uint8_t a, const uint8_t *d, uint16_t n, uint16_t t) { // for a display: test_display.c
+    (void)a, (void)d, (void)n, (void)t, traffic();
+    return I2C_STATUS_TIMEOUT;
+}
+void         chSysPolledDelayX(uint32_t cycles) { (void)cycles; }
 i2c_status_t azoteq_iqs5xx_get_base_data(azoteq_iqs5xx_base_data_t *d) {
     if (!traffic()) return I2C_STATUS_TIMEOUT;
     d->number_of_fingers = pad_x != 0, d->x.h = (uint8_t)(pad_x >> 8), d->x.l = (uint8_t)pad_x;
