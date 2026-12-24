@@ -39,7 +39,7 @@ void keyboard_pre_init_kb(void) {
 
 #ifdef POINTING_DEVICE_ENABLE
 // ---------------------------------------------------------------------------
-// The display in the compact right case, if there is one: screen.h has what it shows
+// The display, if there is one: screen.h has what it shows
 // ---------------------------------------------------------------------------
 
 #    ifndef DISPLAY_OFF_MS
@@ -89,7 +89,7 @@ static void update_display(bool asleep) {
 
     screen_t s;
     memset(&s, 0, sizeof(s)); // the padding too: screens are compared byte by byte
-    s.blank = asleep || (display_found() == DISPLAY_OLED && last_input_activity_elapsed() >= DISPLAY_OFF_MS);
+    s.blank = asleep || (display_found() != DISPLAY_SHARP && last_input_activity_elapsed() >= DISPLAY_OFF_MS);
     if (!s.blank) {
         const uint8_t layer = get_highest_layer(layer_state);
         const char   *name  = display_layer_name_user(layer);
@@ -207,6 +207,7 @@ static void print_values(void) {
             faults[he_link_fault()]);
 #    ifdef POINTING_DEVICE_ENABLE
     const trackpad_stats_t pad = trackpad_thread_stats();
+    if (display_found() == DISPLAY_CORNER) uprintf("display: 1.09\" OLED behind the trackpad\n");
     if (pad.found == TRACKPAD_BALL) {
         uprintf("trackball: %lu reads, surface quality %u, shutter %u\n", (unsigned long)pad.reads, pad.squal, pad.shutter);
     } else if (pad.found == TRACKPAD_DISPLAY) {

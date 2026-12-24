@@ -546,8 +546,9 @@ A host test runs the real matrix code against simulated sensors. VIA support and
   taller case. See [mechanical.md](mechanical.md#vga-daughterboard).
 - **RGB.** Left out: it would use pins and power budget, and libhmk doesn't
   drive it.
-- **A display on the main board.** Left out for the same reasons. The compact right case can
-  have [one on J5](display.md) instead, with QMK.
+- **A display on the main board.** Left out for the same reasons. Either right case can
+  have [one on a board of its own](display.md) instead, with QMK: behind the trackpad on the expansion pads,
+  or in the compact case on J5.
 
 ## Open items
 

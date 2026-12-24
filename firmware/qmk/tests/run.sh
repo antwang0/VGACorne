@@ -1,6 +1,7 @@
 #!/bin/sh
 # Host tests of the keyboard's own code (no hardware or ARM toolchain needed).
-# "run.sh screens <file.png>" draws what the display shows instead (docs/img/display-screens.png).
+# "run.sh screens <file.png>" draws what the display shows instead (docs/img/display-screens.png),
+# "run.sh screens <file.png> lying" what the one behind the trackpad does (docs/img/display-corner-screens.png).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 kb="$here/../keyboards/vgacorne"
@@ -21,9 +22,9 @@ build_run() {
 
 args=
 if [ "$1" = screens ]; then
-    args="$out/screens.pgm"
+    args="$out/screens.pgm $3"
     build_run "$kb" test_display trackpad_thread.c pmw3610.c display.c screen.c
-    python3 - "$args" "$2" <<'EOF'
+    python3 - "$out/screens.pgm" "$2" <<'EOF'
 import struct, sys, zlib
 words = open(sys.argv[1]).read().split()
 w, h, dots, n = int(words[1]), int(words[2]), [int(v) for v in words[4:]], 3  # each dot n x n pixels

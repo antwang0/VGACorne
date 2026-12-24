@@ -11,10 +11,11 @@ Everything comes from the 2D case plan (:func:`mechanical.case`, the layers of
   round the keys with its lip over the plate's edge, the 1.5 mm roof over the
   tab, bay and USB ear, the trackpad's counterbore and well (open down to the
   seam), the engraved wordmark, and blind M2.5 tap holes.
-* The compact case has a second **frame** with a window for the display
-  (display.py): a clear pane flush with the top on a bevelled ledge, and a hollow
-  over the display's board. Its tray has that board's threads and its cable's
-  pocket either way.
+* Both of the main half's cases have a second **frame** with a window for a
+  display (display.py: in the trackpad's place; corner.py: behind the trackpad):
+  a clear pane flush with the top on a bevelled ledge, and a hollow over the
+  display's board. The trays have that board's threads and its cable's pocket
+  either way.
 * Outside edges: a wide chamfer where the palms meet the frame, a round on the
   rest of its top, a chamfer each side of the seam and one round the underside
   (``EDGE_*``; chamfers throughout on a print).
@@ -56,6 +57,7 @@ from shapely.ops import substring, unary_union
 
 from . import geometry as geo
 from . import mechanical as mech
+from .corner import CORNER
 from .display import DISPLAY, MODULES as DISPLAY_MODULES
 from .trackpad import BAY, CANDIDATES, CIRQUE_ADAPTER, FFC_H, FFC_SLOT, PADS
 
@@ -154,7 +156,7 @@ SCREW_EDGE = 1.0                # material between the counterbore and the cavit
 SCREW_KEEP = 2.0                # from gasket pockets, ports and the trackpad
 PALM_ROOF = 1.0                 # at least this between a palm rest hole and a gasket pocket's floor above it
 
-DISPLAY_FRAME = "frame-display"  # the compact case's second frame
+DISPLAY_FRAME = "frame-display"  # the main half's second frame, in either case
 
 LEDGE = 1.5                     # under the trackpad's counterbore, where the roof alone leaves 0.35
 LIP_Z = ST.plate_top + mech.LIP_GAP  # underside of the edge round the keys
@@ -340,6 +342,7 @@ class Half:
         self.pockets = self.layers["GASKET_POCKETS"]
         db = self.layers["DAUGHTERBOARD"][0]
         self.db = db
+        self.display = mech.DISPLAYS.get(name)
         self.face = db.bounds[1] - mech.PORT_WALL          # board y of the back face
         self.through = (self.face - 1.0, db.bounds[1] + 0.5)
         self.vga_x = (db.bounds[0] + db.bounds[2]) / 2
@@ -350,7 +353,7 @@ class Half:
     def parts(self) -> dict[str, Part]:
         """What the case is made of, by the name in the files. A frame is the last one or two."""
         out = {"tray": self.tray(), "frame": self.frame()}
-        if self.name == mech.COMPACT:
+        if self.display:
             out[DISPLAY_FRAME] = self.frame(display=True)
         return out
 
@@ -375,6 +378,7 @@ class Half:
         keep += [p.buffer(SCREW_KEEP) for p in self.layers["PORTS"] + self.layers["JACKSCREWS"]]
         keep += [p.buffer(SCREW_KEEP) for name in ("TRACKPAD", "TRACKPAD_WELL", "TRACKPAD_POCKET")
                  for p in self.layers.get(name, [])]
+        keep += [p.buffer(SCREW_EDGE) for p in self.layers.get("DISPLAY_HOLLOW", [])]
         return unary_union(keep)
 
     def _screw_positions(self) -> list[tuple[float, float]]:
@@ -391,7 +395,10 @@ class Half:
                 cands.append((p.x, p.y))
         count = max(6, min(8, round(self.outer.exterior.length / 60)))
         # Farthest-point sampling from the point nearest the back face's middle.
-        chosen = [min(cands, key=lambda c: math.dist(c, (self.vga_x, self.face)))]
+        if self.display is CORNER:      # one more, in the corner behind the trackpad
+            chosen, count = list(CORNER.frame_screws), count + 1
+        else:
+            chosen = [min(cands, key=lambda c: math.dist(c, (self.vga_x, self.face)))]
         while len(chosen) < count:
             chosen.append(max(cands, key=lambda c: min(math.dist(c, q) for q in chosen)))
         cx, cy = self.outer.centroid.x, self.outer.centroid.y
@@ -492,7 +499,7 @@ class Half:
         cutters = [prism(self.pockets, SEAM - GASKET_SET, SEAM + 1),
                    prism(self.layers.get("TRACKPAD_POCKET", []), ST.floor, SEAM + 1),
                    prism(self.layers.get("CABLE_SLOT", []), mech.CABLE_SLOT_Z, SEAM + 1),
-                   prism(self.layers.get("DISPLAY_POCKET", []), DISPLAY.pocket_z(ST), SEAM + 1),
+                   prism(self.layers.get("DISPLAY_POCKET", []), self.display.pocket_z(ST) if self.display else 0, SEAM + 1),
                    prism(self.layers.get("FLOOR_ACCESS", []), under - 1, ST.floor + 1),
                    prism(self.layers.get("FLOOR_POCKETS", []), ST.floor - mech.FLOOR_POCKET, ST.floor + 1),
                    *self._ports()]
@@ -543,13 +550,16 @@ class Half:
         return _cut(part, cutters)
 
     def _window(self, part: Part) -> Part:
-        """The compact frame, hollowed out over the display's board, with a window over the display."""
-        d = DISPLAY
+        """The frame, hollowed out over the display's board, with a window over the display."""
+        d = self.display
         under, ledge = d.ledge_z(ST)
-        part = part - prism(self.layers["DISPLAY_HOLLOW"], SEAM - 1, TOP - ST.roof)
-        # The roof is too thin to hold a ledge under the pane: thicken it there.
-        round_it = d.recess().buffer(1.0, 16).intersection(unary_union([self.inner, *self.layers["DISPLAY_HOLLOW"]]))
-        part = part + prism(round_it.buffer(0.05, join_style="mitre"), under, TOP - ST.roof + 0.05)
+        for hollow, top in d.cuts(ST):
+            part = part - prism(hollow, SEAM - 1, top)
+        # The roof is too thin to hold a ledge under the pane: thicken it where it is all there is.
+        thin = unary_union([self.inner, *[hollow for hollow, top in d.cuts(ST) if top > under]])
+        round_it = d.recess().buffer(1.0, 16).intersection(thin)
+        if not round_it.is_empty:
+            part = part + prism(round_it.buffer(0.05, join_style="mitre"), under, TOP - ST.roof + 0.05)
         # Upright for the first fraction of a millimetre, then bevelled up to the ledge.
         # The bevel's cutter runs on at both ends, so none of its edges lies on another.
         low, high = 0.1, 0.2
@@ -561,7 +571,7 @@ class Half:
 
     def contents(self, frame: str = "frame") -> dict[str, Part]:
         out = contents(self.side, "TRACKPAD" in self.layers)
-        return {**out, **display_contents()} if frame == DISPLAY_FRAME else out
+        return {**out, **display_contents(self.name)} if frame == DISPLAY_FRAME else out
 
 
 @functools.cache
@@ -577,6 +587,9 @@ def contents(side: str, trackpad: bool) -> dict[str, Part]:
     board = "main" if main else "satellite"
     under = mech.bottom_side(mech.HARDWARE / "kicad" / board / f"vgacorne-{board}.kicad_pcb")
     db = mech.daughterboard_footprint(side)
+    # Against the wall there is only the DE-15's flange
+    (x0, y0, x1, y1), (flange, board_y) = db.bounds, mech.DE15_FLANGE
+    db = box(x0, y0 + board_y, x1, y1).union(box((x0 + x1 - flange) / 2, y0, (x0 + x1 + flange) / 2, y1))
     out = {
         "PCB": body(geo.pcb_outline(side), ST.pcb_bottom, pcb_top),
         "plate": body(mech.plate(side)[0], ST.plate_bottom, ST.plate_top),
@@ -618,8 +631,42 @@ def contents(side: str, trackpad: bool) -> dict[str, Part]:
     return out
 
 
+def display_contents(case: str) -> dict[str, Part]:
+    return corner_contents() if mech.DISPLAYS[case] is CORNER else compact_contents()
+
+
 @functools.cache
-def display_contents() -> dict[str, Part]:
+def corner_contents() -> dict[str, Part]:
+    """The corner display with its board, and the room for its tail and its lead."""
+    def body(geom, z0, z1):
+        return prism(_inset(geom), z0, z1)
+
+    d, p, top = CORNER, CORNER.panel, SEAM + CORNER.pcb
+    back = top + d.tape
+    j1, j2 = d.connectors()
+    x0, _, x1, _ = d.trough
+    pads = unary_union([Point(xy) for xy in d.pads()]).envelope.buffer(1.2)
+    return {
+        "display board": body(d.outline(), SEAM, top),
+        "display": body(d.panel_outline().buffer(p.tolerance / 2, join_style="mitre"), back, back + p.height),
+        "display's tape": body(d.panel_outline().intersection(d.outline()), top, back),
+        # Its tail: past the end of the glass, and flat under the board
+        "display's tail": body(d.turn_room(), SEAM - FFC_SLOT - 1.0, back + p.glass + 0.3),
+        "display's tail under the board": body(d.tail_room().difference(d.turn_room()), SEAM - FFC_SLOT - 1.0, SEAM),
+        "display board's connector for the lead": body(j1, SEAM - d.j1_size[2], SEAM),
+        "display board's connector": body(j2, SEAM - FFC_H, SEAM),
+        "display board's other parts": body(d.parts_room(), SEAM - d.parts_h, SEAM),
+        "display board's screws": body([Point(xy).buffer(d.head[0] / 2, 32) for xy in d.holes], top, top + d.head[1]),
+        # The lead: its plug, down the trough, and over the case foam to the pads under the main PCB
+        "display's lead, at its plug": body(d.lead_room(), ST.floor + 0.1, SEAM),
+        "display's lead": body(d.lead_way(), ST.floor + 0.1, ST.floor + 0.1 + 2 * d.lead[1] + 0.3),
+        "display's lead at the pads": body(pads, ST.floor + ST.case_foam + ST.foam_gap - d.lead[1], ST.floor + ST.case_foam + ST.foam_gap),
+        "window pane": body(d.pane_outline(), TOP - d.pane, TOP),
+    }
+
+
+@functools.cache
+def compact_contents() -> dict[str, Part]:
     """The display's board and all that is on it, with the room for either display and for the cable's turn."""
     def body(geom, z0, z1):
         return prism(_inset(geom), z0, z1)
@@ -646,31 +693,39 @@ def display_contents() -> dict[str, Part]:
 
 def display_problems(half: Half, tolerance: float = 1e-3) -> list[str]:
     """The display's own rules, and its parts against each other and what else is in the case."""
-    out = [f"display: {p}" for p in DISPLAY.problems(ST)]
-    new, old = display_contents(), half.contents()
+    display, corner = half.display, half.display is CORNER
+    out = [f"display: {p}" for p in display.problems(ST)]
+    new, old = display_contents(half.name), half.contents()
     names = list(new)
     displays = [m.name for m in DISPLAY_MODULES]
     for i, a in enumerate(names):
         for b, body in [*((b, new[b]) for b in names[:i]), *old.items()]:
             if any(n in a for n in displays) and any(n in b for n in displays) and not (a.endswith(b) or b.endswith(a)):
                 continue        # one or the other
+            if corner and any(what in a and what in b for what in ("tail", "lead")):
+                continue        # the room of one thing
             v = (new[a] & body).volume
             if v > tolerance:
                 out.append(f"{a} runs into the {b} ({v:.2f} mm^3)")
     # The frame's screws keep a wall round them beside the hollow and the cable's pocket
     b = half.build
     for what, name, r in (("frame", "DISPLAY_HOLLOW", b.hole[0]), ("tray", "DISPLAY_POCKET", b.head[0])):
-        room = unary_union(half.layers[name])
+        room = unary_union(half.layers[name] + (half.layers.get("TRACKPAD_POCKET", []) if what == "tray" else []))
         worst = min(room.distance(Point(s)) for s in half.screws) - r / 2
         if worst < SCREW_EDGE:
             out.append(f"{what}: only {worst:.2f} mm between a screw's hole and the display's {name.split('_')[1].lower()}")
-    wall = half.outer.difference(half.inner).difference(unary_union(half.layers["DISPLAY_POCKET"]))
+    wall = half.outer.difference(half.inner)
+    for xy in half.screws:
+        if not wall.contains(Point(xy).buffer(b.head[0] / 2 + SCREW_EDGE - 0.01, 16)):
+            out.append(f"no room for the frame's screw at x {xy[0]:.1f}, y {xy[1]:.1f}")
+    wall = wall.difference(
+        unary_union(half.layers["DISPLAY_POCKET"] + half.layers.get("TRACKPAD_POCKET", [])))
     for xy in half.display_screws:
         if not wall.contains(Point(xy).buffer(b.hole[0] / 2 + SCREW_EDGE, 16)):
             out.append(f"no room for the display board's thread at x {xy[0]:.1f}, y {xy[1]:.1f}")
-    if DISPLAY.screw - DISPLAY.pcb < 3.0 or DISPLAY.screw - DISPLAY.pcb > b.hole[1] - 0.5:
+    if display.screw - display.pcb < 3.0 or display.screw - display.pcb > b.hole[1] - 0.5:
         out.append("the display board's screws are the wrong length")
-    if DISPLAY.outline().intersection(wall).area < 150.0:
+    if display.outline().intersection(wall).area < (90.0 if corner else 150.0):
         out.append("the display's board has too little under it")
     return out
 
@@ -804,20 +859,23 @@ DRAWING_NOTES = [
 
 
 def _notes(half: Half, part: str) -> list[str]:
-    """The drawing's notes: the compact case has no trackpad, and its frame no wordmark."""
-    if half.name != mech.COMPACT:
+    """The drawing's notes: the compact case has no trackpad, and the main half's frames no wordmark."""
+    if not half.display:
         return DRAWING_NOTES
-    d, z = DISPLAY, DISPLAY.ledge_z(ST)
-    out = [n for n in DRAWING_NOTES if not n.startswith(("Trackpad", "Slot for the trackpad", "WORDMARK"))]
+    d, compact = half.display, half.name == mech.COMPACT
+    z = d.ledge_z(ST)
+    out = [n for n in DRAWING_NOTES if not compact or not n.startswith(("Trackpad", "Slot for the trackpad", "WORDMARK"))]
     sharp = " Leave the trackpad counterbore's rim sharp."
-    own, rim = [], ""
+    own, rim = [], "" if compact else sharp
     if part == "tray":
         own = [f"DISPLAY layer: pocket {SEAM - d.pocket_z(ST):g} deep from the seam."]
     elif part == DISPLAY_FRAME:
-        own = [f"DISPLAY layer: from below, hollow {TOP - ST.roof - SEAM:g} deep from the seam (up to the {ST.roof:g} roof);",
+        own = [f"DISPLAY layer: from below, hollow {TOP - ST.roof - SEAM:g} deep from the seam (up to the {ST.roof:g} roof);" if compact else
+               "DISPLAY layer: from below, hollow " + ", and ".join(f"{top - SEAM:.2f} deep {where}" for (_, top), where in
+                                                                 zip(d.cuts(ST), ("from the seam", "in the rectangle over the display;"))),
                f"from above, a recess {TOP - z[1]:g} +0.1/-0 deep for a clear pane, and in it the window, bevelled "
                f"{d.bevel:g} x 45 deg from above (outer line: the bevel's edge)."]
-        rim = sharp.replace("trackpad counterbore", "window recess")
+        rim = sharp.replace("trackpad counterbore's rim", "window recess's rim" if compact else "rims of the trackpad counterbore and the window recess")
     out = [n.replace(sharp, rim) for n in out]
     if part == DISPLAY_FRAME:
         out = [n.replace("(r 1.0, through the 1.6 back face)", f"(r 1.0, through the 1.6 back face) and the window (r {d.window_r:.1f})") for n in out]
@@ -897,15 +955,19 @@ def drawing(half: Half, part: str, path: Path) -> Path | None:
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.MM
     msp = doc.modelspace()
-    for name in ("OUTLINE", "HOLES", "BARE", "WORDMARK", "TEXT", *(["DISPLAY"] if half.name == mech.COMPACT else [])):
+    for name in ("OUTLINE", "HOLES", "BARE", "WORDMARK", "TEXT", *(["DISPLAY"] if half.display else [])):
         doc.layers.add(name)
     for letter in half.layers.get("WORDMARK", []) if part == "frame" else []:
         for ring in [letter.exterior, *letter.interiors]:
             msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "WORDMARK"})
     # Pocket, recess and window for the display
-    d = DISPLAY
-    for poly in {"tray": half.layers.get("DISPLAY_POCKET", []),
-                 DISPLAY_FRAME: [d.recess(), d.hole(), d.bevel_edge()]}.get(part, []):
+    d = half.display
+    shown = []
+    if d and part == "tray":
+        shown = half.layers["DISPLAY_POCKET"]
+    elif d and part == DISPLAY_FRAME:
+        shown = [d.recess(), d.hole(), d.bevel_edge(), *(h for h, _ in d.cuts(ST) if d is CORNER)]
+    for poly in shown:
         msp.add_lwpolyline([(x, -y) for x, y in poly.exterior.coords], close=True, dxfattribs={"layer": "DISPLAY"})
     for ring in [half.outer.exterior]:
         msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "OUTLINE"})

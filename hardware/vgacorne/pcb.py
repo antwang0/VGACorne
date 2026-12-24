@@ -23,6 +23,7 @@ from shapely.geometry import Point, Polygon, box
 from shapely.ops import unary_union
 
 from . import geometry as geo
+from .corner import CORNER, LEAD
 from .display import DISPLAY, MODULES as DISPLAY_MODULES, PIN_NAMES
 from .modules import BALL, BOARD, DOCK, SIDE as BAY_SIDE, place, place_point
 from .trackpad import BAY, CIRQUE_ADAPTER
@@ -764,7 +765,7 @@ def build_bay_ball(c: Circuit, pcb_path: Path) -> Builder:
 
 def build_display(c: Circuit, pcb_path: Path) -> Builder:
     """Drawn where it lies on the compact tray, in the main PCB's coordinates."""
-    from .mechanical import display_rest
+    from .mechanical import COMPACT, display_rest
 
     d = DISPLAY
     outline = d.outline()
@@ -786,7 +787,37 @@ def build_display(c: Circuit, pcb_path: Path) -> Builder:
             b.text(names[i], d.pin(m, i)[0] + sign * (1.05 + 0.4 * len(names[i])) - (0.15 if i == 0 else 0), row, pcbnew.F_SilkS, size=1.0)
     b.edge(outline)
     _finish(b, [("+3V3", 0.3), ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("I2C_RDY", 0.2)], heads=d.holes, head_r=d.head[0] / 2 + 0.15,
-            rests_on=display_rest().buffer(0.3))
+            rests_on=display_rest(COMPACT).buffer(0.3))
+    return b
+
+
+def build_display_corner(c: Circuit, pcb_path: Path) -> Builder:
+    """Drawn where it lies on the right tray, in the main PCB's coordinates. The panel covers
+    its top, so everything is underneath."""
+    from .mechanical import display_rest
+
+    d = CORNER
+    outline = d.outline()
+    b = Builder(c, BAY_SIDE, outline, pcb_path, has_keys=False, thickness=d.pcb)
+    b.face("J1", *d.j1, (0, 1), mirror=False)
+    b.face("J2", d.j2_x, d.y, (-1, 0), mirror=False)
+    for ref, at in zip(("H1", "H2"), d.holes):
+        b.put(ref, *at, 0, "F", mirror=False)
+    # Fanned out in the order of the pins, the panel's 1 at the back
+    for ref, x, y, rot in (("C2", 133.6, 25.6, 90), ("C3", 135.4, 26.4, 90), ("C1", 137.7, 26.5, 90), ("C4", 140.2, 27.3, 90),
+                           ("C5", 142.5, 28.1, 90), ("R1", 133.8, 30.4, 0), ("C7", 134.6, 32.2, 0), ("R2", 134.4, 34.0, 0),
+                           ("C6", 134.2, 36.6, 0)):
+        b.put(ref, x, y, rot, mirror=False)
+    for fp in b.fps.values():
+        fp.Reference().SetVisible(False)
+    _label(b, ("J2:", d.panel.mpn[:9], d.panel.mpn[9:]), 121.0, 26.0, pcbnew.B_SilkS)
+    _label(b, ("J1 to main:", *(f"{i + 1} {net.removeprefix('I2C_').removeprefix('+')}" for i, (net, _) in enumerate(LEAD))),
+           121.0, 31.6, pcbnew.B_SilkS)
+    b.text("< tail       panel on this side", 131.0, 38.4, pcbnew.F_SilkS, size=1.0)
+    b.edge(outline)
+    _finish(b, [("C2P", 0.2), ("C2N", 0.2), ("C1P", 0.2), ("C1N", 0.2), ("VPP", 0.3), ("VCOMH", 0.3), ("IREF", 0.2), ("RES", 0.2),
+                ("I2C_SCL", 0.2), ("I2C_SDA", 0.2), ("+3V3", 0.3)], heads=d.holes, head_r=d.head[0] / 2 + 0.15,
+            rests_on=display_rest(geo.MAIN_SIDE).buffer(0.3))
     return b
 
 
@@ -794,7 +825,7 @@ BUILDERS = {"main": build_main, "satellite": build_satellite, "link": build_link
             "module_at32": build_module, "module_f446": build_module,
             "cirque_adapter": build_cirque_adapter,
             "bay_dock": build_bay_dock, "bay_contacts": build_bay_contacts, "bay_ball": build_bay_ball,
-            "display": build_display}
+            "display": build_display, "display_corner": build_display_corner}
 
 
 def sync_fields(c: Circuit, pcb_path: Path) -> list[str]:

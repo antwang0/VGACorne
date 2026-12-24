@@ -4,6 +4,8 @@
     .venv-render/bin/python hardware/render.py                  # every view -> docs/img/render-*.jpg
     .venv-render/bin/python hardware/render.py hero --samples 32 --scale 0.5   # quick look
     .venv-render/bin/python hardware/render.py bay --module trackball          # a clip-in module in the bay
+    .venv-render/bin/python hardware/render.py display --display               # the display behind the trackpad
+    .venv-render/bin/python hardware/render.py display --display --compact     # the one in the compact case
     .venv-render/bin/python hardware/render.py --blend /tmp/vgacorne.blend     # also save the scene
 
 bpy is only published for Python 3.13, so it gets its own venv next to the
@@ -41,6 +43,7 @@ sys.path.insert(0, str(HERE))
 
 from vgacorne import geometry as geo  # noqa: E402
 from vgacorne import mechanical as mech  # noqa: E402
+from vgacorne.corner import CORNER  # noqa: E402
 from vgacorne.display import DISPLAY, NICE_VIEW  # noqa: E402
 from vgacorne.modules import MODULES, place_point  # noqa: E402
 from vgacorne.trackpad import BAY, MODEL as PAD  # noqa: E402
@@ -56,7 +59,7 @@ VGA_Z = mech.VGA_Z            # DE-15 shell centre
 USB_Z = mech.USB_Z             # USB-C centre above the case underside
 CASE_DIR: Path | None = None   # the case parts as STLs (main() sets it)
 MODULE: str | None = None      # the clip-in module in the bay, a key of MODULES (main() sets it)
-WITH_DISPLAY = False           # a display in the compact case (main() sets it)
+WITH_DISPLAY = False           # a display in the main half (main() sets it)
 
 # Cherry-like sculpt: (height at the dish edge, tilt in degrees; + faces the typist).
 PROFILE = {0: (8.6, 6.0), 1: (7.5, 0.0), 2: (8.1, -6.0), 3: (7.8, 0.0), 4: (7.8, 0.0), 5: (7.8, 0.0)}
@@ -115,27 +118,32 @@ def material(name: str, colour: str, metallic: float = 0.0, rough: float = 0.5,
     return m
 
 
-def screen_material() -> bpy.types.Material:
-    """The first of the screens the firmware's test drew (firmware/qmk/tests/run.sh screens), on a memory LCD's grey."""
+def screen_material(lying: bool = False) -> bpy.types.Material:
+    """The first of the screens the firmware's test drew (firmware/qmk/tests/run.sh screens), on a memory
+    LCD's grey, or, ``lying`` down, the third, in a white OLED's own light."""
     m = bpy.data.materials.new("screen")
     nt = m.node_tree
     bsdf = next(n for n in nt.nodes if n.bl_idname == "ShaderNodeBsdfPrincipled")
-    img = bpy.data.images.load(str(HERE.parent / "docs" / "img" / "display-screens.png"))
+    img = bpy.data.images.load(str(HERE.parent / "docs" / "img" / ("display-corner-screens.png" if lying else "display-screens.png")))
     w, h = img.size
-    n = h // (160 + 128 + 24)                       # pixels to a dot; the margin is 8 dots
+    n = h // (2 * 72 + 8 if lying else 160 + 128 + 24)  # pixels to a dot; the margin is 8 dots
+    x, y, across, down = (2 * 136 + 8, 8, 128, 64) if lying else (8, 8, 68, 160)
     where = nt.nodes.new("ShaderNodeMapping")
-    where.inputs["Location"].default_value = (8 * n / w, 1 - 168 * n / h, 0)
-    where.inputs["Scale"].default_value = (68 * n / w, 160 * n / h, 1)
+    where.inputs["Location"].default_value = (x * n / w, 1 - (y + down) * n / h, 0)
+    where.inputs["Scale"].default_value = (across * n / w, down * n / h, 1)
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image, tex.interpolation = img, "Closest"
     shade = nt.nodes.new("ShaderNodeMix")
     shade.data_type = "RGBA"
-    shade.inputs["A"].default_value = (*srgb("#26292b"), 1.0)
-    shade.inputs["B"].default_value = (*srgb("#c3c8c2"), 1.0)
+    shade.inputs["A"].default_value = (*srgb("#050506" if lying else "#26292b"), 1.0)
+    shade.inputs["B"].default_value = (*srgb("#e6eef5" if lying else "#c3c8c2"), 1.0)
     nt.links.new(nt.nodes.new("ShaderNodeUVMap").outputs["UV"], where.inputs["Vector"])
     nt.links.new(where.outputs["Vector"], tex.inputs["Vector"])
     nt.links.new(tex.outputs["Color"], shade.inputs["Factor"])
-    nt.links.new(shade.outputs["Result"], bsdf.inputs["Base Color"])
+    nt.links.new(shade.outputs["Result"], bsdf.inputs["Emission Color" if lying else "Base Color"])
+    if lying:
+        bsdf.inputs["Base Color"].default_value = (*srgb("#050506"), 1.0)
+        bsdf.inputs["Emission Strength"].default_value = 2.5
     bsdf.inputs["Roughness"].default_value = 0.6
     return m
 
@@ -184,7 +192,7 @@ def materials() -> dict[str, bpy.types.Material]:
         "plug": material("plug", c["plug"], rough=0.45),
         "cable": material("cable", c["cable"], rough=0.55),
         "desk": material("desk", c["desk"], rough=0.75),
-        **({"screen": screen_material(), "pane": pane_material()} if WITH_DISPLAY else {}),
+        **({"screen": screen_material(), "lit": screen_material(lying=True), "pane": pane_material()} if WITH_DISPLAY else {}),
     }
 
 
@@ -433,7 +441,7 @@ class Half:
     def build(self) -> None:
         m, xy, root = self.mats, self.xy, self.root
         opening = mech.plate_outline(self.side).buffer(mech.WALL_CLEARANCE, join_style="round")
-        for part in ("tray", "frame-display" if WITH_DISPLAY and self.case == mech.COMPACT else "frame"):
+        for part in ("tray", "frame-display" if WITH_DISPLAY and self.side == geo.MAIN_SIDE else "frame"):
             mesh_object(f"{self.side}_{part}", stl_mesh(f"{self.side}_{part}", CASE_DIR / f"case-{self.case}-{part}.stl", xy),
                         m["case"], root)
         slab(f"{self.side}_cavity", opening.buffer(0.3), ST.floor, ST.plate_bottom - 0.5, 0.0, xy, m["cavity"], root)
@@ -466,8 +474,8 @@ class Half:
                 slab(f"{self.side}_trackpad_{name}", plan.buffer(-0.1), top - BAY.plate_t,
                      top - 0.03, 0.3, xy, m["trackpad_glass" if PAD.gloss else "trackpad"], root)
 
-        elif WITH_DISPLAY and self.case == mech.COMPACT:
-            self._display()
+        if WITH_DISPLAY and self.side == geo.MAIN_SIDE:
+            self._display() if self.case == mech.COMPACT else self._corner_display()
 
         if self.side == geo.SATELLITE_SIDE:
             self._logo()
@@ -485,13 +493,25 @@ class Half:
         slab("display_glass", m.area(d.x, row, m.dark, m.dark_width), z + m.pcb, z + m.height, 0.0, xy,
              self.mats["trackpad_glass"], self.root)
         slab("display_pane", d.pane_outline(), ST.case_height - d.pane, ST.case_height - 0.02, 0.1, xy, self.mats["pane"], self.root)
-        x0, y0, x1, y1 = m.area(d.x, row, m.picture, m.picture_width).bounds
+        self._picture(m.area(d.x, row, m.picture, m.picture_width).bounds, z + m.height + 0.01, "screen")
+
+    def _corner_display(self) -> None:
+        """The OLED behind the trackpad, under its pane, showing what the firmware draws."""
+        d, p, xy = CORNER, CORNER.panel, self.xy
+        z = ST.plate_bottom + d.pcb
+        slab("corner_board", d.outline(), ST.plate_bottom, z, 0.0, xy, self.mats["cavity"], self.root)
+        slab("corner_panel", d.panel_outline(), z + d.tape, z + d.tape + p.height, 0.0, xy, self.mats["trackpad_glass"], self.root)
+        slab("corner_pane", d.pane_outline(), ST.case_height - d.pane, ST.case_height - 0.02, 0.1, xy, self.mats["pane"], self.root)
+        self._picture(d.picture().bounds, z + d.tape + p.height + 0.01, "lit")
+
+    def _picture(self, bounds: tuple[float, float, float, float], z: float, material: str) -> None:
+        x0, y0, x1, y1 = bounds
         me = bpy.data.meshes.new("display_picture")
-        me.from_pydata([(*xy(x, y), (z + m.height + 0.01) * MM) for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))], [], [(0, 1, 2, 3)])
+        me.from_pydata([(*self.xy(x, y), z * MM) for x, y in ((x0, y1), (x1, y1), (x1, y0), (x0, y0))], [], [(0, 1, 2, 3)])
         uv = me.uv_layers.new()
         for loop, at in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
             uv.data[loop].uv = at
-        mesh_object("display_picture", me, self.mats["screen"], self.root)
+        mesh_object("display_picture", me, self.mats[material], self.root)
 
     def _module(self) -> None:
         """A clip-in module instead of the taped-in trackpad."""
@@ -724,7 +744,8 @@ def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[in
     main = left if left.side == geo.MAIN_SIDE else right
     port = main.vga_end - main.vga_dir * 0.02  # middle of the plug
     bay = main.world(*place_point(0.0, 0.0), mech.STACK.case_height)
-    eye = main.world(DISPLAY.x, DISPLAY.window_y, mech.STACK.case_height)
+    window = DISPLAY if main.case == mech.COMPACT else CORNER
+    eye = main.world(window.x, window.window_y, mech.STACK.case_height)
     s = main.inward  # +x points from the main half towards the other half
     return {
         "hero": (camera("cam_hero", (0.0, -0.58, 0.33), (0.03, 0.035, 0.0), lens=44, fstop=11), (2400, 1350)),
@@ -733,7 +754,8 @@ def views(left: Half, right: Half) -> dict[str, tuple[bpy.types.Object, tuple[in
         "port": (camera("cam_port", port + Vector((0.07 * s, 0.135, 0.085)), port + Vector((-0.012 * s, 0.0, -0.002)),
                         lens=60, fstop=16.0), (1800, 1200)),
         # The bay, or the display, beside the keys, from the user's side.
-        "display": (camera("cam_display", eye + Vector((0.03 * s, -0.1, 0.23)), eye + Vector((0.016 * s, 0.002, 0.0)), lens=75,
+        "display": (camera("cam_display", eye + Vector((0.0, -0.15, 0.24)), eye + Vector((-0.016 * s, -0.022, 0.0)), lens=62,
+                           fstop=16.0), (1800, 1200)) if window is CORNER else (camera("cam_display", eye + Vector((0.03 * s, -0.1, 0.23)), eye + Vector((0.016 * s, 0.002, 0.0)), lens=75,
                            fstop=16.0), (1800, 1200)),
         "bay": (camera("cam_bay", bay + Vector((0.13 * s, -0.24, 0.2)), bay + Vector((0.012 * s, 0.0, 0.0)), lens=60, fstop=16.0),
                 (1800, 1200)),
@@ -797,7 +819,8 @@ def main() -> None:
     ap.add_argument("--compact", action="store_true",
                     help="the main half in its compact case, without a trackpad: writes render-<view>-compact.jpg")
     ap.add_argument("--display", action="store_true",
-                    help="the compact case with a display in its window (docs/display.md): writes render-<view>-display.jpg")
+                    help="with a display in its window (docs/display.md), behind the trackpad or, with --compact, "
+                         "beside the keys: writes render-<view>-corner.jpg or render-<view>-display.jpg")
     ap.add_argument("--samples", type=int, default=256)
     ap.add_argument("--scale", type=float, default=1.0, help="resolution scale")
     ap.add_argument("--out", type=Path, default=OUT, help="output directory")
@@ -805,7 +828,6 @@ def main() -> None:
     ap.add_argument("--cpu", action="store_true", help="render on the CPU")
     ap.add_argument("--case", type=Path, help="case STLs to use (default: mesh the CAD now)")
     args = ap.parse_args()
-    args.compact |= args.display
     if args.compact and ("bay" in args.views or args.module):
         ap.error("the compact case has no bay")
     if "display" in args.views and not args.display:
@@ -838,7 +860,9 @@ def render(args: argparse.Namespace) -> None:
         cam, (w, h) = cams[name]
         scene.camera = cam
         scene.render.resolution_x, scene.render.resolution_y = round(w * args.scale), round(h * args.scale)
-        path = args.out / f"render-{name}{'-display' if args.display and name != 'display' else '-compact' if args.compact and not args.display else ''}.jpg"
+        variant = ("" if name == "display" else "-display") if args.display and args.compact else \
+            "-corner" if args.display else "-compact" if args.compact else ""
+        path = args.out / f"render-{name}{variant}.jpg"
         scene.render.filepath = str(path)
         bpy.ops.render.render(write_still=True)
         print(f"  wrote {path}")

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .corner import CORNER, LEAD, j2_pins
 from .display import DISPLAY, MODULES as DISPLAY_MODULES
 from .geometry import MAIN_SIDE, MODULE_SIZE, SATELLITE_SIDE, all_keys, frame_keys
 from .modules import BALL, BOARD, DOCK, PIN
@@ -106,6 +107,7 @@ R0402 = "Resistor_SMD:R_0402_1005Metric"
 C0402 = "Capacitor_SMD:C_0402_1005Metric"
 C0603 = "Capacitor_SMD:C_0603_1608Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
+R0603 = "Resistor_SMD:R_0603_1608Metric"
 MUX_FP = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
 JST10_FP = "Connector_JST:JST_SH_SM10B-SRSS-TB_1x10-1MP_P1.00mm_Horizontal"
 SH6_FP = "Connector_JST:JST_SH_SM06B-SRSS-TB_1x06-1MP_P1.00mm_Horizontal"
@@ -907,7 +909,45 @@ def display() -> Circuit:
     return Circuit("vgacorne-display", "VGACorne - display board for the compact case", REV, p, blocks, notes, paper="A4")
 
 
+# ---------------------------------------------------------------------------
+# Display behind the trackpad (corner.py)
+# ---------------------------------------------------------------------------
+
+def display_corner() -> Circuit:
+    """A lead from the main PCB's expansion pads to a bare 1.09" OLED: its tail's connector, and
+    what the SSD1312's data sheet asks for round the chip. It makes its own 7.5 V."""
+    d, chip = CORNER, CORNER.panel
+    wires = ", ".join(f"{i + 1} {net.removeprefix('I2C_').removeprefix('+')} ({colour})" for i, (net, colour) in enumerate(LEAD))
+    p = [
+        Part("J1", "Connector_Generic_MountingPin:Conn_01x04_MountingPin", "To the main PCB's TP16-TP19", d.j1_fp,
+             {**{str(i + 1): net for i, (net, _) in enumerate(LEAD)}, "MP": "GND"}, "conn", fields={"MPN": d.j1_mpn},
+             description=f"{d.lead[0]} mm 4-wire JST SH lead with one open end (Qwiic, STEMMA QT), soldered to the main PCB's "
+                         f"expansion pads: {wires}"),
+        C("C1", "10u", "+3V3", "GND", "conn", fp=C0805, description="The booster's supply"),
+        Part("J2", "Connector_Generic_MountingPin:Conn_01x16_MountingPin", chip.mpn, d.j2_fp, {**j2_pins(), "MP": "GND"}, "oled",
+             fields={"MPN": d.j2_mpn},
+             description=f"The tail of a {chip.name} {chip.mpn} (SSD1312), turned under the board. Numbered from the other "
+                         "end than the panel's pins: J2's 16 is the panel's 1"),
+        C("C2", "1u", "C2P", "C2N", "oled", fp=C0603, description="Charge pump"),
+        C("C3", "1u", "C1P", "C1N", "oled", fp=C0603, description="Charge pump"),
+        C("C4", "4.7u", "VPP", "GND", "oled", fp=C0805, description="The pump's 7.5 V: 50 V part, so that it keeps its value there"),
+        C("C5", "4.7u", "VCOMH", "GND", "oled", fp=C0603),
+        C("C6", "1u", "+3V3", "GND", "oled", fp=C0603, description="The logic's supply"),
+        R("R1", "560k", "IREF", "GND", "oled", fp=R0603, description="Sets the dots' current: about 10 uA into IREF"),
+        R("R2", "47k", "+3V3", "RES", "oled", description="Reset: holds RES low for some 50 ms after power-on"),
+        C("C7", "1u", "RES", "GND", "oled", fp=C0603),
+        *[Part(ref, "Mechanical:MountingHole", "M2.5", "MountingHole:MountingHole_2.7mm_M2.5", {}, "conn", in_bom=False)
+          for ref in ("H1", "H2")],
+    ]
+    blocks = [("conn", "Lead from the main PCB's expansion pads", (20.32, 38.1), 190),
+              ("oled", "The panel's tail, bottom contact, and the SSD1312's parts", (20.32, 100.0), 190)]
+    notes = [("Screwed to the right tray's back corner, behind the trackpad, with the panel taped on top and every part\n"
+              "underneath. The bus is the trackpad's: its pull-ups are on the main PCB. IM1 high, CS low: I2C. DC high: address 0x3D.",
+              (20.32, 215.0))]
+    return Circuit("vgacorne-display-corner", "VGACorne - display board behind the trackpad", REV, p, blocks, notes, paper="A4")
+
+
 BOARDS = {"main": main, "satellite": satellite, "link": link,
           "module_at32": module_at32, "module_f446": module_f446, "cirque_adapter": cirque_adapter,
           "bay_dock": bay_dock, "bay_contacts": bay_contacts, "bay_ball": bay_ball,
-          "display": display}
+          "display": display, "display_corner": display_corner}

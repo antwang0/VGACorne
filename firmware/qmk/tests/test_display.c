@@ -3,6 +3,7 @@
 // and trackpads that must not be taken for either. With a file name as its argument it
 // also draws both screens in every state (PBM), to look at.
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -102,6 +103,58 @@ static struct {
     bool    dead; // it no longer answers
 } oled;
 
+// --- the OLED in the corner ----------------------------------------------------------
+// An SSD1312: 128 rows (SEG) of 8 pages (COM, 8 dots each, the least significant first).
+static struct {
+    bool    fitted;
+    uint8_t ram[128][8];
+    uint8_t from[2], to[2], at[2]; // row and page: the window, and where the next byte goes
+    uint8_t mode;
+    int     pieces; // in all
+    bool    on, set_up, pumped;
+    uint32_t longest_us; // the bus taken in one turn
+} corner;
+static i2c_status_t corner_takes(const uint8_t *d, uint16_t n) {
+    if (d[0] == 0x40) {
+        FAULT(corner.mode != 1, "FAIL: dots without the addressing mode");
+        for (uint16_t i = 1; i < n; i++) {
+            corner.ram[corner.at[0]][corner.at[1]] = d[i];
+            if (corner.at[1]++ < corner.to[1]) continue;
+            corner.at[1] = corner.from[1];
+            if (corner.at[0]++ < corner.to[0]) continue;
+            corner.at[0] = corner.from[0];
+            FAULT(i != n - 1, "FAIL: more dots than the window holds");
+        }
+        FAULT(corner.at[0] != corner.from[0] || corner.at[1] != corner.from[1], "FAIL: fewer dots than the window holds");
+        corner.pieces++;
+        return I2C_STATUS_SUCCESS;
+    }
+    FAULT(d[0] != 0, "FAIL: control byte %02X", d[0]);
+    for (uint16_t i = 1; i < n; i++) {
+        const uint8_t c = d[i];
+        if (c == 0x21 || c == 0x22) {
+            FAULT(i + 2 >= n, "FAIL: window without its ends");
+            const int k = c == 0x22;
+            corner.from[k] = corner.at[k] = d[i + 1], corner.to[k] = d[i + 2], i += 2;
+            FAULT(corner.from[k] > corner.to[k] || corner.to[k] > (k ? 7 : 127), "FAIL: window %u to %u", corner.from[k], corner.to[k]);
+        } else if (c == 0xAE || c == 0xAF) {
+            corner.on = c & 1;
+            FAULT(corner.on && !(corner.set_up && corner.pumped), "FAIL: lit before it was set up");
+            for (int x = 0; corner.on && x < 128; x++)
+                FAULT(corner.ram[x][0] == 0x5A && corner.ram[x][7] == 0x5A, "FAIL: lit with dots nobody drew");
+        } else if (c == 0x20 || c == 0x81 || c == 0xA8 || c == 0xD3 || c == 0xD5 || c == 0xD9 || c == 0xDA || c == 0xDB || c == 0x8D) {
+            FAULT(++i >= n, "FAIL: command %02X without its value", c);
+            if (c == 0x20) corner.mode = d[i];
+            if (c == 0xA8) corner.set_up = d[i] == 63;
+            if (c == 0x8D) corner.pumped = d[i] == 0x12;
+            FAULT(c == 0x8D && corner.on && !corner.pumped, "FAIL: lit without its supply");
+        } else {
+            FAULT(c != 0x40 && c != 0xA1 && c != 0xC0 && c != 0xA4 && c != 0xA6, "FAIL: command %02X", c);
+        }
+    }
+    return I2C_STATUS_SUCCESS;
+}
+
 static bool stopped = true; // the I2C driver
 static void traffic(void) {
     FAULT(mcu[SCL].mode != I2C || mcu[SDA].mode != I2C, "FAIL: I2C without its pins");
@@ -110,10 +163,11 @@ static void traffic(void) {
 }
 i2c_status_t i2c_transmit(uint8_t address, const uint8_t *d, uint16_t n, uint16_t timeout) {
     traffic();
-    FAULT(address != 0x78, "FAIL: address %02X", address);
+    FAULT(address != 0x78 && address != 0x7A, "FAIL: address %02X", address);
     FAULT(locked, "FAIL: I2C in a lock");
     now_us += (n + 1) * 25; // 400 kHz: the thread sleeps
     FAULT(n * 25u > timeout * 1000u, "FAIL: %u bytes don't make it in time", n);
+    if (address == 0x7A) return corner.fitted ? corner_takes(d, n) : I2C_STATUS_TIMEOUT;
     if (there != OLED || oled.dead) return I2C_STATUS_TIMEOUT;
     if (d[0] == 0x40) {
         for (uint16_t i = 1; i < n; i++) {
@@ -243,6 +297,12 @@ static bool oled_shows(const screen_t *s) {
             if ((oled.ram[x / 8][y] >> (x % 8) & 1) != ink(s, 32, 128, x, y)) return false;
     return true;
 }
+static bool corner_shows(const screen_t *s) {
+    for (int x = 0; x < 128; x++)
+        for (int y = 0; y < 64; y++)
+            if ((corner.ram[x][y / 8] >> (y % 8) & 1) != ink(s, 128, 64, x, y)) return false;
+    return true;
+}
 static int inked(const screen_t *s, int w, int h, int y0, int y1) {
     int n = 0;
     for (int x = 0; x < w; x++)
@@ -277,8 +337,26 @@ static screen_t state(int i) {
     if (i == 6) s.blank = true;
     return s;
 }
-static void draw(const char *path) { // all but the blank one side by side, both sizes, as they look
+static void draw(const char *path, bool lying) { // all but the blank one side by side, both sizes, as they look
     FILE     *f = fopen(path, "w");
+    if (lying) { // the one that lies down: two rows of three
+        const int W = 3 * 136 + 8, H = 2 * 72 + 8;
+        fprintf(f, "P2\n%d %d\n2\n", W, H);
+        for (int y = 0; y < H; y++) {
+            for (int x = 0; x < W; x++) {
+                const int u = x - 8, v = y - 8;
+                int       dot = 1;
+                if (u >= 0 && v >= 0 && u % 136 < 128 && v % 72 < 64) {
+                    const screen_t s = state(u / 136 + 3 * (v / 72));
+                    dot              = ink(&s, 128, 64, u % 136, v % 72) ? 2 : 0;
+                }
+                fprintf(f, "%d ", dot);
+            }
+            fputc('\n', f);
+        }
+        fclose(f);
+        return;
+    }
     const int W = (STATES - 1) * 76 + 8, H = 160 + 128 + 24;
     fprintf(f, "P2\n%d %d\n2\n", W, H);
     for (int y = 0; y < H; y++) {
@@ -296,7 +374,7 @@ static void draw(const char *path) { // all but the blank one side by side, both
 }
 
 int main(int argc, char **argv) {
-    if (argc > 1) return draw(argv[1]), 0;
+    if (argc > 1) return draw(argv[1], argc > 2), 0;
     screen_t s = base;
     trackpad_thread_setup();
     pointing_device_driver->init();
@@ -368,6 +446,49 @@ int main(int argc, char **argv) {
     run(3000);
     CHECK(display_found() == DISPLAY_OLED && oled_shows(&s) && oled.on, "and found again once it is back");
 
+    // The OLED in the corner, with nothing in the bay, then a trackpad, on the same bus
+    plug(NOTHING);
+    run(3000);
+    CHECK(display_found() == DISPLAY_NONE, "no display anywhere: none is found");
+    corner.fitted = true, memset(corner.ram, 0x5A, sizeof(corner.ram));
+    run(3000);
+    CHECK(display_found() == DISPLAY_CORNER && FOUND == TRACKPAD_NONE, "one in the corner is found with nothing in the bay");
+    CHECK(corner_shows(&s) && corner.on, "it shows the whole picture, dot for dot, and is lit");
+    plug(PAD), pad_starts_at = now_us;
+    run(3000);
+    CHECK(FOUND == TRACKPAD_PAD && display_found() == DISPLAY_CORNER, "a trackpad is found beside it");
+    const uint32_t since = now_us;
+    uint32_t       reads = trackpad_thread_stats().reads;
+    s = state(1), display_show(&s);
+    while (!corner_shows(&s) && now_us - since < 1000000) trackpad_thread_step();
+    printf("     a new layer is drawn in %u ms, beside the trackpad\n", (now_us - since) / 1000);
+    CHECK(now_us - since < 150000, "another layer shows within 0.15 s");
+    CHECK(trackpad_thread_stats().reads - reads + 1 >= (now_us - since) / 10000, "and the trackpad is read as often as ever");
+    pages = corner.pieces;
+    run(1000);
+    CHECK(corner.pieces - pages <= 3, "a picture that stands still isn't sent over and over");
+    s = state(2), display_show(&s), run(300), pages = corner.pieces;
+    s.depth += 2, display_show(&s), run(100);
+    CHECK(corner_shows(&s) && corner.pieces - pages <= 2, "a key moving redraws just the bar's end");
+    corner.ram[33][7] ^= 0x10;
+    run(6000);
+    CHECK(corner_shows(&s), "a dot upset by a spark is put right within seconds");
+    s = state(6), display_show(&s), run(100);
+    CHECK(!corner.on && !corner.pumped, "blank turns it off, its supply too");
+    s = base, display_show(&s), run(300);
+    CHECK(corner.on && corner_shows(&s), "lit again by the next key, with the right picture");
+    s = state(6), display_show(&s), trackpad_thread_pause(true), run(200);
+    pages = corner.pieces, reads = trackpad_thread_stats().reads, run(3000);
+    CHECK(!corner.on && corner.pieces == pages && trackpad_thread_stats().reads == reads, "dark while the computer sleeps, and the bus quiet");
+    trackpad_thread_pause(false), s = base, display_show(&s), run(300);
+    CHECK(corner.on && corner_shows(&s), "back when it wakes");
+    corner.fitted = false, run(6000);
+    CHECK(display_found() == DISPLAY_NONE && FOUND == TRACKPAD_PAD, "one that stops answering is given up, and the trackpad works on");
+    corner.fitted = true, memset(&corner.on, 0, sizeof(corner) - offsetof(typeof(corner), on)), memset(corner.ram, 0x5A, sizeof(corner.ram));
+    run(3000);
+    CHECK(display_found() == DISPLAY_CORNER && corner_shows(&s) && corner.on, "and found again once it is back");
+    corner.fitted = false, run(6000);
+
     // Trackpads: not to be mistaken for a display's board
     plug(PAD), pad_starts_at = now_us, pad_fights = 0;
     run(3000);
@@ -383,8 +504,8 @@ int main(int argc, char **argv) {
     CHECK(FOUND == TRACKPAD_PAD, "... until it raises its line");
 
     // The pictures
-    for (int i = 0; i < 2; i++) {
-        const int w = i ? 32 : 68, h = i ? 128 : 160;
+    for (int i = 0; i < 3; i++) {
+        const int w = i == 2 ? 128 : i ? 32 : 68, h = i == 2 ? 64 : i ? 128 : 160;
         screen_t  a = base, b = base;
         for (int f = HE_LINK_NO_CABLE; f <= HE_LINK_SAG; f++) {
             for (int g = f + 1; g <= HE_LINK_SAG; g++) {
@@ -399,11 +520,16 @@ int main(int argc, char **argv) {
         a = b = base, a.live = b.live = true, b.depth = HE_FULL_TRAVEL;
         CHECK(inked(&b, w, h, 0, h) > inked(&a, w, h, 0, h) + 300, "a key bottomed out fills the bar");
         a = base, a.key[0] = 0;
-        CHECK(!inked(&a, w, h, h / 2, h), "no key pressed yet: no bar");
+        CHECK(!inked(&a, w, h, i == 2 ? 36 : h / 2, h), "no key pressed yet: no bar");
         a = state(6);
         CHECK(!inked(&a, w, h, 0, h), "blank is blank");
         a = base, strcpy(a.layer, "ADJUST"), b = base, strcpy(b.layer, "ADJ.");
-        CHECK(same(&a, &b, w, h) == (i == 1), "a layer's name too long for the OLED is cut short there");
+        CHECK(same(&a, &b, w, h) == (i == 1), "a layer's name too long for the 0.91 inch OLED is cut short there");
+        a = b = base, b.caps_lock = true;
+        CHECK(!same(&a, &b, w, h), "Caps Lock shows");
+        a.profile = 1;
+        b         = base;
+        CHECK(!same(&a, &b, w, h), "and the profile");
     }
     CHECK(failures == 0, "the wires: timing, polarity, one driver at a time, locks");
     printf("all passed\n");

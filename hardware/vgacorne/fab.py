@@ -35,7 +35,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from .circuits import C0402, C0603, C0805, R0402
+from .circuits import C0402, C0603, C0805, R0402, R0603
 
 LAYERS = ["F.Cu", "B.Cu", "F.Paste", "B.Paste", "F.Silkscreen", "B.Silkscreen",
           "F.Mask", "B.Mask", "Edge.Cuts"]
@@ -55,11 +55,12 @@ LCSC: dict[str, str] = {
     # MLCC, all >= 16 V (some sit on 5 V): 0402 X7R (100/15 pF: C0G), 0603/0805 X5R
     **_by_value(C0402, {"100n": "C1525", "10n": "C15195", "4.7n": "C1538", "1n": "C1523", "100p": "C1546", "15p": "C1548"}),
     **_by_value(C0603, {"1u": "C15849", "2.2u": "C23630", "4.7u": "C19666"}),
-    **_by_value(C0805, {"10u": "C15850", "22u": "C45783"}),
+    **_by_value(C0805, {"10u": "C15850", "22u": "C45783", "4.7u": "C98192"}),  # the 4.7u: 50 V
     # 0402 1% thick film, UNI-ROYAL 0402WGF...
     **_by_value(R0402, {"75": "C25133", "100": "C25076", "470": "C25117", "1k": "C11702",
                         "4.7k": "C25900", "5.1k": "C25905", "10k": "C25744", "12k": "C25752",
                         "47k": "C25792", "100k": "C25741", "220k": "C25767"}),
+    **_by_value(R0603, {"560k": "C23203"}),
     "DRV5055A3QDBZR": "C266128",  # no die revision listed (sensors.md)
     "MT9102ET": "C5447698",  # NOVOSENSE (MagnTek), the second-source sensor; Extended
     "SN74LV4051APWR": "C7793",
@@ -84,6 +85,9 @@ LCSC: dict[str, str] = {
     "XC6206P302MR": "C347375",  # UMW; 3.0 V
     "XC6206P182MR": "C347373",  # UMW; 1.8 V
     "GRM21BR71A106KA73L": "C117956",  # Murata, 10 uF 0805 X7R
+    # The display board behind the trackpad, looked up on 2026-12-24
+    "SM04B-SRSS-TB": "C160404",
+    "AFC07-S16FCA-00": "C262563",
     "PEC12R-4220F-N0024": "C143785",  # encoder ENC1, THT on top; LCSC stock was 0 in 2025, JLC may pre-order
     "TS-1187A-B-A-B": "C318884",  # Basic
     "KT-0603R": "C2286",  # Basic; red 0603, cathode on pad 1 as in KiCad's footprint
@@ -114,8 +118,10 @@ CORRECTION: dict[str, tuple[int, tuple[float, float]]] = {
     "C165948": (0, (0, -1.571)),  # USB-C: EasyEDA's origin is 1.571 mm nearer the signal pads
     "C262553": (180, (0, -0.516)),  # FFC J5: EasyEDA's origin is 0.516 mm nearer the contacts
     "C262559": (180, (0, -0.516)),  # the 12-pin one: taken over from the 6-pin, check JLC's preview
+    "C262563": (180, (0, -0.516)),  # the 16-pin one: likewise
     "C160409": (0, (0, -0.0625)),  # JST SH: EasyEDA's origin is the pads' centre
     "C160405": (0, (0, -0.0625)),  # the 6-pin JST SH: taken over from the 10-pin, check JLC's preview
+    "C160404": (0, (0, -0.0625)),  # the 4-pin one: likewise
     "C143785": (270, (3.75, 2.5)),  # PEC12R: EasyEDA's origin is midway between pins and lugs
 }
 # Parts not listed above, by KiCad footprint name; anything else (passives, the

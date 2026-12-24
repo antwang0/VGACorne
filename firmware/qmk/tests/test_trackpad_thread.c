@@ -19,6 +19,11 @@
 // No display here: test_display.c has those.
 bool display_find(void) { return false; }
 bool display_step(void) { return false; }
+// But one in the corner may want the bus after every reading, for 3 ms.
+static bool corner_wants;
+static int  corner_turns, corner_clashes;
+void        display_corner_step(void);
+bool        display_corner_due(void) { return corner_wants; }
 
 void trackpad_thread_step(void);
 trackpad_kind_t trackpad_thread_find(void);
@@ -124,6 +129,11 @@ static void     stock_set_cpi(uint16_t cpi) {
     }
 }
 static uint16_t stock_get_cpi(void) { return window_open() ? pad_cpi : 0; }
+void                                  display_corner_step(void) {
+    corner_turns++;
+    failures += locked;
+    for (int i = 0; i < 3; i++, now++) corner_clashes += rdy_works && fitted && window_open(); // the pad waits to be read
+}
 static const pointing_device_driver_t stock = {stock_init, stock_report, stock_set_cpi, stock_get_cpi};
 const pointing_device_driver_t *pointing_device_driver = &stock;
 
@@ -190,6 +200,12 @@ int main(void) {
     CHECK(refused == 0 && trackpad_thread_stats().unready == 0, "every read falls in the pad's window");
     CHECK(x >= 98 * 5 && x <= 102 * 5 && y * 5 == x * -3, "every reading arrives, once");
     CHECK(main_loop().x == 0, "nothing new: nothing reported");
+
+    corner_wants = true, x = 0, finger_x = 5;
+    for (const uint32_t from = now; now - from < 1000;) trackpad_thread_step(), x += main_loop().x;
+    corner_wants = false, finger_x = 0;
+    CHECK(refused == 0 && corner_clashes == 0 && x >= 98 * 5 && x <= 102 * 5, "a display on the same bus costs the pad not one reading");
+    CHECK(corner_turns >= 98, "and gets a turn after each");
 
     while (now % CYCLE != 2) now++; // the thread gets its turn only once the window is open
     const uint32_t late = now;

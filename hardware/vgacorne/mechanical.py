@@ -24,6 +24,7 @@ from shapely.geometry import LineString, MultiPoint, MultiPolygon, Point, Polygo
 from shapely.ops import nearest_points, unary_union
 
 from . import geometry as geo
+from .corner import CORNER
 from .display import DISPLAY
 from .trackpad import BAY, FFC_MOUTH, PADS
 
@@ -31,10 +32,12 @@ HARDWARE = Path(__file__).resolve().parent.parent
 OUT = HARDWARE / "mechanical"
 
 # The cases, by the name their files carry. The compact one holds the main half
-# without a trackpad: same board, plate and foams, 34 mm narrower. It has a second
-# frame, with a window for the display (display.py).
+# without a trackpad: same board, plate and foams, 34 mm narrower.
 COMPACT = f"{geo.MAIN_SIDE}-compact"
 CASES = (geo.MAIN_SIDE, geo.SATELLITE_SIDE, COMPACT)
+# Both of the main half's have a second frame, with a window for a display: behind the
+# trackpad, or in its place over the MCU module.
+DISPLAYS = {geo.MAIN_SIDE: CORNER, COMPACT: DISPLAY}
 
 
 def half_of(case_name: str) -> str:
@@ -338,6 +341,7 @@ DB_WIDTH = 33.0                # pcb.LINK_W
 # face, 0.8 mm more), then the 1.6 mm board, pin tails clipped to 1.5 mm, and
 # the pigtail's pads and bend in what's left (~3-4 mm).
 DB_DEPTH = 13.0
+DE15_FLANGE = (31.2, 5.8)      # its width (30.81 +/-0.38), and at least so far from the wall to the wider board
 
 
 def daughterboard_footprint(side: str) -> Polygon:
@@ -392,19 +396,23 @@ def _tool_round(poly: Polygon) -> Polygon:
 
 
 def pad_pocket(outer: Polygon, inner_wall: Polygon, gasket_pockets: list[Polygon]) -> Polygon:
-    """Main half: a pocket in the tray under the trackpad, from the seam down to the
-    floor, MIN_WALL inside the outline and MIN_WALL from the cavity. The tray was
-    solid there: 71 g of aluminium, where the other half weighs 280 in all."""
+    """Main half: a pocket in the tray under the trackpad and in the corner behind it
+    (corner.py), from the seam down to the floor, MIN_WALL inside the outline and
+    MIN_WALL from the cavity. The tray was solid there: 71 g of aluminium, where the
+    other half weighs 280 in all."""
     keep = unary_union([p.buffer(MIN_WALL, join_style="round") for p in [inner_wall, *gasket_pockets]])
-    room = outer.buffer(-MIN_WALL, join_style="round").difference(keep)
+    room = CORNER.pocket(outer.buffer(-MIN_WALL, join_style="round").difference(keep))
     room = room.buffer(-PAD_POCKET_R, join_style="round").buffer(PAD_POCKET_R, join_style="round")
     return max(getattr(room, "geoms", [room]), key=lambda p: p.area)
 
 
 def pad_foam(side: str) -> Polygon | None:
-    """Soft foam for that pocket, 0.5 mm smaller all round."""
+    """Soft foam for that pocket, 0.5 mm smaller all round. Not in the corner behind the trackpad."""
     pocket = case(side, floor_access=False).get("TRACKPAD_POCKET")
-    return pocket[0].buffer(-0.5) if pocket else None
+    if not pocket:
+        return None
+    back = CORNER.trough[1] + 1.5
+    return pocket[0].intersection(box(-1e3, back, 1e3, 1e3)).buffer(-3.5).buffer(3.0, 16)
 
 
 CABLE_SLOT_Z = STACK.pcb_bottom + STACK.pcb - 0.6  # its floor: the cable leaves J5 1 mm above the PCB
@@ -618,10 +626,11 @@ def wordmark(side: str) -> list[Polygon]:
     return letters
 
 
-def display_rest():
-    """Where the display's board lies on the compact tray: bare metal, on an aluminium one."""
-    layers = case(COMPACT)
-    return layers["OUTER_WALL"][0].difference(unary_union([layers["INNER_WALL"][0], *layers["GASKET_POCKETS"], *layers["DISPLAY_POCKET"]]))
+def display_rest(name: str):
+    """Where a display's board lies on the tray: bare metal, on an aluminium one."""
+    layers = case(name)
+    return layers["OUTER_WALL"][0].difference(unary_union(
+        [layers["INNER_WALL"][0], *layers["GASKET_POCKETS"], *layers.get("TRACKPAD_POCKET", []), *layers["DISPLAY_POCKET"]]))
 
 
 def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
@@ -633,6 +642,8 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
     inner_wall = unary_union([geo.pcb_outline(side).buffer(WALL_CLEARANCE, join_style="round"),
                               geo.bay(side).buffer(WALL_CLEARANCE, join_style="mitre")])
     inner_wall = inner_wall.buffer(-TOOL_R, join_style="round").buffer(TOOL_R, join_style="round")
+    if DISPLAYS.get(name) is CORNER:
+        inner_wall = CORNER.cavity(inner_wall, TOOL_R)
     gasket_pockets = [t.buffer(0.5, join_style="round") for t in gasket_tabs(side, through=2.0)]
     # Outside: a uniform wall that swallows the gasket pockets, then one smooth
     # profile (no concave radius under OUTSIDE_R) instead of following every pocket.
@@ -658,6 +669,8 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         outer = _straight_back(outer, side)
     if compact:
         outer = _compact_side(outer, side)
+    elif main:
+        outer = CORNER.fill(outer, face)
     outer = outer.buffer(-CORNER_R, join_style="round").buffer(CORNER_R, join_style="round")
     # Ports through the back face: DE-15 shell cutout, 4-40 screwlocks 24.99 mm
     # apart, and the USB-C opening on the main half.
@@ -691,12 +704,14 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         layers["TRACKPAD_WELL"] = trackpad[1:]
         layers["TRACKPAD_POCKET"] = [pad_pocket(outer, inner_wall, gasket_pockets)]
         layers["CABLE_SLOT"] = [cable_slot(side, inner_wall, layers["TRACKPAD_POCKET"][0])]
-    if compact:
-        layers["DISPLAY_POCKET"] = [DISPLAY.pocket()]                                      # tray: its cable's turn
-        layers["DISPLAY_SCREWS"] = [Point(xy).buffer(1.25, 32) for xy in DISPLAY.holes]     # tray: M2.5 threads
-        layers["DISPLAY_HOLLOW"] = [DISPLAY.hollow()]                                      # the frame with the window
-        layers["DISPLAY_PANE"] = [DISPLAY.recess()]
-        layers["DISPLAY_WINDOW"] = [DISPLAY.hole()]
+    if (display := DISPLAYS.get(name)) is not None:
+        # In the tray: room for its cable, and M2.5 threads. The rest: in the frame with the window
+        layers["DISPLAY_POCKET"] = ([DISPLAY.pocket()] if compact else
+                                    [CORNER.trough_outline(layers["TRACKPAD_POCKET"][0], inner_wall)])
+        layers["DISPLAY_SCREWS"] = [Point(xy).buffer(1.25, 32) for xy in display.holes]
+        layers["DISPLAY_HOLLOW"] = [display.hollow()]
+        layers["DISPLAY_PANE"] = [display.recess()]
+        layers["DISPLAY_WINDOW"] = [display.hole()]
     layers["MOUNTS"] = [Point(x, y).buffer(geo.MOUNT_BOSS / 2, 64) for x, y in geo.mounts(side)]
     layers["MOUNT_ZONE"] = [mount_zone(side)]
     # Left bare when anodising, so the case is one conductor and bonds to the
@@ -722,6 +737,7 @@ def case(name: str, floor_access: bool = True) -> dict[str, list[Polygon]]:
         layers["WORDMARK"] = wordmark(side)
     layers["PALM_MOUNTS"] = [Point(xy).buffer(1.5, 32) for xy in palm_mounts(side, inner_wall)]
     layers["FEET"] = feet(side, outer, layers.get("FLOOR_ACCESS", [])
+                          + ([Point(xy).buffer(3.0) for xy in CORNER.frame_screws] if trackpad else [])
                           + [p.centroid.buffer(PALM_BRACKET_R) for p in layers["PALM_MOUNTS"]])
     return layers
 

@@ -88,8 +88,48 @@ def _round(p, r: float):
     return p.buffer(-r).buffer(2 * r, 16).buffer(-r, 16)
 
 
+class Window:
+    """The window over a display: a clear pane, taped into a recess flush with the frame's
+    top. The ledge under it is bevelled, so that its lower edge frames the picture: seen from
+    the front at a slant, an upright edge would hide the last lines."""
+    window_r: float = 1.0                       # a 2 mm cutter
+    pane_r: float = 1.5
+    bevel: float = 0.6
+    pane: float = 1.0
+    bond: float = 0.1                           # clear tape or glue
+    pane_gap: float = 0.1                       # all round
+    ledge: float = 0.8
+
+    def lands(self) -> tuple[float, float]:
+        """How much of the ledge the pane rests on: at its ends (in x), and along its front and back."""
+        raise NotImplementedError
+
+    def _pane(self, grow: float, r: float, land: float = 0.0) -> Polygon:
+        a, b = self.lands()
+        w, h = self.window[0] / 2 + grow + land * a - r, self.window[1] / 2 + grow + land * b - r
+        return box(self.x - w, self.window_y - h, self.x + w, self.window_y + h).buffer(r, 16)
+
+    def hole(self) -> Polygon:
+        """The window at its narrowest, at the ledge's underside."""
+        return self._pane(0.0, self.window_r)
+
+    def bevel_edge(self, beyond: float = 0.0) -> Polygon:
+        """...and at its widest, at the ledge's top."""
+        return self._pane(self.bevel + beyond, self.window_r + self.bevel + beyond)
+
+    def recess(self) -> Polygon:
+        return self._pane(self.bevel, self.pane_r, 1.0)
+
+    def pane_outline(self) -> Polygon:
+        return self._pane(self.bevel - self.pane_gap, self.pane_r - self.pane_gap, 1.0)
+
+    def ledge_z(self, stack) -> tuple[float, float]:
+        top = stack.case_height - self.pane - self.bond
+        return top - self.ledge, top
+
+
 @dataclass(frozen=True)
-class Display:
+class Display(Window):
     pcb: float = 1.6
     # Both modules are centred here, half way between the cavity's wall and the frame's
     # edge round the keys. Each has its own row of holes. The OLED's is 1.8 mm further
@@ -111,19 +151,9 @@ class Display:
     cable_w: float = 3.5
     loop: tuple[float, float] = (10.9, 0.9)     # how far it bulges in front of J5's mouth, and past the two slots (see problems)
     pocket_room: tuple[float, float] = (0.9, 1.0)   # beside the cable, and in front of it and below
-    # The window: a clear pane, taped into a recess flush with the top. The ledge under it
-    # is bevelled, so that its lower edge frames the picture: seen from the front at a
-    # slant, an upright edge would hide the last lines.
     window: tuple[float, float] = (11.3, 26.3)
     window_y: float = 55.2
-    window_r: float = 1.0                       # a 2 mm cutter
-    pane_r: float = 1.5
-    bevel: float = 0.6
     land: float = 1.5                           # the pane rests on this much of the ledge
-    pane: float = 1.0
-    bond: float = 0.1                           # clear tape or glue
-    pane_gap: float = 0.1                       # all round
-    ledge: float = 0.8
     hollow_gap: float = 0.5                     # in the frame, round the board and either module
 
     # -- the board -----------------------------------------------------------
@@ -170,27 +200,12 @@ class Display:
         return _round(unary_union([self.outline(), self.pocket().buffer(self.hollow_gap / 2),
                                    *[self.module_outline(m) for m in MODULES]]).buffer(self.hollow_gap, 16), 1.5)
 
-    def _pane(self, grow: float, r: float) -> Polygon:
-        w, h = self.window[0] / 2 + grow - r, self.window[1] / 2 + grow - r
-        return box(self.x - w, self.window_y - h, self.x + w, self.window_y + h).buffer(r, 16)
+    def cuts(self, stack) -> list[tuple[Polygon, float]]:
+        """The frame's hollow, and up to where: the roof."""
+        return [(self.hollow(), stack.case_height - stack.roof)]
 
-    def hole(self) -> Polygon:
-        """The window at its narrowest, at the ledge's underside."""
-        return self._pane(0.0, self.window_r)
-
-    def bevel_edge(self, beyond: float = 0.0) -> Polygon:
-        """...and at its widest, at the ledge's top."""
-        return self._pane(self.bevel + beyond, self.window_r + self.bevel + beyond)
-
-    def recess(self) -> Polygon:
-        return self._pane(self.bevel + self.land, self.pane_r)
-
-    def pane_outline(self) -> Polygon:
-        return self._pane(self.bevel + self.land - self.pane_gap, self.pane_r - self.pane_gap)
-
-    def ledge_z(self, stack) -> tuple[float, float]:
-        top = stack.case_height - self.pane - self.bond
-        return top - self.ledge, top
+    def lands(self) -> tuple[float, float]:
+        return self.land, self.land
 
     # -- checks ----------------------------------------------------------------
 

@@ -80,7 +80,7 @@ static const char *millimetres(uint8_t units, char out[4]) {
 }
 
 // What is wrong, a word to a line: six letters fit at most on the nice!view, five on
-// the OLED. NULL: nothing is.
+// the 0.91" OLED. NULL: nothing is.
 static const char *const *fault(const screen_t *s) {
     static const char *const hands_off[]   = {"HANDS", "OFF", 0};
     static const char *const no_cable[]    = {"LEFT", "HALF", "NO", "CABLE", 0};
@@ -107,10 +107,63 @@ static const char *const *fault(const screen_t *s) {
     return 0;
 }
 
+// The same things on a picture that lies down, 128 x 64: letters of the big size, eleven
+// to a line, and the bar across the bottom.
+static void wide(const column_t *c, uint8_t w, const screen_t *s) {
+    block(c, 0, 0, w, 18);
+    centred(c, w, 2, 2, s->layer);
+
+    const char *const *words = fault(s);
+    if (words) { // two words to a line
+        const bool two = words[1] && words[2];
+        block(c, 0, 20, w, c->h - 20);
+        for (int16_t y = two ? 25 : 35; *words; y += 19) {
+            char line[12] = "";
+            for (uint8_t i = 0; i < 2 && *words; i++, words++) {
+                if (i) strcat(line, " ");
+                strcat(line, **words == '?' ? s->problem_key : *words);
+            }
+            centred(c, w, y, 2, line);
+        }
+        return;
+    }
+
+    text(c, 1, 20, 2, s->profile ? "GAMING" : "TYPING");
+    if (s->caps_lock) {
+        const int16_t cw = text_width("CAPS", 2);
+        block(c, w - cw - 4, 19, cw + 4, 16);
+        text(c, w - cw - 2, 20, 2, "CAPS");
+    }
+    if (!s->key[0]) return;
+
+    // Which key, its actuation point and, boxed, rapid trigger's step
+    char          number[4];
+    const int16_t nw = text_width("0.0", 2);
+    text(c, 1, 38, 2, s->key);
+    text(c, 48, 38, 2, millimetres(s->actuation, number));
+    if (s->rapid) {
+        block(c, w - nw - 4, 37, nw + 4, 16);
+        text(c, w - nw - 2, 38, 2, millimetres(s->step, number));
+    }
+
+    // Its travel, from left to right, with a mark at each millimetre
+    const uint8_t mm = (w - 4) / TRAVEL_MM;
+    const int16_t y = 54, tall = 8, left = 1, across = mm * TRAVEL_MM;
+    block(c, left, y, across + 1, tall);
+    block(c, left + 1, y + 1, across - 1, tall - 2);
+    for (uint8_t i = 0; i <= TRAVEL_MM; i++) block(c, left + i * mm, y + tall, 1, 2);
+    if (s->live) block(c, left + 1, y + 1, s->depth >= HE_FULL_TRAVEL ? across - 1 : s->depth * (across - 1) / 255, tall - 2);
+    block(c, left + s->actuation * across / 255 - 1, y + 1, 2, tall - 2);
+}
+
 void screen_column(const screen_t *s, uint8_t w, uint8_t h, uint8_t x, uint8_t *bits) {
     memset(bits, 0, h / 8);
     if (s->blank) return;
     const column_t c    = {.x = x, .h = h, .bits = bits};
+    if (w > h) {
+        wide(&c, w, s);
+        return;
+    }
     const bool     big  = w >= 64;
     const uint8_t  size = big ? 2 : 1, line = big ? 18 : 11;
 

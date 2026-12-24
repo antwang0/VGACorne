@@ -306,6 +306,14 @@ seen to fail with its fix taken out. QMK builds at 38.1 KB, libhmk at 34.4 KB
       11.2 mm opening? Its drawing doesn't show them. Look at J1 in JLC's preview.
 - [ ] Display, on the first one: is the picture the right way round, does the cable make its turn without
       pushing the board up, does the window frame the picture, and do reflections in the pane bother you?
+- [x] Display behind the trackpad (2026-12-24): a 1.09" OLED on a board of its own, on the expansion pads, in the corner
+      that the right case now fills in; a second frame with a window, and the firmware ([display.md](docs/display.md#behind-the-trackpad)).
+- [ ] Display behind the trackpad, before ordering its board: get the panel, Longtech's LGO64128B-109. No shop with
+      single pieces was found. Compare its data sheet's pin order and drawing with `LGO64128B` in `corner.py`: the design is
+      drawn from the maker's sheet, with nothing in hand. Look at J1 and J2 in JLC's preview.
+- [ ] Display behind the trackpad, on the first one: is the picture the right way up (`CORNER_COLUMNS`, `CORNER_LINES`)?
+      Do the trackpad and the OLED both work for an hour on the one bus? Does the tail turn without a crease, and the pane
+      hold on its thin rim? Is it bright enough, and too bright in the dark (`CORNER_CONTRAST`)?
 - [ ] Decide which right case to order in aluminium, after trying a printed one.
 - [ ] Trackpad bay, on the first case: does the pad lose sensitivity at its
       edges, with the aluminium ledge 0.7 mm away? Does removable tape hold the cover,

@@ -20,6 +20,12 @@
 // was there stops answering, the thread looks once a second, first for the trackpad
 // on I2C, then for the trackball's sensor (pmw3610.c), which has the same wires, and
 // then for the compact right case's display (display.c), which has them too.
+//
+// The display in the corner behind the trackpad shares the bus with any of these but the
+// last, so its picture is sent from here as well: a piece at a time, in the rest after a
+// reading. To it, the trackball's traffic looks like somebody else's on the I2C bus. Only
+// a byte like its address, 0x7A, right after the data line falls with the clock high would
+// wake it: pmw3610.c has no such register or value (test_trackball.c listens for it).
 
 #include "quantum.h"
 
@@ -111,6 +117,36 @@ static uint16_t ball_cpi = TRACKBALL_CPI; // the ball's own, for when it comes b
 #    endif
 
 static THD_WORKING_AREA(trackpad_stack, 1024);
+
+#    ifdef TRACKBALL_NCS_PIN
+// Give the bus's pins back to the I2C driver, as QMK's i2c_init() sets them once.
+static void bus_to_i2c(void) {
+    palSetLineMode(I2C1_SCL_PIN, PAL_MODE_ALTERNATE(I2C1_SCL_PAL_MODE) | PAL_OUTPUT_TYPE_OPENDRAIN);
+    palSetLineMode(I2C1_SDA_PIN, PAL_MODE_ALTERNATE(I2C1_SDA_PAL_MODE) | PAL_OUTPUT_TYPE_OPENDRAIN);
+}
+#    endif
+
+// Leave whatever is in the bay alone for so long. Meanwhile the display in the corner gets
+// its turns; one of them fits into the shortest rest.
+static void rest(uint32_t ms) {
+    const uint32_t from = timer_read32();
+    uint32_t       gone = 0;
+    do {
+        if (display_corner_due()) {
+#    ifdef TRACKBALL_NCS_PIN
+            const bool ball = stats.found == TRACKPAD_BALL; // its select line is up now
+            if (ball) bus_to_i2c();
+            display_corner_step();
+            if (ball) i2cStop(&I2C_DRIVER); // pmw3610.c takes the pins
+#    else
+            display_corner_step();
+#    endif
+        }
+        gone = timer_read32() - from;
+        if (gone < ms) chThdSleepMilliseconds(MIN(ms - gone, TRACKPAD_REST_MS));
+        gone = timer_read32() - from;
+    } while (gone < ms);
+}
 
 static int16_t add(int16_t sum, int16_t step) {
     const int32_t v = (int32_t)sum + step;
@@ -235,7 +271,7 @@ static void pad_step(void) {
     if (gone) stats.found = TRACKPAD_NONE;
     chSysUnlock();
     if (gone) failures = 0;
-    chThdSleepMilliseconds(gone ? 1000 : TRACKPAD_REST_MS);
+    rest(gone ? 1000 : TRACKPAD_REST_MS);
 }
 
 // ---------------------------------------------------------------------------
@@ -252,12 +288,6 @@ static bool select_is_free(void) {
     gpio_set_pin_input_high(TRACKBALL_NCS_PIN);
     wait_us(50);
     return low && gpio_read_pin(TRACKBALL_NCS_PIN);
-}
-
-// Give the bus's pins back to the I2C driver, as QMK's i2c_init() sets them once.
-static void bus_to_i2c(void) {
-    palSetLineMode(I2C1_SCL_PIN, PAL_MODE_ALTERNATE(I2C1_SCL_PAL_MODE) | PAL_OUTPUT_TYPE_OPENDRAIN);
-    palSetLineMode(I2C1_SDA_PIN, PAL_MODE_ALTERNATE(I2C1_SDA_PAL_MODE) | PAL_OUTPUT_TYPE_OPENDRAIN);
 }
 
 static bool find_ball(void) {
@@ -314,7 +344,7 @@ static void ball_step(void) {
     stats.squal   = m.squal;
     stats.shutter = m.shutter;
     chSysUnlock();
-    chThdSleepMilliseconds(TRACKBALL_REST_MS);
+    rest(TRACKBALL_REST_MS);
 }
 #    endif
 
@@ -352,7 +382,7 @@ trackpad_kind_t trackpad_thread_find(void) {
 
 void trackpad_thread_step(void) {
     if (paused && stats.found != TRACKPAD_DISPLAY) {
-        chThdSleepMilliseconds(50);
+        rest(50); // the display in the corner goes dark
         return;
     }
     switch (stats.found) {
@@ -372,7 +402,7 @@ void trackpad_thread_step(void) {
             break;
 #    endif
         default:
-            if (trackpad_thread_find() == TRACKPAD_NONE) chThdSleepMilliseconds(1000);
+            if (trackpad_thread_find() == TRACKPAD_NONE) rest(1000);
     }
 }
 

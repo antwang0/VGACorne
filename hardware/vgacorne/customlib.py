@@ -572,6 +572,8 @@ def write_footprints() -> Path:
     for make in (pmw3610_footprint, spring_pin_footprint, contact_pads_footprint, display_pins_footprint):
         name, fp = make()
         (pretty / f"{name}.kicad_mod").write_text(dumps(fp) + "\n")
+    name, text = ffc_footprint(16)
+    (pretty / f"{name}.kicad_mod").write_text(text)
     return pretty
 
 

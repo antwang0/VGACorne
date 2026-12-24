@@ -203,10 +203,10 @@ of 8.5 × 11 in per grade (ask solutions@rogerscorp.com). Small amounts:
 | `FLOOR_POCKETS` | 1 mm pockets in the floor top under the USB-C (right half: its courtyard + 1.0 mm) and the encoder's pins (left half: pads + 1.5 mm), corners r ≥ 1.5 |
 | `TRACKPAD` | counterbore for the trackpad's plate, 71.4 × 55.4 mm, 1.15 mm deep (right half) |
 | `TRACKPAD_WELL` | well under it for the pad and its cable, 66.4 × 50.4 mm, right through the frame: over the tab and PCB tongue it opens into the cavity, outside the cavity it stops on the tray's top |
-| `TRACKPAD_POCKET` | pocket in the tray under the trackpad, from the seam down to the floor (z 12.6 to 3.5). It saves weight and gives the pad's cable room. 3 mm of wall all round, corners r 5 |
+| `TRACKPAD_POCKET` | pocket in the tray under the trackpad and on into the corner behind it, from the seam down to the floor (z 12.6 to 3.5). It saves weight and gives the pad's cable and the [display](display.md)'s board room. 3 mm of wall all round, corners r 5 |
 | `CABLE_SLOT` | slot through the top of the wall between J5 and that pocket, 10 mm wide, down to z 8.5: J5's cable goes straight out through it |
-| `DISPLAY_POCKET`, `DISPLAY_SCREWS` | compact right case, tray: a pocket for the [display](display.md)'s cable, from the seam down to z 8.2, and two M2.5 threads for its board |
-| `DISPLAY_HOLLOW`, `DISPLAY_PANE`, `DISPLAY_WINDOW` | the same case's frame with a window: the hollow over the display's board, up to the roof; the recess for the pane, 1.1 mm deep; the opening in it, 11.3 × 26.3 mm |
+| `DISPLAY_POCKET`, `DISPLAY_SCREWS` | both right cases, tray: room for the [display](display.md)'s cable, and two M2.5 threads for its board. Compact: a pocket from the seam down to z 8.2. Full: a trough down to the floor, from the trackpad's pocket into the cavity |
+| `DISPLAY_HOLLOW`, `DISPLAY_PANE`, `DISPLAY_WINDOW` | both right cases, frame with a window: the hollow over the display's board; the recess for the pane, 1.1 mm deep; the opening in it. Compact: hollow up to the roof, opening 11.3 × 26.3 mm. Full: hollow up to z 15.95, and to 17.2 over the display; opening 26.1 × 11.4 mm |
 | `WORDMARK` | the engraved letters on the left half's roof: 0.4 mm deep, 0.6 mm strokes |
 | `BARE` | left unanodised ([grounding.md](grounding.md)): the seam face (the wall ring: tray top and frame underside) and the DE-15 flange seat inside the back wall |
 | `BARE_FLOOR` | Ø8 bare pads on the floor top under the spring fingers (G1/G2, and the satellite's G3) |
@@ -217,7 +217,7 @@ underside (see [3D case](#3d-case) below). Grounding the aluminium parts, the pl
 knob is planned in [grounding.md](grounding.md). The tray carries the floor, the walls
 and the lower tab pockets. The frame carries the edge around the keys, the
 upper tab pockets and the **1.5 mm roof** (`ROOF`), which covers the VGA bay,
-the tab and the USB-C ear. Eight M2.5 screws per half come up from below through
+the tab and the USB-C ear. Eight M2.5 screws per half, nine in the full right one, come up from below through
 the wall thickness, clear of the gasket pockets. The left half is about
 150 × 116 mm. The right half is 202 × 116 mm, whichever trackpad you fit, or
 167 × 116 mm in the [compact case](#compact-right-case-no-trackpad) without one.
@@ -244,6 +244,14 @@ Milling:
 - **Webs:** at least 1.5 mm everywhere in the back face: 1.6 mm between each
   jackscrew slot and the D cutout, 1.76 mm under the USB-C opening.
 
+### The corner behind the trackpad
+
+The full right case fills this corner in: its back runs straight from the VGA plug to the inner corner
+(r 10), as deep as the ports' face. The corner is hollow, and closed by the frame's top. It can take a small
+[display](display.md#behind-the-trackpad): the tray has the threads and the room for it
+either way, so you can swap `case-right-frame` for `case-right-frame-display` later. The clip-in
+modules, trackpad plates and palm rests don't change.
+
 ### Compact right case (no trackpad)
 
 ![The keyboard with the compact right case, rendered](img/render-top-compact.jpg)
@@ -255,19 +263,19 @@ Nothing has been built yet, in either shape.
 | | Compact | With the trackpad bay | Left half |
 |---|---|---|---|
 | Size | 167 × 116 mm | 202 × 116 mm | 150 × 116 mm |
-| Aluminium | about 350 g | about 345 g | about 280 g |
+| Aluminium | about 350 g | about 360 g | about 280 g |
 
 - **The same inside:** main board, plate, foams, gaskets, screws, spring fingers
   and firmware don't change, and neither do the palm rests. Without a display J5 stays empty; QMK
   looks there once a second and finds nothing.
-- **Different:** the tray and frame, no trackpad foam, four feet instead of five, and its own
+- **Different:** the tray and frame, eight screws instead of nine, no trackpad foam, four feet instead of five, and its own
   [tent wedges](#tent-wedges) (`tent-right-compact-*`), which are 9 mm lower at
   the inner end at 15°.
 - **Why it isn't as narrow as the left half:** the board has a tongue for the
   trackpad's connector, 20 mm long. The inner side runs straight past it, 3 mm from
   the cavity, then follows the tilted thumb key's edge down to the front
   (`mechanical._compact_side`).
-- **Why it isn't lighter:** its inner corners are solid, where the other tray has a
+- **Why it is hardly lighter:** its inner corners are solid, where the other tray has a
   pocket. That saves a milling step and leaves room for two of the eight screws on that side.
 - **You can change your mind:** move the board and plate into the other case. The case
   is all you'd have to buy or print again.
@@ -466,8 +474,8 @@ reaches the back face behind column 4, beside the DE-15.
 
 `generate.py case` (`vgacorne/case3d.py`, needs build123d) extrudes the
 case-plan layers into a tray and a frame per half, in two builds, and the same again
-for the [compact right case](#compact-right-case-no-trackpad) (`<side>` is `right-compact`, and there is a
-second frame, `frame-display`). Everything is in `hardware/mechanical/`. The outlines are true lines and arcs, within 0.05 mm
+for the [compact right case](#compact-right-case-no-trackpad) (`<side>` is `right-compact`). Both right cases have a
+second frame, `frame-display`, with a window for a [display](display.md). Everything is in `hardware/mechanical/`. The outlines are true lines and arcs, within 0.05 mm
 of the 2D plan.
 
 | Build | Files per half | For |
@@ -484,8 +492,8 @@ of the 2D plan.
   the lower gasket strip in the tray's.
 - **Gaskets:** each pocket gives 6.27 mm for the 1.5 mm tab and two 3.18 mm
   PORON strips, which is 25 % compression ([Foam and gaskets](#foam-and-gaskets)).
-- **Screws:** eight **M2.5 × 12 button heads (ISO 7380, Ø4.7 head)** per half,
-  16 in all, from below, placed automatically on the wall's midline clear of
+- **Screws:** eight **M2.5 × 12 button heads (ISO 7380, Ø4.7 head)** in the left half and nine in the right
+  (eight in the compact one), from below, placed automatically on the wall's midline clear of
   the gasket pockets, ports and trackpad. The same places and screws in both
   builds. The heads sit 1 mm above the floor's top, up Ø5.0 counterbores
   (Ø5.2 printed), which leave 1.1 mm of skin to the outside and the cavity
@@ -529,8 +537,8 @@ of the 2D plan.
   - Nothing else underneath comes within 8 mm of a hole: a bracket can be 16 mm
     wide. A screw may go 6 mm in.
   - The [printable palm rests](#palm-rests) use them.
-- **Weight**, in 6061: about 280 g for the left half and 345 g for the right
-  (the `tapped` build). The tray's pocket under the trackpad saves 71 g there.
+- **Weight**, in 6061: about 280 g for the left half and 360 g for the right
+  (the `tapped` build), 10 g less with the frame for a display. The tray's pocket under the trackpad saves 85 g there.
   The compact right one is about 350 g.
 - **Fit check:** `generate.py case` and `check` fail if a wall is under 3 mm away from
   the back face. They also build what goes inside as solids
@@ -542,7 +550,7 @@ of the 2D plan.
   - the trackpad plate, and every pad the bay is meant to take;
   - the round Cirque's cable adapter, and the room both its cables need;
   - the encoder, its collar and the knob;
-  - the display's board with either display, its cable's turn and the pane;
+  - each right case's display on its board, its cables and their turns, and the pane;
   - the keycaps, pressed, up to 0.5 mm off centre.
 
   The bodies are inset 0.05 mm, so parts that touch by design pass: the DE-15
@@ -581,7 +589,7 @@ would overhang the print bed.
   plate only, and check the ledge is flat after removing them, since the
   plate sits on it. The ledge is 1.5 mm thick where it spans the cavity
   (`case3d.LEDGE`; the roof alone would leave 0.35 mm under the counterbore).
-  The compact frame needs none, or, with a [display](display.md), a little in the pane's recess.
+  The compact frame needs none. A frame with a window for a [display](display.md) needs a little more, in the pane's recess.
   The wordmark prints on the bed as two 0.2 mm layers; its 0.6 mm strokes may
   partly close up.
 - **Calibrate the holes first:** print a coupon with 4.0–4.3 mm and 8.0–8.4 mm

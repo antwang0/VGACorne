@@ -373,7 +373,7 @@ def display_board() -> bool:
     import pcbnew
     from shapely.geometry import LineString, Polygon
     from .display import DISPLAY, NICE_VIEW, OLED, PIN_NAMES
-    from .mechanical import display_rest
+    from .mechanical import COMPACT, display_rest
 
     def load(board: str):
         pcb = pcbnew.LoadBoard(str(KICAD / board / f"vgacorne-{board}.kicad_pcb"))
@@ -424,7 +424,7 @@ def display_board() -> bool:
     if any(math.dist(mm(fps[ref].GetPosition()), xy) > 0.02 for ref, xy in zip(("H1", "H2"), DISPLAY.holes)):
         bad.append("the screws' holes aren't over the tray's threads")
     # The solder mask alone doesn't insulate it from the tray's bare metal
-    metal = display_rest()
+    metal = display_rest(COMPACT)
     for t in pcb.GetTracks():
         via = t.Type() == pcbnew.PCB_VIA_T
         if t.GetNetname() != "GND" and (via or t.GetLayer() == pcbnew.B_Cu):
@@ -432,6 +432,92 @@ def display_board() -> bool:
             if (LineString([mm(t.GetStart()), mm(t.GetEnd())]).distance(metal) - width / 2) < 0.3:
                 bad.append(f"{t.GetNetname()} runs under the board where it lies on the tray")
     print("  display board: " + ("J5 to every pin of either display, fits the case" if not bad else "WRONG " + "; ".join(bad[:4])))
+    return not bad
+
+
+def corner_display_board() -> bool:
+    """The board behind the trackpad (corner.py), from where things lie on the two boards and on
+    the maker's drawing: every wire of the lead, every conductor of the panel's tail as it turns
+    under the board, what the chip needs round it, and the board against the case."""
+    import pcbnew
+    from shapely.geometry import LineString, Polygon, box
+    from .corner import CORNER, LEAD
+    from .mechanical import display_rest
+
+    def load(board: str):
+        pcb = pcbnew.LoadBoard(str(KICAD / board / f"vgacorne-{board.replace('_', '-')}.kicad_pcb"))
+        return pcb, {f.GetReference(): f for f in pcb.GetFootprints()}
+
+    def mm(p) -> tuple[float, float]:
+        return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+
+    def pads(fp) -> dict:
+        return {p.GetNumber(): (*mm(p.GetPosition()), p.GetNetname().removeprefix("/")) for p in fp.Pads() if p.GetNumber()}
+
+    bad, d, panel = [], CORNER, CORNER.panel
+    main = load("main")[1]
+    pcb, fps = load("display_corner")
+    # The lead: wire n is on J1's pin n and goes to the main PCB's n-th expansion pad
+    for i, (net, _) in enumerate(LEAD):
+        x, y, got = pads(main[f"TP{16 + i}"])["1"]
+        if got != net or main[f"TP{16 + i}"].GetLayer() != pcbnew.B_Cu or math.dist((x, y), d.pads()[i]) > 0.05:
+            bad.append(f"the main PCB's TP{16 + i} isn't {net} at {d.pads()[i]}")
+        if pads(fps["J1"])[str(i + 1)][2] != net:
+            bad.append(f"J1's pin {i + 1} is {pads(fps['J1'])[str(i + 1)][2]}, not {net}")
+    # The tail. Seen from the front, upright, the panel's pin 1 is at the left of its lower end.
+    # Lying with the tail to the left (x), its left side is at the back (small y), and the turn
+    # under the board keeps every conductor's y. The turn puts the tail's back up, against the board.
+    j2 = fps["J2"]
+    if j2.GetLayer() != pcbnew.B_Cu:
+        bad.append("J2 must hang under the board: the tail's contacts face up there")
+    signals = {n: p for n, p in pads(j2).items() if n != "MP"}
+    if min(p[0] for p in signals.values()) < min(p[0] for n, p in pads(j2).items()) or len(signals) != len(panel.pins):
+        bad.append("J2's mouth isn't towards the tail")
+    # SSD1312, in I2C: what each pin has to be on (SA0 = DC high is address 0x3D, see display.c)
+    must = {"VBAT": "+3V3", "VDD": "+3V3", "IM1": "+3V3", "DC": "+3V3", "CS": "GND", "VSS": "GND", "SCL": "I2C_SCL", "SDA": "I2C_SDA"}
+    net_of = {}
+    for i, pin in enumerate(panel.pins):
+        x, y, net = min(signals.values(), key=lambda p: abs(p[1] - d.pin(i)))
+        net_of[pin] = net
+        if abs(y - d.pin(i)) > 0.05:
+            bad.append(f"the panel's {pin} meets no pin")
+        elif net != must.get(pin, net) or (pin not in must and net in ("GND", "+3V3", "I2C_SDA", "I2C_SCL")):
+            bad.append(f"the panel's {pin} meets {net}")
+    parts = {frozenset(p[2] for p in pads(fp).values()): fp.GetValue() for ref, fp in fps.items() if ref[0] in "RC"}
+    for a, b, value in (("C1P", "C1N", "1u"), ("C2P", "C2N", "1u"), ("VPP", "VSS", "4.7u"), ("VCOMH", "VSS", "4.7u"),
+                        ("IREF", "VSS", "560k"), ("RES", "VSS", "1u"), ("RES", "VDD", "47k")):
+        if parts.get(frozenset((net_of[a], net_of[b]))) != value:
+            bad.append(f"no {value} between the panel's {a} and {b}")
+    # The board as cut, and its screws, are the case's
+    shape = pcbnew.SHAPE_POLY_SET()
+    pcb.GetBoardPolygonOutlines(shape, False)
+    o = shape.Outline(0)
+    cut = Polygon([mm(o.CPoint(i)) for i in range(o.PointCount())])
+    if cut.symmetric_difference(d.outline()).area > 0.5 or shape.OutlineCount() != 1:
+        bad.append("the board's outline isn't corner.py's")
+    if any(math.dist(mm(fps[ref].GetPosition()), xy) > 0.02 for ref, xy in zip(("H1", "H2"), d.holes)):
+        bad.append("the screws' holes aren't over the tray's threads")
+    # Nothing but ground where it lies on bare metal, no part there either, and none in the tail's way
+    metal = display_rest("right")
+    for t in pcb.GetTracks():
+        via = t.Type() == pcbnew.PCB_VIA_T
+        if t.GetNetname() != "GND" and (via or t.GetLayer() == pcbnew.B_Cu):
+            width = pcbnew.ToMM(t.GetWidth(pcbnew.B_Cu) if via else t.GetWidth())
+            if (LineString([mm(t.GetStart()), mm(t.GetEnd())]).distance(metal) - width / 2) < 0.3:
+                bad.append(f"{t.GetNetname()} runs under the board where it lies on the tray")
+    for ref, fp in fps.items():
+        if ref[0] == "H":
+            continue
+        q = fp.GetBoundingBox(False)
+        body = box(*(pcbnew.ToMM(v) for v in (q.GetLeft(), q.GetTop(), q.GetRight(), q.GetBottom()))).buffer(-0.2).intersection(cut)
+        if fp.GetLayer() != pcbnew.B_Cu:
+            bad.append(f"{ref} is on top, under the panel")
+        if body.intersects(metal):
+            bad.append(f"{ref} sits on the tray's metal")
+        if ref != "J2" and body.intersects(d.tail_room()):
+            bad.append(f"{ref} is in the tail's way")
+    print("  corner display board: " + ("main PCB's pads to every pin of the panel's tail, fits the case" if not bad
+                                          else "WRONG " + "; ".join(bad[:4])))
     return not bad
 
 
@@ -516,6 +602,7 @@ def run_all() -> bool:
     ok &= cirque_adapter()
     ok &= bay_modules()
     ok &= display_board()
+    ok &= corner_display_board()
     ok &= firmware_config()
     ok &= qmk_host_test()
     ok &= libhmk_host_test()

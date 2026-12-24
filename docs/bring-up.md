@@ -43,8 +43,8 @@ What it comes to: [cost.md](cost.md).
 | Plates, left and right | 1 + 1 | two different shapes, not mirror images. **Aluminium, 1.5 mm**, from `plate-*.dxf`: leave it bare or bead-blasted; the grounded standoffs tie it to GND ([grounding.md](grounding.md)). Or FR4 at **1.6 mm** (JLC has no 1.5) from `hardware/fab/vgacorne-plate-*/`; the switch clips may be tight ([mechanical.md](mechanical.md#plate)) |
 | Würth WE-SECF 331236362553 spring fingers (G1, G2; G3 on the left half) | 5 | aluminium case only; Farnell/RS/Mouser, no LCSC number, hand-soldered on the PCB underside |
 | Case: tray + frame per half | 1 + 1 | print `mechanical/case-printed/`, or order `mechanical/case-machined/` in aluminium with its `.dxf` drawings ([mechanical.md](mechanical.md#3d-case)). For the right half, choose `case-right-*`, with the trackpad's bay, or [`case-right-compact-*`](mechanical.md#compact-right-case-no-trackpad), 34 mm narrower and without it |
-| M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 16 | tray to frame, eight per half |
-| M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 16 | printed case only |
+| M2.5 × 12 button-head screws (ISO 7380, Ø4.7 head) | 17 | tray to frame: eight in the left half, nine in the right (eight in the compact right case) |
+| M2.5 × 4.0 heat-set inserts (CNC Kitchen M2.5 "standard") | 17 | printed case only: one per screw |
 | 1/4"-20 × 6.4 heat-set inserts (CNC Kitchen or ruthex "short") | 4 | printed case only: the tripod/Arca mounts |
 | M3 × 5.7 heat-set inserts (CNC Kitchen or ruthex "standard") | 4 | printed case only: for a screwed-on palm rest. Worth fitting while the iron is hot, even without one |
 | Stick-on rubber feet, ~10 mm across, **2 mm thick at most** | 9 | at the `FEET` marks in the case plan (5 right, 4 on the compact right case, 4 left). Thicker ones lift every key ([why that matters](mounting.md#on-the-desk)) |
@@ -62,7 +62,7 @@ What it comes to: [cost.md](cost.md).
 | Trackpad cover, 1 mm glass or acrylic, 71 × 55 mm, ~7 mm corners | 1 | `mechanical/trackpad-plates/trackpad-cover.dxf`. Non-metal, matte/etched top; laser-cut black acrylic works, and a print from the `.stl` will do to start with. Plus **removable** 0.15 mm double-sided tape, 2 mm wide, for its rim |
 | 6-pin 0.5 mm FFC, ~30 mm | 1 | trackpad to J5 (Jushuo AFC07-S06FCA-00, LCSC C262553, bottom contact). Same-side or opposite-side contacts: decide with the paper mock-up (*Trackpad*, step 2) |
 | Round Cirque instead of the TPS65 (optional) | 1 | TM040040-2023-302 (I2C), or `-2024-` and remove its R1. Plus: `trackpad-cirque40-plate` and `-back` instead of the cover; the adapter board `fab/vgacorne-cirque-adapter/` (2-layer, 1.6 mm); a 30 mm 6-pin 0.5 mm FFC, contacts on the **same side** (type A); a 50 mm 12-pin 0.5 mm FFC, contacts on **opposite sides** (type B) |
-| Display, compact right case only (optional) | | its own [list](display.md#what-to-order): a small board, a nice!view or 0.91" OLED, a cable, a pane and another frame |
+| Display (optional) | | its own list, behind the [trackpad](display.md#what-to-order-trackpad) (a 1.09" OLED) or in the [compact right case](display.md#what-to-order-compact) (a nice!view or 0.91" OLED): the display, a small board, a cable, a pane and another frame |
 | Clip-in modules: trackball, trackpad, blank (optional) | | their own [list](modules.md#what-to-order): a dock board, a contact board per module and printed parts |
 | PORON: 3.18 mm 4701-30 (or 3 mm LE-20) for gaskets, 1.5 mm for case foam, 3.5 mm LE-20 for plate foam | | 32 gasket strips 10 × 4.5 mm (28 with the conductive ones below) and 4 of 10 × 3.7 mm; foams cut from the DXFs ([mechanical.md](mechanical.md#foam-and-gaskets)) |
 | Conductive fabric-over-foam gasket, ~3.2 mm thick | 4 × 10 × 4.5 mm | aluminium case and plate only: under two plate tabs per half ([grounding.md](grounding.md#3-plate)) |
@@ -115,9 +115,9 @@ pigtail are out of reach once the plate and the tray are on.
    - Screw the two jackscrews in from outside, finger-tight.
 7. **Fit the frame.**
    - Right half: put the FFC into J5 first, and lead it up through the
-     trackpad's opening as the frame goes on. With a [display](display.md#building-it), screw its board in
-     now, and check that it comes up.
-   - Hold frame and tray together, turn them over and start all eight M2.5
+     trackpad's opening as the frame goes on. With a [display](display.md), screw its board in
+     now, and check that it comes up. The one behind the trackpad needs its lead soldered to the main board before step 6.
+   - Hold frame and tray together, turn them over and start all the M2.5
      screws before tightening any. The gaskets push back a little, but the
      seam should close all round by hand. If it doesn't, something is trapped.
    - Then tighten the jackscrews.
@@ -218,7 +218,7 @@ The satellite has nine more on its underside, by the link connector:
 **Expansion pads.** Four larger pads in a row by the trackpad connector,
 2.54 mm apart: `SCL`, `SDA`, `3V3`, `GND`. They are the trackpad's I2C bus
 (400 kHz, 4.7 kΩ pull-ups on the board, 3.3 V only) for another
-sensor: solder wires on. (The compact case's [display](display.md) plugs into J5 instead.) Whatever goes there shares the bus with the
+sensor: solder wires on. The [display behind the trackpad](display.md#behind-the-trackpad) uses them, at 0x3D. (The compact case's plugs into J5 instead.) Whatever goes there shares the bus with the
 trackpad, so its address must differ, and it needs QMK: libhmk has no I2C
 devices.
 
@@ -400,7 +400,7 @@ For the default Azoteq TPS65:
 
 This is for a pad that is taped in. [Clip-in modules](modules.md) come out by hand.
 
-1. Unplug USB. Take out the eight screws under the right half, lift the frame just
+1. Unplug USB. Take out the nine screws under the right half, lift the frame just
    far enough to release the FFC at J5, and take it off with the trackpad in it.
 2. Push the pad out from below with your fingers. Warm a stubborn tape with a hair dryer.
    Clean the old tape off the ledge.
